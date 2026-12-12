@@ -1,0 +1,47 @@
+# Packages in the Paritas OS image (Debian trixie, main and non-free-firmware).
+
+# Boot: Debian's signed kernel, boot loaders and the RAM overlay.
+linux-image-amd64
+live-boot
+zstd
+shim-signed
+grub-efi-amd64-signed
+intel-microcode
+amd64-microcode
+
+# Base system.
+systemd-sysv
+systemd-resolved
+systemd-timesyncd
+udev
+dbus
+kmod
+procps
+iproute2
+iputils-ping
+less
+nano
+
+# Hardware.
+firmware-linux-free
+firmware-realtek
+pciutils
+usbutils
+hdparm
+ethtool
+
+# Storage: filesystems, the shares, disk health.
+util-linux
+e2fsprogs
+xfsprogs
+btrfs-progs
+dosfstools
+mergerfs
+smartmontools
+
+# Network services.
+openssh-server
+samba
+nfs-kernel-server
+avahi-daemon
+ca-certificates

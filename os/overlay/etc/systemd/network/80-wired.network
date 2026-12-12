@@ -1,0 +1,15 @@
+# DHCP on every wired interface. Override with files in config/network/ on
+# the stick.
+[Match]
+Type=ether
+
+[Network]
+DHCP=yes
+MulticastDNS=no
+
+[DHCPv4]
+# The same address every boot, though the system is new each time.
+ClientIdentifier=mac
+
+[DHCPv6]
+DUIDType=link-layer

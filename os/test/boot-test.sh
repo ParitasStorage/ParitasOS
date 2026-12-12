@@ -1,0 +1,123 @@
+#!/bin/bash
+# Boots a built Paritas image in QEMU (UEFI; software emulation if there is
+# no KVM, so it is slow), with the stick and three 1 GiB data disks all on
+# USB, as on a small board with USB drives. First boot: checks the system
+# came up, creates an array on the data disks, starts it, formats a disk,
+# makes a share, a user and a web password, and powers off. Second boot:
+# checks that everything was kept: the array starts by itself, files,
+# settings, user, password and SSH host key are still there.
+#
+#   os/test/boot-test.sh out/paritas-<version>.img
+#
+# Needs: qemu-system-x86 ovmf mtools openssh-client curl smbclient.
+# Works on copies in a temporary folder; the image is not changed.
+set -euo pipefail
+img=$(realpath "$1")
+work=$(mktemp -d /var/tmp/paritas-boot-test.XXXXXX)
+qemu=
+trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
+ssh_port=18022 https_port=18443 smb_port=18445
+boot_timeout=${BOOT_TIMEOUT:-1200}
+
+pass() { echo "PASS: $1"; }
+fail() {
+  echo "FAIL: $1"
+  if on true 2> /dev/null; then
+    echo "--- failed units, and the Paritas logs"
+    on 'systemctl --no-pager --failed; journalctl -b --no-pager -u paritas-flash -u paritas -u paritas-web | tail -60'
+  else
+    echo "--- serial console (last 40 lines)"
+    tail -40 "$work/serial.log"
+  fi
+  exit 1
+}
+
+cp "$img" $work/stick.img
+truncate -s +256M $work/stick.img   # a real stick is larger than the image
+for d in 1 2 3; do truncate -s 1G $work/disk$d.img; done
+ssh-keygen -q -t ed25519 -N '' -f $work/key
+export MTOOLS_SKIP_CHECK=1
+mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
+mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
+cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
+
+boot() {
+  : > $work/serial.log
+  local kvm=()
+  [ -w /dev/kvm ] && kvm=(-enable-kvm -cpu host)
+  qemu-system-x86_64 "${kvm[@]}" -machine q35 -m 3072 -smp 4 \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive if=pflash,format=raw,file=$work/vars.fd \
+    -device qemu-xhci,id=xhci \
+    -drive if=none,id=stick,format=raw,file=$work/stick.img \
+    -device usb-storage,bus=xhci.0,drive=stick,serial=PARITASSTICK,removable=on \
+    -drive if=none,id=d1,format=raw,file=$work/disk1.img \
+    -device usb-storage,bus=xhci.0,drive=d1,serial=DISK1 \
+    -drive if=none,id=d2,format=raw,file=$work/disk2.img \
+    -device usb-storage,bus=xhci.0,drive=d2,serial=DISK2 \
+    -drive if=none,id=d3,format=raw,file=$work/disk3.img \
+    -device usb-storage,bus=xhci.0,drive=d3,serial=DISK3 \
+    -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445 \
+    -device e1000,netdev=net \
+    -display none -serial file:$work/serial.log \
+    -daemonize -pidfile $work/qemu.pid
+  qemu=$(cat $work/qemu.pid)
+  local started=$SECONDS
+  until on true 2> /dev/null; do
+    [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after ${boot_timeout}s"
+    sleep 5
+  done
+  echo "booted in $((SECONDS - started))s"
+}
+on() {
+  ssh -q -i $work/key -p $ssh_port -o UserKnownHostsFile=$work/known_hosts \
+    -o StrictHostKeyChecking=${STRICT:-accept-new} -o ConnectTimeout=5 -o BatchMode=yes \
+    root@127.0.0.1 "$@"
+}
+shutdown() {
+  on poweroff || true
+  for i in $(seq 1 120); do
+    kill -0 $qemu 2> /dev/null || { qemu=; return 0; }
+    sleep 2
+  done
+  fail "did not power off"
+}
+web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"; }
+check() { local what=$1; shift; if "$@"; then pass "$what"; else fail "$what"; fi; }
+disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
+
+echo "== first boot"
+boot
+check "it is Paritas" on 'grep -q PARITAS_VERSION /etc/paritas-release'
+check "the stick is mounted at /boot" on 'findmnt -no FSTYPE /boot | grep -q vfat'
+check "the system runs from RAM" on 'findmnt -no FSTYPE / | grep -q overlay'
+for unit in paritas-flash paritas paritas-web ssh smbd systemd-networkd; do
+  # Services may still be starting when SSH answers (slow without KVM).
+  check "$unit is running" on "for i in \$(seq 1 30); do systemctl is-active -q $unit && exit 0; systemctl is-failed -q $unit && exit 1; sleep 2; done; exit 1"
+done
+check "no array yet: the web page says so" eval "web /api/status | grep -q '\"running\":false'"
+on "paritas create --parity $(disk DISK1) --data $(disk DISK2) --data $(disk DISK3)" > $work/out.txt 2>&1 \
+  || { cat $work/out.txt; fail "create an array on the USB disks"; }
+pass "create an array on the USB disks"
+check "start it" on 'paritas start > /dev/null'
+check "it is served" on 'paritas status | grep -q "served by process"'
+check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk1 | grep -q xfs'
+check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
+check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
+check "set the web password" on 'echo "web test pass" | paritas web-password --stdin > /dev/null'
+check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
+check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
+shutdown
+
+echo "== second boot"
+STRICT=yes boot
+pass "the SSH host key was kept"
+for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
+check "the array started by itself" on 'paritas status | grep -q "served by process"'
+check "the share and its file are back" on 'sleep 5; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the user is back" on 'id tuser > /dev/null'
+check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
+check "the web password was kept" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
+check "so was the web certificate" on 'test -s /boot/config/state/web-cert.pem'
+shutdown
+echo "all passed"

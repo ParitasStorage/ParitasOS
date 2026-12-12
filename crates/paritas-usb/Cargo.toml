@@ -1,0 +1,17 @@
+[package]
+name = "paritas-usb"
+version = "0.1.0"
+description = "Writes the Paritas OS to a USB stick"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "paritas-usb"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+serde_json = "1"
+zip = { version = "7.3.0", default-features = false, features = ["deflate"] }

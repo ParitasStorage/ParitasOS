@@ -1,0 +1,76 @@
+#!/bin/sh
+# Mounts the Paritas USB stick at /boot and maps its config/ folder into the
+# running system (see docs/adr/0005-os-image.md). Runs early at boot.
+set -u
+log() { echo "paritas-flash: $*"; }
+
+udevadm settle --timeout=30 || true
+dev=
+for i in $(seq 1 30); do
+  dev=$(blkid -L PARITAS 2> /dev/null) && break
+  sleep 1
+done
+if [ -z "$dev" ]; then
+  log "no stick labelled PARITAS found: settings will not be kept"
+  exit 0
+fi
+mkdir -p /boot
+if ! mountpoint -q /boot; then
+  # Root only (files 0600, folders 0700); chmod and chown quietly do
+  # nothing, as FAT has no owners.
+  mount -t vfat -o noatime,fmask=0177,dmask=0077,quiet,flush "$dev" /boot \
+    || { log "cannot mount $dev: settings will not be kept"; exit 0; }
+fi
+cfg=/boot/config
+mkdir -p $cfg/paritas $cfg/state $cfg/samba $cfg/ssh $cfg/network $cfg/users
+
+# Folders that services rewrite in place.
+bind() { mkdir -p "$2" && mount --bind "$1" "$2"; }
+bind $cfg/paritas /etc/paritas
+bind $cfg/state /var/lib/paritas
+bind $cfg/samba /var/lib/samba/private
+
+# The host name.
+if [ -s $cfg/hostname ]; then
+  name=$(tr -cd 'A-Za-z0-9-' < $cfg/hostname | cut -c1-63)
+  if [ -n "$name" ]; then
+    echo "$name" > /etc/hostname
+    hostname "$name"
+    sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$name/" /etc/hosts
+  fi
+fi
+
+# Network settings (systemd-networkd files), over the default of DHCP on
+# every wired interface.
+for f in $cfg/network/*.network $cfg/network/*.netdev $cfg/network/*.link; do
+  [ -f "$f" ] && cp "$f" /etc/systemd/network/
+done
+
+# SSH: this system's host keys, made at first boot and kept; keys allowed
+# to log in as root.
+if ls $cfg/ssh/ssh_host_*_key > /dev/null 2>&1; then
+  cp $cfg/ssh/ssh_host_* /etc/ssh/
+else
+  ssh-keygen -A > /dev/null
+  cp /etc/ssh/ssh_host_* $cfg/ssh/
+  log "made SSH host keys"
+fi
+chmod 600 /etc/ssh/ssh_host_*_key
+chmod 644 /etc/ssh/ssh_host_*_key.pub
+if [ -f $cfg/ssh/authorized_keys ]; then
+  mkdir -p /root/.ssh
+  chmod 700 /root/.ssh
+  cp $cfg/ssh/authorized_keys /root/.ssh/authorized_keys
+  chmod 600 /root/.ssh/authorized_keys
+fi
+
+# Paritas users (their Samba passwords are in the samba folder).
+for f in passwd shadow; do
+  [ -f $cfg/users/$f ] || continue
+  while IFS= read -r line; do
+    name=${line%%:*}
+    [ -n "$name" ] && ! grep -q "^$name:" /etc/$f && printf '%s\n' "$line" >> /etc/$f
+  done < $cfg/users/$f
+done
+
+log "settings mapped from $dev"

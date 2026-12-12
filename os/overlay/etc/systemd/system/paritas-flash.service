@@ -1,0 +1,15 @@
+[Unit]
+Description=Paritas USB stick: mount it at /boot and map its settings
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service
+Wants=systemd-udevd.service
+Before=sysinit.target network-pre.target systemd-networkd.service ssh.service smbd.service nmbd.service avahi-daemon.service paritas.service paritas-web.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/paritas/flash
+
+[Install]
+WantedBy=sysinit.target

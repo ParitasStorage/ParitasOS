@@ -1,0 +1,42 @@
+#!/bin/sh
+# Runs inside the image's root file system while it is built (os/build.sh).
+set -eu
+version=$1
+
+# The build copies it in without its mode.
+chmod 755 /usr/local/sbin/paritas
+
+echo paritas > /etc/hostname
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tparitas\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
+printf 'PARITAS_VERSION=%s\n' "$version" > /etc/paritas-release
+
+# The console logs in as root without a password until one is set
+# (`passwd`); SSH accepts keys only (config/ssh/authorized_keys).
+passwd -d root > /dev/null
+
+# Generated per system at first boot and kept on the stick.
+rm -f /etc/ssh/ssh_host_*
+: > /etc/machine-id
+rm -f /var/lib/dbus/machine-id
+
+ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+# Samba reads the share definitions paritas serve writes.
+sed -i '/^\[global\]/a\   include = /etc/samba/paritas-shares.conf' /etc/samba/smb.conf
+: > /etc/samba/paritas-shares.conf
+mkdir -p /etc/exports.d /etc/paritas /var/lib/paritas
+
+cat > /etc/issue <<'ISSUE'
+Paritas \r (\l)
+
+Web interface: https://\4/  or  https://\n.local/
+
+ISSUE
+
+systemctl enable paritas-flash.service paritas.service paritas-web.service \
+  systemd-networkd.service systemd-resolved.service ssh.service smbd.service \
+  avahi-daemon.service > /dev/null
+# Nothing installs or upgrades packages on a running system.
+systemctl mask apt-daily.timer apt-daily-upgrade.timer > /dev/null
+
+update-initramfs -u -k all
