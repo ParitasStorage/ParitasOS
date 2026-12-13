@@ -35,6 +35,7 @@ cat > /etc/issue <<'ISSUE'
 Paritas \r (\l)
 
 Web interface: https://\4/  or  https://\n.local/
+IPv6 address:  \6
 
 ISSUE
 
@@ -43,5 +44,8 @@ systemctl enable paritas-flash.service paritas.service paritas-web.service \
   avahi-daemon.service > /dev/null
 # Nothing installs or upgrades packages on a running system.
 systemctl mask apt-daily.timer apt-daily-upgrade.timer > /dev/null
+# Paritas reads the disks' health itself (smartctl); smartd would only fail
+# at boot on systems where no disk has SMART (USB sticks, eMMC).
+systemctl mask smartmontools.service > /dev/null
 
 update-initramfs -u -k all

@@ -5,6 +5,10 @@ Type=ether
 
 [Network]
 DHCP=yes
+# Cabled straight to a computer, with no DHCP server, take an IPv4
+# link-local address (169.254.x.x) too, as the computer does: it is
+# dropped once DHCP gives an address.
+LinkLocalAddressing=yes
 MulticastDNS=no
 
 [DHCPv4]

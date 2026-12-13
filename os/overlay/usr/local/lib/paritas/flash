@@ -24,6 +24,16 @@ fi
 cfg=/boot/config
 mkdir -p $cfg/paritas $cfg/state $cfg/samba $cfg/ssh $cfg/network $cfg/users
 
+# A board without a working clock battery, and without internet for NTP,
+# boots with the wrong time. Time cannot go back past the newest file the
+# system wrote to the stick (the web page's "set the clock" writes
+# state/clock), nor before the release was built (paritas/version): move a
+# clock that is behind forward to the newest of them.
+newest=$(find $cfg /boot/paritas/version -type f -printf '%T@\n' 2> /dev/null | sort -n | tail -n 1 | cut -d. -f1)
+if [ -n "$newest" ] && [ "$newest" -gt "$(date +%s)" ]; then
+  date -s "@$newest" > /dev/null && log "the clock was behind the stick's files: set to $(date -u)"
+fi
+
 # Folders that services rewrite in place.
 bind() { mkdir -p "$2" && mount --bind "$1" "$2"; }
 bind $cfg/paritas /etc/paritas

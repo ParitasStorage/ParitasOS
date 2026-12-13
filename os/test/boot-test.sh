@@ -16,7 +16,7 @@ img=$(realpath "$1")
 work=$(mktemp -d /var/tmp/paritas-boot-test.XXXXXX)
 qemu=
 trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
-ssh_port=18022 https_port=18443 smb_port=18445
+ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080
 boot_timeout=${BOOT_TIMEOUT:-1200}
 
 pass() { echo "PASS: $1"; }
@@ -59,8 +59,10 @@ boot() {
     -device usb-storage,bus=xhci.0,drive=d2,serial=DISK2 \
     -drive if=none,id=d3,format=raw,file=$work/disk3.img \
     -device usb-storage,bus=xhci.0,drive=d3,serial=DISK3 \
-    -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445 \
-    -device e1000,netdev=net \
+    -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445,hostfwd=tcp:127.0.0.1:$http_port-:80 \
+    -device e1000,netdev=net,mac=52:54:00:12:34:01 \
+    -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
+    -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
     -display none -serial file:$work/serial.log \
     -daemonize -pidfile $work/qemu.pid
   qemu=$(cat $work/qemu.pid)
@@ -98,6 +100,21 @@ for unit in paritas-flash paritas paritas-web ssh smbd systemd-networkd; do
   check "$unit is running" on "for i in \$(seq 1 30); do systemctl is-active -q $unit && exit 0; systemctl is-failed -q $unit && exit 1; sleep 2; done; exit 1"
 done
 check "no array yet: the web page says so" eval "web /api/status | grep -q '\"running\":false'"
+# A port with a link but no DHCP server (as cabled straight to a PC) gets an
+# IPv4 link-local address; the one with DHCP does not keep one.
+lone=$(on "ip -o link | awk -F': ' '/52:54:00:12:34:02/ {print \$2}'")
+dhcp=$(on "ip -o link | awk -F': ' '/52:54:00:12:34:01/ {print \$2}'")
+check "a port without DHCP gets an IPv4 link-local address" \
+  on "for i in \$(seq 1 30); do ip -4 -o addr show $lone | grep -q 'inet 169\.254\.' && exit 0; sleep 2; done; exit 1"
+check "the port with DHCP has no link-local address" on "! ip -4 -o addr show $dhcp | grep -q 'inet 169\.254\.'"
+check "the console shows where the page is" on 'grep -q "https://\\\\4/" /etc/issue'
+check "nothing failed at boot" on '! systemctl --failed --no-legend | grep -q .'
+check "waiting for the network took under 30 seconds" \
+  on 'test "$(systemctl show -p ActiveEnterTimestampMonotonic --value systemd-networkd-wait-online)" -lt "$(( $(systemctl show -p InactiveExitTimestampMonotonic --value systemd-networkd-wait-online) + 30000000 ))"'
+check "smartd does not run" on '! systemctl is-active -q smartmontools'
+check "the clock is not behind the release" on 'test "$(date +%s)" -ge "$(stat -c %Y /boot/paritas/version)"'
+check "plain HTTP is sent to HTTPS" eval "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: paritas.lan' http://127.0.0.1:$http_port/ | grep -qx '308 https://paritas.lan/'"
+check "the page asks for the first password" eval "web /api/session | grep -q '\"password_set\":false'"
 on "paritas create --parity $(disk DISK1) --data $(disk DISK2) --data $(disk DISK3)" > $work/out.txt 2>&1 \
   || { cat $work/out.txt; fail "create an array on the USB disks"; }
 pass "create an array on the USB disks"
@@ -106,7 +123,8 @@ check "it is served" on 'paritas status | grep -q "served by process"'
 check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk1 | grep -q xfs'
 check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
 check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
-check "set the web password" on 'echo "web test pass" | paritas web-password --stdin > /dev/null'
+check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
+check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 

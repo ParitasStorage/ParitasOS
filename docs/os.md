@@ -57,9 +57,23 @@ these files. They can also be edited by hand, in another computer.
 The defaults:
 
 - **Network:** DHCP on every wired interface, with the same address every
-  boot (the client ID is the MAC address).
-- **Web interface:** `https://<address>/`, read-only until a password is
-  set (`paritas web-password` on the console or over SSH).
+  boot (the client ID is the MAC address). An interface with a link but no
+  DHCP server (cabled straight to a computer) also takes an IPv4
+  link-local address (169.254.x.x), dropped once DHCP answers. Booting
+  waits at most 20 seconds for one interface to be up. The console's login
+  screen shows the addresses.
+- **Web interface:** `https://<address>/` or `https://paritas.local/`;
+  `http://` is sent to it. The first visit chooses the administrator
+  password (or `paritas web-password` on the console or over SSH); until
+  then the page is read-only. Browsers such as Edge and Chrome do not open
+  a `.local` name that has only an IPv6 link-local address: cabled straight
+  to a computer, use the IPv4 link-local address shown on the console.
+- **Clock:** set by NTP (systemd-timesyncd) when there is internet. A
+  board without a clock battery, and without internet, boots with the
+  wrong time: at boot a clock that is behind is moved forward to the
+  newest of the stick's settings files and the release's build time, and
+  the web page offers to set it to the browser's time (Settings › System,
+  and the Dashboard).
 - **Console:** logs in as root without a password until one is set from
   the web page or with `paritas system root-password` (the page warns
   until then). `passwd` works too, but lasts only until reboot.
