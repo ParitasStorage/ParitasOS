@@ -9,8 +9,12 @@ The web page (Settings > System) and `paritas system` change the host name, time
 zone, network, SSH keys and root's password, and write these files; they
 can also be edited here by hand, with the server off.
 
-  paritas/          Paritas settings: shares (shares.json), web password
-  state/            the web interface's HTTPS certificate and key
+  paritas/          Paritas settings: shares (shares.json), web password,
+                    where notifications are sent (notify.json, with the
+                    mail password and push tokens)
+  state/            the web interface's HTTPS certificate and key, the
+                    notifications kept (notifications.json), and each
+                    disk's health history (health/, one file per disk)
   samba/            Samba's password database (users' SMB passwords)
   users/            the users who may use the shares, and root (the hash
                     of root's console password)

@@ -34,8 +34,8 @@ at `/boot` (root only), and maps `config/` into the system:
 
 | On the stick | In the system | How |
 | --- | --- | --- |
-| `config/paritas/` | `/etc/paritas` (shares, web password) | bind mount |
-| `config/state/` | `/var/lib/paritas` (web certificate and key) | bind mount |
+| `config/paritas/` | `/etc/paritas` (shares, web password, notification settings) | bind mount |
+| `config/state/` | `/var/lib/paritas` (web certificate and key, notifications kept, disks' health history) | bind mount |
 | `config/samba/` | `/var/lib/samba/private` (SMB passwords) | bind mount |
 | `config/users/passwd`, `shadow` | Paritas users' lines in `/etc/passwd`, `/etc/shadow` | added at boot; `paritas user` saves them back |
 | `config/users/root` | root's password hash, in `/etc/shadow` | set at boot (`chpasswd -e`) |
