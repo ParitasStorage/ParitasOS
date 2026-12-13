@@ -56,6 +56,12 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   "$suite" "$root" "$mirror"
 
+echo "== hardware support"
+# Every device listed in hardware.txt finds its driver and firmware.
+bash "$here/hardware-check.sh" "$root" > "$out/hardware-$version.txt" \
+  || { grep -B1 MISSING "$out/hardware-$version.txt" >&2; exit 1; }
+tail -n 1 "$out/hardware-$version.txt"
+
 echo "== stick files"
 mkdir -p "$stick/EFI/BOOT" "$stick/EFI/debian" "$stick/paritas" "$stick/config"
 cp "$root/usr/lib/shim/shimx64.efi.signed" "$stick/EFI/BOOT/BOOTX64.EFI"

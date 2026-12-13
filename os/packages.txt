@@ -26,6 +26,14 @@ nano
 # Hardware.
 firmware-linux-free
 firmware-realtek
+# Graphics: Intel (i915), AMD (amdgpu) and NVIDIA (nouveau) GPUs need their
+# firmware for power saving, video encoding (Intel's GuC/HuC) or to start
+# at all.
+firmware-intel-graphics
+firmware-amd-graphics
+firmware-nvidia-graphics
+# Wi-Fi channels and power allowed per country, read by the kernel.
+wireless-regdb
 pciutils
 usbutils
 hdparm

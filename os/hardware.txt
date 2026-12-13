@@ -1,0 +1,110 @@
+# Hardware the Paritas OS image must support out of the box. Checked against
+# every image built (os/hardware-check.sh, run by os/build.sh): each PCI ID
+# must load the driver named (through the kernel's own module aliases, as
+# udev does at boot), and the firmware that driver asks for must be in the
+# image.
+#
+# One device per line:
+#   vendor:device  class  driver[,driver]  [firmware ...]  | name
+#
+# class     The PCI class, subclass and interface (as `lspci -n` shows),
+#           which drivers such as ahci, xhci_hcd and nvme match on.
+# driver    The first must be the one the device loads; the others need only
+#           be in the image. "-" for none (support built into the kernel,
+#           or no driver exists). A driver starting with "~" is loaded by
+#           something other than the device's PCI ID (the CPU's, a chip
+#           driver), so it need only be in the image.
+# firmware  module:pattern: every file that module asks for (modinfo's
+#           firmware list) matching the pattern must be in /lib/firmware.
+#
+# Debian packages providing the firmware are in packages.txt.
+
+# --- Storage: NVMe, SAS, SATA
+144d:a80a 010802 nvme                                    | Samsung NVMe SSD Controller PM9A1/PM9A3/980 PRO
+1000:0072 010700 mpt3sas                                 | Broadcom / LSI SAS2008 HBA (Falcon)
+1000:0064 010700 mpt3sas                                 | Broadcom / LSI SAS2116 HBA (Meteor, 9200-16e)
+1000:00c4 010700 mpt3sas                                 | Broadcom / LSI SAS3224 HBA (SAS9305-16i)
+1022:43f6 010601 ahci                                    | AMD 600 Series Chipset SATA Controller
+1b21:0612 010601 ahci                                    | ASMedia ASM1062 Serial ATA Controller
+8086:1d02 010601 ahci                                    | Intel C600/X79 6-Port SATA AHCI Controller
+
+# --- Network: 40GbE, 10GbE, 2.5GbE, Wi-Fi
+15b3:1007 020000 mlx4_core,mlx4_en                       | Mellanox ConnectX-3 Pro 40GbE
+8086:1528 020000 ixgbe                                   | Intel X540-AT2 10GbE
+10ec:8125 020000 r8169 r8169:rtl_nic/rtl8125*            | Realtek RTL8125 2.5GbE
+10ec:b852 028000 rtw89_8852be,~rtw89_8852b rtw89_8852b:rtw89/rtw8852b_fw* | Realtek RTL8852BE Wi-Fi 6
+
+# --- Graphics
+1002:13c0 030000 amdgpu amdgpu:amdgpu/gc_10_3_6_* amdgpu:amdgpu/psp_13_0_5_* amdgpu:amdgpu/sdma_5_2_6* amdgpu:amdgpu/dcn_3_1_5_* amdgpu:amdgpu/vcn_3_1_2* | AMD Granite Ridge Radeon Graphics (iGPU)
+10de:21c4 030000 nouveau nouveau:nvidia/tu116/*          | NVIDIA TU116 GeForce GTX 1660 SUPER
+1a03:2000 030000 ast                                     | ASPEED BMC VGA
+
+# --- Audio
+1002:1640 040300 snd_hda_intel                           | AMD Rembrandt Radeon HD Audio
+1022:15e3 040300 snd_hda_intel                           | AMD Family 17h/19h HD Audio (Realtek ALC897)
+10de:1aeb 040300 snd_hda_intel                           | NVIDIA TU116 HD Audio
+
+# --- USB and USB-C
+1022:43f7 0c0330 xhci_pci                                | AMD 600 Series Chipset USB 3.2
+1022:15b6 0c0330 xhci_pci                                | AMD Raphael/Granite Ridge USB 3.1
+1022:15b7 0c0330 xhci_pci                                | AMD Raphael/Granite Ridge USB 3.1
+1022:15b8 0c0330 xhci_pci                                | AMD Raphael/Granite Ridge USB 2.0
+10de:1aec 0c0330 xhci_pci                                | NVIDIA TU116 USB 3.1
+# Not supported: Debian's kernel builds neither i2c_nvidia_gpu nor ucsi_ccg
+# (CONFIG_I2C_NVIDIA_GPU, CONFIG_TYPEC_UCSI_CCG), and the signed kernel loads
+# no module Paritas could build. The card's USB-C port still works as USB
+# (xhci_pci, above); only USB-C role and power reporting is missing.
+10de:1aed 0c8000 -                                       | NVIDIA TU116 USB Type-C UCSI (see above)
+8086:1d26 0c0320 ehci_pci                                | Intel C600/X79 USB2 EHCI #1
+8086:1d2d 0c0320 ehci_pci                                | Intel C600/X79 USB2 EHCI #2
+
+# --- System: IOMMU, security, sensors, SMBus, management
+1022:14d9 080600 -                                       | AMD Raphael/Granite Ridge IOMMU (built into the kernel)
+1022:1649 108000 ccp                                     | AMD PSP/CCP (Platform Security Processor)
+1022:790b 0c0500 i2c_piix4,sp5100_tco                    | AMD FCH SMBus and watchdog
+1022:14e3 060000 k10temp                                 | AMD Raphael/Granite Ridge temperature sensor
+8086:1d22 0c0500 i2c_i801                                | Intel C600/X79 SMBus
+8086:1d3a 078000 mei_me                                  | Intel C600/X79 MEI #1
+8086:1d3b 078000 -                                       | Intel C600/X79 MEI #2 (no Linux driver)
+8086:1d24 118000 -                                       | Intel C600/X79 Thermal Management (no Linux driver)
+
+# --- Optional: Xeon E5 (Sandy Bridge-EP) uncore and DMA
+8086:3c43 088000 ~intel_uncore                           | Xeon E5 uncore performance monitoring
+8086:3c44 088000 ~intel_uncore                           | Xeon E5 uncore performance monitoring
+8086:3c45 088000 ~intel_uncore                           | Xeon E5 uncore performance monitoring
+8086:3c46 088000 ~intel_uncore                           | Xeon E5 uncore performance monitoring
+8086:3cb0 088000 ~intel_uncore                           | Xeon E5 memory controller channel thermal
+8086:3cb1 088000 ~intel_uncore                           | Xeon E5 memory controller channel thermal
+8086:3cb4 088000 ~intel_uncore                           | Xeon E5 memory controller channel thermal
+8086:3cb5 088000 ~intel_uncore                           | Xeon E5 memory controller channel thermal
+8086:3c20 088000 ioatdma                                 | Xeon E5 DMA channel 0
+8086:3c21 088000 ioatdma                                 | Xeon E5 DMA channel 1
+8086:3c22 088000 ioatdma                                 | Xeon E5 DMA channel 2
+8086:3c23 088000 ioatdma                                 | Xeon E5 DMA channel 3
+8086:3c24 088000 ioatdma                                 | Xeon E5 DMA channel 4
+8086:3c25 088000 ioatdma                                 | Xeon E5 DMA channel 5
+8086:3c26 088000 ioatdma                                 | Xeon E5 DMA channel 6
+8086:3c27 088000 ioatdma                                 | Xeon E5 DMA channel 7
+
+# --- UGREEN NASync DXP4800 (Intel N100), DXP4800 Plus (Pentium Gold 8505),
+# DXP6800 Pro and DXP8800 Plus (Core i5-1235U). From community lspci
+# reports; confirm with `lspci -nn` on a unit. Their bays are on ASMedia
+# ASM1164 controllers (two on the DXP8800 Plus) and the chipset's SATA, and
+# their M.2 slots are NVMe (any make: nvme matches the class).
+1d6a:04c0 020000 atlantic                                | Marvell/Aquantia AQC113 10GbE (DXP4800 Plus, DXP6800 Pro, DXP8800 Plus)
+8086:125c 020000 igc                                     | Intel I226-V 2.5GbE (DXP4800, DXP4800 Plus)
+1b21:1164 010601 ahci                                    | ASMedia ASM1164 SATA (the drive bays)
+8086:51d3 010601 ahci                                    | Intel Alder Lake-P SATA (DXP6800 Pro bays 5-6)
+8086:54d3 010601 ahci                                    | Intel Alder Lake-N SATA (DXP4800)
+1987:5013 010802 nvme                                    | Phison E13 NVMe (UGREEN's system SSD on some units)
+8086:46d1 030000 i915 i915:i915/adlp_dmc* i915:i915/tgl_guc_70* i915:i915/tgl_huc* | Intel N100 UHD Graphics (DXP4800)
+8086:46b3 030000 i915 i915:i915/adlp_dmc* i915:i915/adlp_guc_70* i915:i915/tgl_huc* | Intel Alder Lake-UP3 GT1 UHD Graphics (DXP4800 Plus)
+8086:46a8 030000 i915 i915:i915/adlp_dmc* i915:i915/adlp_guc_70* i915:i915/tgl_huc* | Intel Alder Lake-P Iris Xe (DXP6800 Pro, DXP8800 Plus)
+8086:461e 0c0330 xhci_pci                                | Intel Alder Lake-P Thunderbolt 4 USB
+8086:463e 0c0340 thunderbolt                             | Intel Alder Lake-P Thunderbolt 4 NHI #0
+8086:466d 0c0340 thunderbolt                             | Intel Alder Lake-P Thunderbolt 4 NHI #1
+8086:51a3 0c0500 i2c_i801,~i2c_dev                       | Intel Alder Lake-P SMBus (front-panel LEDs at 0x3a)
+8086:54a3 0c0500 i2c_i801,~i2c_dev                       | Intel Alder Lake-N SMBus (front-panel LEDs at 0x3a)
+# The fans and temperatures are on an ITE IT8613E Super I/O chip, which has
+# no PCI ID: it87 is loaded by name.
+8086:51a3 0c0500 ~it87                                   | ITE IT8613E fans and temperatures (DXP models)

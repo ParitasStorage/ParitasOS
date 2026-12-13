@@ -96,13 +96,14 @@ It downloads the packages listed in `os/packages.txt` from Debian
 (`MIRROR=` picks another mirror), adds the files in `os/overlay/` and the
 `paritas` binary with its systemd units, runs
 `os/overlay/usr/local/lib/paritas/configure-image` inside the new system,
-and writes to `out/`:
+checks the hardware support (below), and writes to `out/`:
 
 | File | For |
 | --- | --- |
 | `out/paritas-<version>/` | the stick's files |
 | `out/paritas-<version>.zip` | the same, zipped: what `paritas-usb` takes |
 | `out/paritas-<version>.img` | a raw image of a stick, for `dd`, Rufus or balenaEtcher |
+| `out/hardware-<version>.txt` | each listed device with its driver and firmware |
 
 A build takes about 8 minutes and needs about 3 GB free.
 
@@ -138,6 +139,73 @@ the files.
 Replaces the system (`EFI/` and `paritas/`) on a Paritas stick, keeping
 `config/`. The stick must not be mounted: shut the server down, and update
 the stick in another computer.
+
+## Hardware support
+
+The image has Debian's kernel with all its drivers, and the firmware
+packages in `os/packages.txt`: free firmware, Realtek (network, Wi-Fi),
+Intel, AMD and NVIDIA graphics, and the Wi-Fi regulatory database.
+
+`os/hardware.txt` lists the devices that must work out of the box, by PCI
+ID: storage (NVMe, LSI/Broadcom SAS HBAs, AHCI SATA), network (Mellanox
+ConnectX-3, Intel X540, Realtek RTL8125, Realtek RTL8852BE Wi-Fi),
+graphics (AMD Granite Ridge, NVIDIA TU116, ASPEED BMC), audio, USB, and
+the AMD and Intel platform devices (sensors, SMBus, watchdog, PSP, MEI,
+Xeon E5 uncore and DMA), and the UGREEN NASync DXP4800, DXP4800 Plus,
+DXP6800 Pro and DXP8800 Plus (below). The build stops if one would not load its driver
+through the kernel's own module aliases (as at boot), if its driver is
+blacklisted, or if firmware the driver asks for is missing:
+
+```sh
+os/hardware-check.sh <root directory>   # the build runs it on every image
+```
+
+Known gaps, noted in the list: the USB-C controller of NVIDIA Turing
+cards (Debian's kernel has no `ucsi_ccg`; the port still works as USB).
+Wi-Fi has its driver and firmware, but the system cannot yet be set to
+join a network. To add a device, add its line (`lspci -nn` shows the ID
+and class) and rebuild.
+
+### UGREEN NASync DXP4800, DXP4800 Plus, DXP6800 Pro, DXP8800 Plus
+
+These are x86-64 PCs with UEFI, so Paritas boots on them from a USB stick
+like any other: their drive bays (ASMedia ASM1164 and the Intel chipset's
+SATA), M.2 NVMe slots, network (Aquantia AQC113 10GbE, Intel I226-V
+2.5GbE), Intel graphics with its firmware, Thunderbolt 4, the SMBus that
+drives the front-panel LEDs, and the ITE IT8613E fan and temperature chip
+are in `os/hardware.txt`. The IDs come from community `lspci` reports, not
+yet from a unit of each model.
+
+Not yet done: the front-panel disk LEDs and fan control (UGOS drives
+them; on Paritas the LEDs stay as the firmware leaves them and the fans
+follow the BIOS), and mapping each bay number to its disk. Community
+guides for other systems say to turn off the BIOS watchdog and UGOS's own
+boot entry before booting another system, and to boot from the USB stick
+from the BIOS boot menu; this is unconfirmed for Paritas until tested on
+a unit.
+
+### Not supported: ARM NAS boxes (Buffalo LinkStation and others)
+
+Paritas runs on x86-64 PCs with UEFI. Older NAS boxes such as the Buffalo
+LinkStation Pro Quad (LS-Q4.0TL/R5, LS-QVL) cannot run it, and no port is
+planned:
+
+- **CPU:** Marvell Kirkwood (88F6281/88F6282, ARMv5TE, about 1.2–1.6 GHz,
+  one core). Debian 13 has no kernel for it any more (armel keeps only the
+  Raspberry Pi 1 and Zero), and Debian 14 drops armel entirely; Paritas
+  would need its own kernel and its own build of every package.
+- **Memory:** 256 MB. The Paritas OS runs from RAM (its system alone is
+  larger than that), and the web interface, Samba and parity rebuilds
+  each need more.
+- **Boot:** U-Boot from on-board flash, loading the kernel from the first
+  disk; no UEFI, and no booting from a USB stick without replacing the
+  boot loader (with a serial console, and the risk of an unbootable box).
+- **Speed:** parity is computed by the CPU; with no SIMD at about 1.2 GHz,
+  parity checks and rebuilds of large disks would take days, and file
+  sharing would stay well below gigabit speed.
+
+Such a box can still serve as a backup target, running its own firmware,
+for a Paritas server; or its disks can be moved to a Paritas server.
 
 ## Testing
 
