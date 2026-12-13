@@ -25,6 +25,8 @@ fail() {
   if on true 2> /dev/null; then
     echo "--- failed units, and the Paritas logs"
     on 'systemctl --no-pager --failed; journalctl -b --no-pager -u paritas-flash -u paritas -u paritas-web | tail -60'
+    echo "--- network"
+    on 'ip -o address; ls -l /etc/systemd/network /boot/config/network; networkctl --no-pager list; journalctl -b --no-pager -u systemd-networkd | tail -20'
   else
     echo "--- serial console (last 40 lines)"
     tail -40 "$work/serial.log"
@@ -107,6 +109,24 @@ check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/
 check "set the web password" on 'echo "web test pass" | paritas web-password --stdin > /dev/null'
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
+
+# System settings: from the web page (root's password), and from the
+# shell (the rest). QEMU's network gives 10.0.2.15; set it as a fixed
+# address, so SSH keeps working.
+check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+check "the web page shows the system's settings" eval "web /api/system -b $work/cookies | grep -q '\"managed\":true'"
+check "root has no password yet" on 'paritas system show | grep -q "no password"'
+check "set root's password from the web page" eval "webpost /api/system/root-password '{\"password\":\"console pass 1\"}' | grep -q done"
+iface=$(on 'paritas system show' | awk '/10\.0\.2\.15/ {print $1}')
+[ -n "$iface" ] || fail "find the network interface"
+check "set host name, time zone and a fixed address" on "paritas system set --hostname tower --timezone Europe/London --address 10.0.2.15/24 --interface $iface --gateway 10.0.2.2 --dns 10.0.2.3 > /dev/null"
+sleep 5
+check "SSH still answers" on true
+check "add an SSH key" on 'cp /root/.ssh/authorized_keys /tmp/keys && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExtraKeyForTheBootTest0000 extra@test" >> /tmp/keys && paritas system set --ssh-keys /tmp/keys > /dev/null'
+check "the system settings are on the stick" on 'grep -q tower /boot/config/hostname && grep -q Europe/London /boot/config/timezone && grep -q 10.0.2.15 /boot/config/network/10-paritas.network && test -s /boot/config/users/root && grep -q extra@test /boot/config/ssh/authorized_keys'
+check "a bad setting is refused" eval "! on 'paritas system set --hostname \"no good\"' 2> /dev/null"
 shutdown
 
 echo "== second boot"
@@ -119,5 +139,12 @@ check "the user is back" on 'id tuser > /dev/null'
 check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 check "the web password was kept" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
 check "so was the web certificate" on 'test -s /boot/config/state/web-cert.pem'
+check "the host name was kept" on 'test "$(hostname)" = tower'
+check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/London'
+check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24 | grep -vq dynamic'
+check "root's password was kept" on 'paritas system show | grep -q "password set"'
+check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
+check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
+check "SSH answers over DHCP" on true
 shutdown
 echo "all passed"

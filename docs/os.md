@@ -38,14 +38,21 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/state/` | `/var/lib/paritas` (web certificate and key) | bind mount |
 | `config/samba/` | `/var/lib/samba/private` (SMB passwords) | bind mount |
 | `config/users/passwd`, `shadow` | Paritas users' lines in `/etc/passwd`, `/etc/shadow` | added at boot; `paritas user` saves them back |
+| `config/users/root` | root's password hash, in `/etc/shadow` | set at boot (`chpasswd -e`) |
 | `config/ssh/ssh_host_*` | `/etc/ssh/` | copied in; made and saved at first boot |
 | `config/ssh/authorized_keys` | `/root/.ssh/authorized_keys` | copied in |
-| `config/network/*.network` | `/etc/systemd/network/` | copied in, over the default |
+| `config/network/*.network` | `/etc/systemd/network/` | copied in, over the default; the web page writes `10-paritas.network` |
 | `config/hostname` | the host name | read at boot (default `paritas`) |
+| `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
 
 Then the services start: the array (`paritas serve --wait 120`, which
 gives up after 20 seconds if not a single array disk appears, as on a new
 system), the web interface on port 443, SSH, Samba, NFS and Avahi.
+
+The host name, time zone, network, SSH keys and root's password are set
+from the web page's System panel, or with `paritas system` (see the
+[command-line reference](cli.md)), which apply them at once and write
+these files. They can also be edited by hand, in another computer.
 
 The defaults:
 
@@ -53,10 +60,11 @@ The defaults:
   boot (the client ID is the MAC address).
 - **Web interface:** `https://<address>/`, read-only until a password is
   set (`paritas web-password` on the console or over SSH).
-- **Console:** logs in as root without a password until one is set with
-  `passwd` (which lasts until reboot; see the
-  [improvements](improvements.md)).
-- **SSH:** keys only, for root, from `config/ssh/authorized_keys`.
+- **Console:** logs in as root without a password until one is set from
+  the web page or with `paritas system root-password` (the page warns
+  until then). `passwd` works too, but lasts only until reboot.
+- **SSH:** keys only, for root, set from the web page or in
+  `config/ssh/authorized_keys`.
 - **Logs:** in RAM (64 MB), lost at reboot.
 - **No package updates** run on the system: updates come as a new release.
 
@@ -125,8 +133,10 @@ On the dev VM (Debian 13), as root:
   with UEFI firmware (OVMF), the stick and three 1 GiB data disks all on
   USB, as on a small board with USB drives. First boot: checks the
   services, creates an array, formats a disk, makes a share, a user and a
-  web password, and signs in over SMB. Second boot: checks that all of it
-  was kept, and that the array started by itself. About 4 minutes without
+  web password, signs in over SMB, and sets root's password (from the web
+  page), the host name, time zone, a fixed address and another SSH key
+  (from the shell). Second boot: checks that all of it was kept, that the
+  array started by itself, and that going back to DHCP works. About 4 minutes without
   KVM. Needs `qemu-system-x86 ovmf mtools curl smbclient`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on
   a loop device: its refusals, writing a stick from the zip with saved

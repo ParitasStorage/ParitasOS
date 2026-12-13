@@ -40,10 +40,28 @@ if [ -s $cfg/hostname ]; then
   fi
 fi
 
+# The time zone.
+if [ -s $cfg/timezone ]; then
+  zone=$(tr -cd 'A-Za-z0-9_+/-' < $cfg/timezone)
+  if [ -n "$zone" ] && [ -f "/usr/share/zoneinfo/$zone" ]; then
+    ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime
+    echo "$zone" > /etc/timezone
+  fi
+fi
+
+# Root's password, as its hash (set from the web page or with
+# `paritas system root-password`).
+if [ -s $cfg/users/root ]; then
+  hash=$(head -n 1 $cfg/users/root | tr -d '\r\n: ')
+  [ -n "$hash" ] && echo "root:$hash" | chpasswd -e
+fi
+
 # Network settings (systemd-networkd files), over the default of DHCP on
-# every wired interface.
+# every wired interface. The web page writes 10-paritas.network.
+# Readable by systemd-networkd, which does not run as root (files on the
+# stick are root's only).
 for f in $cfg/network/*.network $cfg/network/*.netdev $cfg/network/*.link; do
-  [ -f "$f" ] && cp "$f" /etc/systemd/network/
+  [ -f "$f" ] && install -m 644 "$f" /etc/systemd/network/
 done
 
 # SSH: this system's host keys, made at first boot and kept; keys allowed

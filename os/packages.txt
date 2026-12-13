@@ -15,6 +15,7 @@ systemd-resolved
 systemd-timesyncd
 udev
 dbus
+tzdata
 kmod
 procps
 iproute2

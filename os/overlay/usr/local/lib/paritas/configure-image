@@ -5,6 +5,9 @@ version=$1
 
 # The build copies it in without its mode.
 chmod 755 /usr/local/sbin/paritas
+# Files copied in from the repository keep the builder's user number,
+# which a Paritas user would later get: they belong to root.
+find / -xdev \( -nouser -o -nogroup \) -exec chown -h root:root {} +
 
 echo paritas > /etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tparitas\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
@@ -20,6 +23,8 @@ rm -f /etc/ssh/ssh_host_*
 rm -f /var/lib/dbus/machine-id
 
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+echo UTC > /etc/timezone
 
 # Samba reads the share definitions paritas serve writes.
 sed -i '/^\[global\]/a\   include = /etc/samba/paritas-shares.conf' /etc/samba/smb.conf
