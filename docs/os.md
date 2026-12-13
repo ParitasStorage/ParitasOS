@@ -50,7 +50,7 @@ gives up after 20 seconds if not a single array disk appears, as on a new
 system), the web interface on port 443, SSH, Samba, NFS and Avahi.
 
 The host name, time zone, network, SSH keys and root's password are set
-from the web page's System panel, or with `paritas system` (see the
+from the web page's Settings › System page, or with `paritas system` (see the
 [command-line reference](cli.md)), which apply them at once and write
 these files. They can also be edited by hand, in another computer.
 

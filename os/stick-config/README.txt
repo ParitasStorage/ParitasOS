@@ -5,7 +5,7 @@ This folder holds everything set on this Paritas system. Back it up, and
 copy it to a new stick to move the system to it. The rest of the stick
 (EFI and paritas) is the system itself, replaced as a whole by updates.
 
-The web page (System panel) and `paritas system` change the host name, time
+The web page (Settings > System) and `paritas system` change the host name, time
 zone, network, SSH keys and root's password, and write these files; they
 can also be edited here by hand, with the server off.
 
