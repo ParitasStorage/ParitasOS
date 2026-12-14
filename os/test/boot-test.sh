@@ -204,5 +204,6 @@ check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not
 check "and notified" on 'paritas notify list | grep -q "The array was not stopped cleanly"'
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
+check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown
 echo "all passed"
