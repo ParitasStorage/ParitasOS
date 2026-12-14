@@ -201,6 +201,7 @@ for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && br
 check "the array started after the crash" on 'paritas status | grep -q "served by process"'
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not stopped cleanly"'
+check "and notified" on 'paritas notify list | grep -q "The array was not stopped cleanly"'
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
 shutdown
