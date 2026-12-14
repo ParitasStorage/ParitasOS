@@ -6,7 +6,11 @@
 # array from the web page, formats a disk, makes a share and a user, adds
 # the fourth disk to the array from the web page, and powers off. Second boot:
 # checks that everything was kept: the array starts by itself, files,
-# settings, user, password and SSH host key are still there.
+# settings, user, password and SSH host key are still there; then it
+# crashes (no sync), and the third boot checks the array recovers. The
+# stick is attached after the data disks, so it is not the first disk
+# found: early boot must still never mount an array disk's partition
+# directly (that replays a journal behind parity's back).
 #
 #   os/test/boot-test.sh out/paritas-<version>.img
 #
@@ -52,8 +56,6 @@ boot() {
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file=$work/vars.fd \
     -device qemu-xhci,id=xhci \
-    -drive if=none,id=stick,format=raw,file=$work/stick.img \
-    -device usb-storage,bus=xhci.0,drive=stick,serial=PARITASSTICK,removable=on \
     -drive if=none,id=d1,format=raw,file=$work/disk1.img \
     -device usb-storage,bus=xhci.0,drive=d1,serial=DISK1 \
     -drive if=none,id=d2,format=raw,file=$work/disk2.img \
@@ -62,6 +64,8 @@ boot() {
     -device usb-storage,bus=xhci.0,drive=d3,serial=DISK3 \
     -drive if=none,id=d4,format=raw,file=$work/disk4.img \
     -device usb-storage,bus=xhci.0,drive=d4,serial=DISK4 \
+    -drive if=none,id=stick,format=raw,file=$work/stick.img \
+    -device usb-storage,bus=xhci.0,drive=stick,serial=PARITASSTICK,removable=on \
     -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445,hostfwd=tcp:127.0.0.1:$http_port-:80 \
     -device e1000,netdev=net,mac=52:54:00:12:34:01 \
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
@@ -183,7 +187,21 @@ check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/shar
 check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24 | grep -vq dynamic'
 check "root's password was kept" on 'paritas system show | grep -q "password set"'
 check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
+check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
 check "SSH answers over DHCP" on true
+check "write a file, then crash without syncing" on 'echo crashed > /mnt/user/media/crash.txt; echo 1 > /proc/sys/kernel/sysrq; (sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'
+sleep 5
+kill $qemu 2> /dev/null || true; qemu=
+for i in $(seq 1 30); do pgrep -f "file=$work/stick.img" > /dev/null || break; sleep 1; done
+
+echo "== third boot, after a crash"
+boot
+for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
+check "the array started after the crash" on 'paritas status | grep -q "served by process"'
+check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
+check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not stopped cleanly"'
+check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
 shutdown
 echo "all passed"
