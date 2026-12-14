@@ -106,7 +106,7 @@ for unit in paritas-flash paritas paritas-web ssh smbd systemd-networkd; do
   # Services may still be starting when SSH answers (slow without KVM).
   check "$unit is running" on "for i in \$(seq 1 30); do systemctl is-active -q $unit && exit 0; systemctl is-failed -q $unit && exit 1; sleep 2; done; exit 1"
 done
-check "no array yet: the web page says so" eval "web /api/status | grep -q '\"running\":false'"
+check "without a login the web page shows nothing" eval "web /api/status | grep -q 'log in first'"
 # A port with a link but no DHCP server (as cabled straight to a PC) gets an
 # IPv4 link-local address; the one with DHCP does not keep one.
 lone=$(on "ip -o link | awk -F': ' '/52:54:00:12:34:02/ {print \$2}'")
@@ -129,6 +129,7 @@ check "the first web password is chosen on the page" eval "web /api/setup -H 'Co
 check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "no array yet: the web page says so" eval "web /api/status -b $work/cookies | grep -q '\"running\":false'"
 webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
 d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURCE /boot | sed "s/[0-9]*$//"')
 d2dev=$(on "readlink -f $d2")

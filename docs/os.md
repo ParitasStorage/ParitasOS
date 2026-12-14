@@ -64,8 +64,8 @@ The defaults:
   screen shows the addresses.
 - **Web interface:** `https://<address>/` or `https://paritas.local/`;
   `http://` is sent to it. The first visit chooses the administrator
-  password (or `paritas web-password` on the console or over SSH); until
-  then the page is read-only. Browsers such as Edge and Chrome do not open
+  password (or `paritas web-password` on the console or over SSH); the
+  page shows nothing about the system until you log in. Browsers such as Edge and Chrome do not open
   a `.local` name that has only an IPv6 link-local address: cabled straight
   to a computer, use the IPv4 link-local address shown on the console.
 - **Clock:** set by NTP (systemd-timesyncd) when there is internet. A
