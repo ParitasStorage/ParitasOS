@@ -150,6 +150,7 @@ check "parity is computed" on 'for i in $(seq 1 120); do paritas status | grep -
 d4=$(disk DISK4)
 check "a disk is not added while the array runs" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'while the array is stopped'"
 check "stop the array from the web page" eval "webpost /api/stop '{}' | grep -q done"
+check "a stopped array's data disk is read-only outside Paritas" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev})\" = 0 && mkdir -p /tmp/m && { ! mount ${d2dev}2 /tmp/m 2> /dev/null || { o=\$(findmnt -no OPTIONS /tmp/m | cut -d, -f1); umount /tmp/m; test \"\$o\" = ro; }; }"
 check "add the fourth disk from the web page" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'added as disk 3'"
 check "the array starts again by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
 check "with the new disk" on 'paritas status | grep -q "disk 3 "'
@@ -188,6 +189,7 @@ check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/shar
 check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24 | grep -vq dynamic'
 check "root's password was kept" on 'paritas system show | grep -q "password set"'
 check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
+check "at boot, the array disks' partitions are made read-only" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev}1)\" = 1 && udevadm info ${d2dev}2 | grep -q UDISKS_IGNORE=1"
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
 check "SSH answers over DHCP" on true

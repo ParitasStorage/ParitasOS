@@ -53,6 +53,7 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="copy-in '$here/overlay/.' /" \
   --customize-hook="upload '$binary' /usr/local/sbin/paritas" \
   --customize-hook="copy-in '$repo/contrib/systemd/paritas.service' '$repo/contrib/systemd/paritas-web.service' /etc/systemd/system" \
+  --customize-hook="copy-in '$repo/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   "$suite" "$root" "$mirror"
 
