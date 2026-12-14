@@ -1,9 +1,10 @@
 #!/bin/bash
 # Boots a built Paritas image in QEMU (UEFI; software emulation if there is
 # no KVM, so it is slow), with the stick and three 1 GiB data disks all on
-# USB, as on a small board with USB drives. First boot: checks the system
-# came up, creates an array on the data disks, starts it, formats a disk,
-# makes a share, a user and a web password, and powers off. Second boot:
+# USB, as on a small board with USB drives, and a fourth to add later. First
+# boot: checks the system came up, sets the web password and creates the
+# array from the web page, formats a disk, makes a share and a user, adds
+# the fourth disk to the array from the web page, and powers off. Second boot:
 # checks that everything was kept: the array starts by itself, files,
 # settings, user, password and SSH host key are still there.
 #
@@ -36,7 +37,7 @@ fail() {
 
 cp "$img" $work/stick.img
 truncate -s +256M $work/stick.img   # a real stick is larger than the image
-for d in 1 2 3; do truncate -s 1G $work/disk$d.img; done
+for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
 ssh-keygen -q -t ed25519 -N '' -f $work/key
 export MTOOLS_SKIP_CHECK=1
 mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
@@ -59,6 +60,8 @@ boot() {
     -device usb-storage,bus=xhci.0,drive=d2,serial=DISK2 \
     -drive if=none,id=d3,format=raw,file=$work/disk3.img \
     -device usb-storage,bus=xhci.0,drive=d3,serial=DISK3 \
+    -drive if=none,id=d4,format=raw,file=$work/disk4.img \
+    -device usb-storage,bus=xhci.0,drive=d4,serial=DISK4 \
     -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445,hostfwd=tcp:127.0.0.1:$http_port-:80 \
     -device e1000,netdev=net,mac=52:54:00:12:34:01 \
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
@@ -112,28 +115,45 @@ check "nothing failed at boot" on '! systemctl --failed --no-legend | grep -q .'
 check "waiting for the network took under 30 seconds" \
   on 'test "$(systemctl show -p ActiveEnterTimestampMonotonic --value systemd-networkd-wait-online)" -lt "$(( $(systemctl show -p InactiveExitTimestampMonotonic --value systemd-networkd-wait-online) + 30000000 ))"'
 check "smartd does not run" on '! systemctl is-active -q smartmontools'
+check "a working serial port gets a login prompt" on 'systemctl is-active -q serial-getty@ttyS0'
 check "the clock is not behind the release" on 'test "$(date +%s)" -ge "$(stat -c %Y /boot/paritas/version)"'
 check "plain HTTP is sent to HTTPS" eval "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: paritas.lan' http://127.0.0.1:$http_port/ | grep -qx '308 https://paritas.lan/'"
 check "the page asks for the first password" eval "web /api/session | grep -q '\"password_set\":false'"
-on "paritas create --parity $(disk DISK1) --data $(disk DISK2) --data $(disk DISK3)" > $work/out.txt 2>&1 \
-  || { cat $work/out.txt; fail "create an array on the USB disks"; }
-pass "create an array on the USB disks"
-check "start it" on 'paritas start > /dev/null'
-check "it is served" on 'paritas status | grep -q "served by process"'
+# Set up from the web page, as an administrator would: the first password,
+# then the array.
+check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
+check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
+check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURCE /boot | sed "s/[0-9]*$//"')
+d2dev=$(on "readlink -f $d2")
+check "the web page lists the unassigned disks" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$d2dev\"'"
+check "it shows the boot stick as in use" eval "web /api/disks -b $work/cookies | grep -q 'the boot stick'"
+check "it refuses to make an array with the boot stick" eval "webpost /api/create '{\"parity\":[\"$stick\"],\"data\":[\"$d2\"]}' | grep -q 'in use'"
+check "create the array from the web page" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\",\"$d3\"]}' | grep -q 'created and starting'"
+check "it starts by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
+check "and a second array is refused" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\"]}' | grep -q 'one array'"
 check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk1 | grep -q xfs'
 check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
 check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
-check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
-check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
+
+# Add the fourth disk from the web page, once parity is computed.
+check "parity is computed" on 'for i in $(seq 1 120); do paritas status | grep -q "can survive 1 more" && exit 0; sleep 5; done; exit 1'
+d4=$(disk DISK4)
+check "a disk is not added while the array runs" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'while the array is stopped'"
+check "stop the array from the web page" eval "webpost /api/stop '{}' | grep -q done"
+check "add the fourth disk from the web page" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'added as disk 3'"
+check "the array starts again by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
+check "with the new disk" on 'paritas status | grep -q "disk 3 "'
+check "and the files" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the new disk is folded into parity" on 'for i in $(seq 1 120); do paritas status | grep -q "disk 3 .*active" && exit 0; sleep 5; done; exit 1'
 
 # System settings: from the web page (root's password), and from the
 # shell (the rest). QEMU's network gives 10.0.2.15; set it as a fixed
 # address, so SSH keeps working.
-check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
-csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
-webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
 check "the web page shows the system's settings" eval "web /api/system -b $work/cookies | grep -q '\"managed\":true'"
 check "root has no password yet" on 'paritas system show | grep -q "no password"'
 check "set root's password from the web page" eval "webpost /api/system/root-password '{\"password\":\"console pass 1\"}' | grep -q done"
@@ -152,6 +172,7 @@ STRICT=yes boot
 pass "the SSH host key was kept"
 for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
 check "the array started by itself" on 'paritas status | grep -q "served by process"'
+check "with its three data disks" on 'paritas status | grep -q "disk 3 .*active"'
 check "the share and its file are back" on 'sleep 5; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the user is back" on 'id tuser > /dev/null'
 check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
