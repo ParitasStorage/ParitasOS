@@ -48,24 +48,25 @@ mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
 mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
 cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
 
+# boot [DISK…]: boots with every disk but those named (1 to 4). Each device
+# keeps its USB port, as on real hardware: the firmware's boot entry for
+# the stick names its port.
 boot() {
   : > $work/serial.log
-  local kvm=()
+  local kvm=() disks=()
   [ -w /dev/kvm ] && kvm=(-enable-kvm -cpu host)
+  for d in 1 2 3 4; do
+    case " $* " in *" $d "*) continue ;; esac
+    disks+=(-drive if=none,id=d$d,format=raw,file=$work/disk$d.img
+      -device usb-storage,bus=xhci.0,port=$d,drive=d$d,serial=DISK$d)
+  done
   qemu-system-x86_64 "${kvm[@]}" -machine q35 -m 3072 -smp 4 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file=$work/vars.fd \
-    -device qemu-xhci,id=xhci \
-    -drive if=none,id=d1,format=raw,file=$work/disk1.img \
-    -device usb-storage,bus=xhci.0,drive=d1,serial=DISK1 \
-    -drive if=none,id=d2,format=raw,file=$work/disk2.img \
-    -device usb-storage,bus=xhci.0,drive=d2,serial=DISK2 \
-    -drive if=none,id=d3,format=raw,file=$work/disk3.img \
-    -device usb-storage,bus=xhci.0,drive=d3,serial=DISK3 \
-    -drive if=none,id=d4,format=raw,file=$work/disk4.img \
-    -device usb-storage,bus=xhci.0,drive=d4,serial=DISK4 \
+    -device qemu-xhci,id=xhci,p2=8,p3=8 \
+    "${disks[@]}" \
     -drive if=none,id=stick,format=raw,file=$work/stick.img \
-    -device usb-storage,bus=xhci.0,drive=stick,serial=PARITASSTICK,removable=on \
+    -device usb-storage,bus=xhci.0,port=5,drive=stick,serial=PARITASSTICK,removable=on \
     -netdev user,id=net,hostfwd=tcp:127.0.0.1:$ssh_port-:22,hostfwd=tcp:127.0.0.1:$https_port-:443,hostfwd=tcp:127.0.0.1:$smb_port-:445,hostfwd=tcp:127.0.0.1:$http_port-:80 \
     -device e1000,netdev=net,mac=52:54:00:12:34:01 \
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
@@ -207,6 +208,27 @@ check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not
 check "and notified" on 'paritas notify list | grep -q "The array was not stopped cleanly"'
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
+check "the stick was repaired at boot, after the crash" on 'journalctl -b -u paritas-flash | grep -q "repaired the stick"'
+check "and is writable: it is watched and not read-only" on 's=$(paritas system stick); echo "$s" | grep -Eq "^stick +/dev/sd[a-z]+1, .* free of" || { echo "$s"; exit 1; }'
+check "the server did not complain of it" on '! paritas notify list | grep -q "USB stick is"'
+check "its settings are backed up to the array" on 'paritas system backup | grep -q "backed up to /mnt/disk1/.paritas/stick-backups/stick-" && tar -tf "$(ls /mnt/disk1/.paritas/stick-backups/stick-*.tar | tail -n 1)" | grep -qx config/paritas/shares.json'
+check "but not again while they are the same" on 'paritas system backup | grep -q "not changed"'
+check "the backups are root's only" on 'test "$(stat -c %a /mnt/disk1/.paritas/stick-backups)" = 700'
+check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > /dev/null && web /api/stick/archive -b $work/cookies -o $work/settings.tar && tar -tf $work/settings.tar | grep -x config/hostname > /dev/null"
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
+shutdown
+
+echo "== fourth boot, without disk 2"
+boot 3
+for i in $(seq 1 60); do on 'paritas status 2> /dev/null | grep -q "^held"' && break; sleep 5; done
+check "a disk missing at boot holds the array stopped" on 'paritas status | grep -q "^held .*Disk 2 was not found at boot"'
+check "and says so" on 'paritas notify list | grep -q "The array was not started"'
+check "started when asked, without it" on 'paritas start --force > /dev/null && paritas status | grep -q "disk 2 .*missing"'
+shutdown
+
+echo "== fifth boot, disk 2 still out"
+boot 3
+check "a disk already missing is neither waited nor held for" on 'for i in $(seq 1 20); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
+check "and the files are there" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 shutdown
 echo "all passed"

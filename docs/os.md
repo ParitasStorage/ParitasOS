@@ -45,9 +45,23 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/hostname` | the host name | read at boot (default `paritas`) |
 | `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
 
-Then the services start: the array (`paritas serve --wait 120`, which
-gives up after 20 seconds if not a single array disk appears, as on a new
-system), the web interface on port 443, SSH, Samba, NFS and Avahi.
+Then the services start: the array (`paritas serve --wait 120
+--if-disks-missing hold`, which gives up after 20 seconds if not a single
+array disk appears, as on a new system, and keeps the array stopped if a
+disk of it is still not found after two minutes, saying which, rather than
+start without it and need a rebuild), the web interface on port 443, SSH,
+Samba, NFS and Avahi.
+
+A stick left unclean by a power cut or a crash is checked and repaired
+(`fsck.fat -a`) at boot before it is mounted, as the kernel would
+otherwise make it read-only at the first error it meets, and no setting
+could be saved.
+
+The stick's settings are backed up to the array daily when they changed
+(`.paritas/stick-backups/` on the first data disk; the newest 10 are
+kept), and the stick is watched for going away, turning read-only, I/O
+errors and filling up (`paritas system stick`; Settings › System on the
+web page, which also downloads the settings as a file).
 
 The host name, time zone, network, SSH keys and root's password are set
 from the web page's Settings › System page, or with `paritas system` (see the
@@ -128,8 +142,9 @@ one EFI system partition), formats it FAT32 labelled `PARITAS` and copies
 the files.
 
 - `--config <DIR>`: puts saved settings on the stick: a backed-up copy of
-  an old stick's `config` folder. This is how a system moves to a new
-  stick.
+  an old stick's `config` folder (such as one unpacked from a backup made
+  by `paritas system backup`, or downloaded from the web page). This is
+  how a system moves to a new stick.
 - Refuses a disk that is mounted, smaller than 2 GiB, not on USB, or
   larger than 256 GiB (more likely a data disk than a stick).
   `--any-disk` allows the last two (and loop devices, for image files).

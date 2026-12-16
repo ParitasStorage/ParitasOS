@@ -16,6 +16,17 @@ if [ -z "$dev" ]; then
 fi
 mkdir -p /boot
 if ! mountpoint -q /boot; then
+  # A power cut or a crash can leave the FAT inconsistent, and the kernel
+  # then makes it read-only at the first error it meets: repair it first,
+  # as Unraid does, unless it is mounted already (booting without toram).
+  if [ -z "$(findmnt -rno TARGET -S "$dev")" ]; then
+    out=$(fsck.fat -a "$dev" 2>&1)
+    case $? in
+      0) ;;
+      1) log "repaired the stick's filesystem:"; echo "$out" | sed 's/^/  /' ;;
+      *) log "checking the stick's filesystem failed:"; echo "$out" | sed 's/^/  /' ;;
+    esac
+  fi
   # Root only (files 0600, folders 0700); chmod and chown quietly do
   # nothing, as FAT has no owners.
   mount -t vfat -o noatime,fmask=0177,dmask=0077,quiet,flush "$dev" /boot \
