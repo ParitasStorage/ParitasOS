@@ -7,7 +7,10 @@
 # the fourth disk to the array from the web page, and powers off. Second boot:
 # checks that everything was kept: the array starts by itself, files,
 # settings, user, password and SSH host key are still there; then it
-# crashes (no sync), and the third boot checks the array recovers. The
+# crashes (no sync), and the third boot checks the array recovers and the
+# stick's settings are backed up to the data disks. Later boots: without a
+# disk (the start is held), then as a new stick without settings, which
+# restores them from the array's backups. The
 # stick is attached after the data disks, so it is not the first disk
 # found: early boot must still never mount an array disk's partition
 # directly (that replays a journal behind parity's back).
@@ -151,7 +154,9 @@ check "parity is computed" on 'for i in $(seq 1 120); do paritas status | grep -
 d4=$(disk DISK4)
 check "a disk is not added while the array runs" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'while the array is stopped'"
 check "stop the array from the web page" eval "webpost /api/stop '{}' | grep -q done"
-check "a stopped array's data disk is read-only outside Paritas" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev})\" = 0 && mkdir -p /tmp/m && { ! mount ${d2dev}2 /tmp/m 2> /dev/null || { o=\$(findmnt -no OPTIONS /tmp/m | cut -d, -f1); umount /tmp/m; test \"\$o\" = ro; }; }"
+# Closing a disk written to makes udev look at it again, which can make its
+# partitions anew; Paritas's udev rule then makes them read-only again.
+check "a stopped array's data disk is read-only outside Paritas" on "udevadm settle && test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev})\" = 0 && mkdir -p /tmp/m && { ! mount ${d2dev}2 /tmp/m 2> /dev/null || { o=\$(findmnt -no OPTIONS /tmp/m | cut -d, -f1); umount /tmp/m; test \"\$o\" = ro; }; }"
 check "add the fourth disk from the web page" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'added as disk 3'"
 check "the array starts again by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
 check "with the new disk" on 'paritas status | grep -q "disk 3 "'
@@ -190,6 +195,8 @@ check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/shar
 check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24 | grep -vq dynamic'
 check "root's password was kept" on 'paritas system show | grep -q "password set"'
 check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
+# Device names can change between boots: look disk 1's up again.
+d2dev=$(on "readlink -f $d2")
 check "at boot, the array disks' partitions are made read-only" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev}1)\" = 1 && udevadm info ${d2dev}2 | grep -q UDISKS_IGNORE=1"
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
@@ -211,10 +218,12 @@ check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas sta
 check "the stick was repaired at boot, after the crash" on 'journalctl -b -u paritas-flash | grep -q "repaired the stick"'
 check "and is writable: it is watched and not read-only" on 's=$(paritas system stick); echo "$s" | grep -Eq "^stick +/dev/sd[a-z]+1, .* free of" || { echo "$s"; exit 1; }'
 check "the server did not complain of it" on '! paritas notify list | grep -q "USB stick is"'
+check "format disk 2 too" on 'paritas format disk2 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk2 | grep -q xfs'
 check "its settings are backed up to the array" on 'paritas system backup | grep -q "backed up to /mnt/disk1/.paritas/stick-backups/stick-" && tar -tf "$(ls /mnt/disk1/.paritas/stick-backups/stick-*.tar | tail -n 1)" | grep -qx config/paritas/shares.json'
+check "on every data disk" on 'ls /mnt/disk2/.paritas/stick-backups/stick-*.tar > /dev/null && paritas system stick | grep -q "and 1 copy(ies) on other disks"'
 check "but not again while they are the same" on 'paritas system backup | grep -q "not changed"'
 check "the backups are root's only" on 'test "$(stat -c %a /mnt/disk1/.paritas/stick-backups)" = 700'
-check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > /dev/null && web /api/stick/archive -b $work/cookies -o $work/settings.tar && tar -tf $work/settings.tar | grep -x config/hostname > /dev/null"
+check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login3.json && web /api/stick/archive -b $work/cookies -o $work/settings.tar && { tar -tf $work/settings.tar | grep -x config/hostname > /dev/null || { cat $work/login3.json; head -c 400 $work/settings.tar; false; }; }"
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown
 
@@ -230,5 +239,27 @@ echo "== fifth boot, disk 2 still out"
 boot 3
 check "a disk already missing is neither waited nor held for" on 'for i in $(seq 1 20); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
 check "and the files are there" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+shutdown
+
+echo "== sixth boot: a new stick, its settings restored from the array"
+# As a stick written without settings: everything set is gone (SSH's
+# files stay, so the test can log in; the backup has them too).
+for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
+mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
+boot 3
+check "the new stick has none of the settings" on '! id tuser 2> /dev/null && test "$(hostname)" = paritas'
+check "the array is found and started all the same" on 'for i in $(seq 1 40); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
+check "the backups are found on the array's disks, and a restore offered" on 'sleep 3; paritas system stick | grep -q "no settings of its own yet" || { paritas system stick; find /boot/config -type f; false; }'
+check "the newest is restored" on 'paritas system restore --yes | grep -q "restored from /mnt/disk1/.paritas/stick-backups/stick-"'
+check "the settings are back on the stick" on 'test -s /boot/config/paritas/shares.json && grep -q tower /boot/config/hostname && grep -q ^tuser: /boot/config/users/passwd'
+check "and it is no longer offered" on '! paritas system stick | grep -q "no settings of its own"'
+shutdown
+boot 3
+for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && break; sleep 3; done
+check "after a restart, the host name is back" on 'test "$(hostname)" = tower'
+check "the user is back" on 'id tuser > /dev/null'
+check "the share and its file" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the web password" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
+check "root's password" on 'paritas system show | grep -q "password set"'
 shutdown
 echo "all passed"

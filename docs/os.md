@@ -58,10 +58,16 @@ otherwise make it read-only at the first error it meets, and no setting
 could be saved.
 
 The stick's settings are backed up to the array daily when they changed
-(`.paritas/stick-backups/` on the first data disk; the newest 10 are
-kept), and the stick is watched for going away, turning read-only, I/O
+(`.paritas/stick-backups/` on every data disk; the newest 10 are kept on
+each), and the stick is watched for going away, turning read-only, I/O
 errors and filling up (`paritas system stick`; Settings › System on the
 web page, which also downloads the settings as a file).
+
+To move to a new stick (the old one died, or is failing): write the new
+one without settings, and start from it with the array's disks attached.
+The array is found on its disks as always; the web page (Dashboard, and
+Settings › System) then offers to restore the newest backup found on
+them, as does `paritas system restore`. Restart to use the settings.
 
 The host name, time zone, network, SSH keys and root's password are set
 from the web page's Settings › System page, or with `paritas system` (see the
