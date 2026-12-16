@@ -31,6 +31,13 @@ if ! mountpoint -q /boot; then
   # nothing, as FAT has no owners.
   mount -t vfat -o noatime,fmask=0177,dmask=0077,quiet,flush "$dev" /boot \
     || { log "cannot mount $dev: settings will not be kept"; exit 0; }
+  # The repair saves clusters a power cut cut loose as FSCK0000.REC files
+  # in the stick's root: pieces of a file being written, of which Paritas
+  # keeps a whole copy beside it (NAME.tmp). Nothing reads them, and each
+  # power cut would add more.
+  for f in /boot/FSCK[0-9][0-9][0-9][0-9].REC; do
+    [ -f "$f" ] && rm -f "$f" && log "removed $f, a piece of a file the repair saved"
+  done
 fi
 cfg=/boot/config
 mkdir -p $cfg/paritas $cfg/state $cfg/samba $cfg/ssh $cfg/network $cfg/users

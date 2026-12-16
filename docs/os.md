@@ -55,7 +55,13 @@ Samba, NFS and Avahi.
 A stick left unclean by a power cut or a crash is checked and repaired
 (`fsck.fat -a`) at boot before it is mounted, as the kernel would
 otherwise make it read-only at the first error it meets, and no setting
-could be saved.
+could be saved. The pieces of files the repair saves (`FSCK0000.REC` in
+the stick's root) are removed after it. The server's own records there
+(the parity check in progress and its history, notifications, the web
+page's settings) are never renamed over: each is written whole to a
+copy beside it (`NAME.tmp`) and flushed before the record itself is
+rewritten, so a power cut spoils at most one of the two, and none is
+lost: a check under way goes on where it was.
 
 The stick's settings are backed up to the array daily when they changed
 (`.paritas/stick-backups/` on every data disk; the newest 10 are kept on
