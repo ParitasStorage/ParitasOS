@@ -1,0 +1,72 @@
+#!/bin/sh
+# Keeps the system's logs on the USB stick, where they outlast a restart:
+# the journal lives in RAM. The warnings and errors are added as they come
+# (looked for every 30 seconds, and written only when there are new ones),
+# so that a power cut or a hang leaves them; the whole log of the boot is
+# written when the system shuts down. The last 10 boots are kept, each in
+# config/logs/ as BOOT-warnings.log and BOOT.log.gz, BOOT being when it
+# started (UTC). `paritas system logs` and the web page read them.
+# Runs as paritas-logs.service.
+set -u
+dir=/boot/config/logs
+keep=10
+max_warnings=1048576
+max_lines=200000
+
+if ! mountpoint -q /boot; then
+  echo "paritas-logs: no USB stick at /boot: logs are not kept"
+  exec sleep infinity
+fi
+mkdir -p "$dir"
+boot=$(date -u -d "@$(awk '/^btime/ {print $2}' /proc/stat)" +%Y-%m-%d-%H%M%S)
+# Which boot is this one, for `paritas system logs`: the clock may be set
+# later, which would change the boot time read again.
+echo "$boot" > /run/paritas-logs.boot
+warnings=$dir/$boot-warnings.log
+full=$dir/$boot.log.gz
+
+# The oldest boots go, keeping the last $keep (this one among them).
+ls -1 "$dir" | sed -n 's/^\([0-9][0-9-]*[0-9]\)\(-warnings\.log\|\.log\.gz\)$/\1/p' \
+  | sort -u | grep -vx "$boot" | head -n "-$((keep - 1))" | while read -r b; do
+    rm -f "$dir/$b-warnings.log" "$dir/$b.log.gz"
+  done
+
+cursor=
+capped=
+add_new() {
+  out=$(journalctl -b -p warning -o short-iso --no-hostname -q --show-cursor \
+    ${cursor:+"--after-cursor=$cursor"} 2> /dev/null) || return 0
+  [ -n "$out" ] || return 0
+  new=$(printf '%s\n' "$out" | sed -n 's/^-- cursor: //p' | tail -n 1)
+  [ -n "$new" ] && cursor=$new
+  lines=$(printf '%s\n' "$out" | grep -v '^-- cursor: ')
+  [ -n "$lines" ] || return 0
+  [ -z "$capped" ] || return 0
+  size=$(stat -c %s "$warnings" 2> /dev/null || echo 0)
+  if [ "$size" -ge "$max_warnings" ]; then
+    capped=yes
+    lines="-- more warnings are not kept here: the whole log is kept at shutdown"
+  fi
+  printf '%s\n' "$lines" >> "$warnings" && sync "$warnings"
+}
+
+save_full() {
+  # Written whole, then flushed; the warnings, in it too, are not needed.
+  journalctl -b -o short-iso --no-hostname -q 2> /dev/null | tail -n "$max_lines" \
+    | gzip -c > "$full" && sync "$full" && rm -f "$warnings"
+}
+
+stop() {
+  [ -n "${sleeper:-}" ] && kill "$sleeper" 2> /dev/null
+  add_new
+  save_full
+  exit 0
+}
+trap stop TERM INT
+
+while :; do
+  add_new
+  sleep 30 &
+  sleeper=$!
+  wait "$sleeper"
+done

@@ -174,6 +174,13 @@ check "the new disk is folded into parity" on 'for i in $(seq 1 120); do paritas
 # address, so SSH keeps working.
 check "the web page shows the system's settings" eval "web /api/system -b $work/cookies | grep -q '\"managed\":true'"
 check "root has no password yet" on 'paritas system show | grep -q "no password"'
+# A console login (a terminal, a login shell, not over SSH) asks for one
+# first; one over SSH, which took a key, does not.
+console='env -u SSH_CONNECTION -u SSH_CLIENT -u SSH_TTY script -qec'
+check "an SSH login is not asked for a root password" on "script -qec 'bash -l -c \"echo SHELL-REACHED\"' /dev/null < /dev/null | grep -q SHELL-REACHED"
+check "a console login gets no shell without choosing a root password" on "printf 'one pass 1\ntwo pass 2\n%.0s' 1 2 3 | $console 'bash -l -c \"echo SHELL-REACHED\"' /dev/null | { ! grep -q SHELL-REACHED; } && paritas system show | grep -q 'no password'"
+check "and one chosen there gives the shell, and is kept" on "printf 'console pass 0\nconsole pass 0\n' | $console 'bash -l -c \"echo SHELL-REACHED\"' /dev/null | grep -q SHELL-REACHED && paritas system show | grep -q 'password set' && test -s /boot/config/users/root"
+check "no HSTS with the self-signed certificate" eval "! web / -D - -o /dev/null | grep -qi strict-transport-security"
 check "set root's password from the web page" eval "webpost /api/system/root-password '{\"password\":\"console pass 1\"}' | grep -q done"
 iface=$(on 'paritas system show' | awk '/10\.0\.2\.15/ {print $1}')
 [ -n "$iface" ] || fail "find the network interface"
@@ -200,6 +207,7 @@ check "the host name was kept" on 'test "$(hostname)" = tower'
 check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/London'
 check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24 | grep -vq dynamic'
 check "root's password was kept" on 'paritas system show | grep -q "password set"'
+check "the first boot's whole log was kept at shutdown" on 'paritas system logs | grep -q "the whole log" && paritas system logs last | grep -q "Started paritas.service"'
 check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
 # Device names can change between boots: look disk 1's up again.
 d2dev=$(on "readlink -f $d2")
@@ -207,6 +215,7 @@ check "at boot, the array disks' partitions are made read-only" on "test \"\$(bl
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
 check "SSH answers over DHCP" on true
+check "a warning is kept on the stick as it comes" on 'logger -p user.warning "boot test: before the crash"; for i in $(seq 1 45); do grep -qs "before the crash" /boot/config/logs/*-warnings.log && exit 0; sleep 1; done; exit 1'
 check "write a file, then crash without syncing" on 'echo crashed > /mnt/user/media/crash.txt; echo 1 > /proc/sys/kernel/sysrq; (sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'
 sleep 5
 kill $qemu 2> /dev/null || true; qemu=
@@ -220,6 +229,7 @@ check "early boot mounted no array disk directly" on '! journalctl -k -b | grep 
 check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not stopped cleanly"'
 check "and notified" on 'paritas notify list | grep -q "The array was not stopped cleanly"'
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the crashed boot's warnings are still there" on 'paritas system logs | grep -q "warnings and errors" && grep -qs "before the crash" /boot/config/logs/*-warnings.log'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
 check "the stick was repaired at boot, after the crash" on 'journalctl -b -u paritas-flash | grep -q "repaired the stick"'
 check "and is writable: it is watched and not read-only" on 's=$(paritas system stick); echo "$s" | grep -Eq "^stick +/dev/sd[a-z]+1, .* free of" || { echo "$s"; exit 1; }'
@@ -229,6 +239,7 @@ check "its settings are backed up to the array" on 'paritas system backup | grep
 check "on every data disk" on 'ls /mnt/disk2/.paritas/stick-backups/stick-*.tar > /dev/null && paritas system stick | grep -q "and 1 copy(ies) on other disks"'
 check "but not again while they are the same" on 'paritas system backup | grep -q "not changed"'
 check "the backups are root's only" on 'test "$(stat -c %a /mnt/disk1/.paritas/stick-backups)" = 700'
+check "the web page lists the logs kept" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > /dev/null && web /api/logs -b $work/cookies | grep -q 'warnings.log' && web /api/logs/current -b $work/cookies -o $work/current.log && grep -q paritas $work/current.log"
 check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login3.json && web /api/stick/archive -b $work/cookies -o $work/settings.tar && { tar -tf $work/settings.tar | grep -x config/hostname > /dev/null || { cat $work/login3.json; head -c 400 $work/settings.tar; false; }; }"
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown

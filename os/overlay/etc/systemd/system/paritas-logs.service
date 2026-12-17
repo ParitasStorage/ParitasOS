@@ -1,0 +1,17 @@
+# Keeps the logs on the USB stick across restarts: the warnings and errors
+# as they come, the whole log at shutdown (see
+# /usr/local/lib/paritas/keep-logs). Stopped after the array and the web
+# interface at shutdown, so that their last words are kept.
+[Unit]
+Description=Paritas logs: keep them on the USB stick
+After=paritas-flash.service systemd-journald.service
+Requires=paritas-flash.service
+Before=paritas.service paritas-web.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/paritas/keep-logs
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

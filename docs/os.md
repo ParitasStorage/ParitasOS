@@ -49,6 +49,7 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/network/*.network` | `/etc/systemd/network/` | copied in, over the default; the web page writes `10-paritas.network` |
 | `config/hostname` | the host name | read at boot (default `paritas`) |
 | `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
+| `config/logs/` | each boot's warnings and errors, and its whole log (see below) | written by `paritas-logs.service` |
 
 Then the services start: the array (`paritas serve --wait 120
 --if-disks-missing hold`, which gives up after 20 seconds if not a single
@@ -105,12 +106,22 @@ The defaults:
   newest of the stick's settings files and the release's build time, and
   the web page offers to set it to the browser's time (Settings › System,
   and the Dashboard).
-- **Console:** logs in as root without a password until one is set from
-  the web page or with `paritas system root-password` (the page warns
-  until then). `passwd` works too, but lasts only until reboot.
+- **Console:** while root has no password, logging in on the console asks
+  for one before giving a shell (three tries, then it logs out), and keeps
+  it on the stick (not over SSH, which takes a key); or set it from the web page or with `paritas system
+  root-password` (the page warns until then). `passwd` works too, but
+  lasts only until reboot.
 - **SSH:** keys only, for root, set from the web page or in
   `config/ssh/authorized_keys`.
-- **Logs:** in RAM (64 MB), lost at reboot.
+- **Logs:** the journal is in RAM (64 MB). `paritas-logs.service` keeps
+  them on the stick, in `config/logs/`: each boot's warnings and errors as
+  they come (looked for every 30 seconds, written only when there are new
+  ones, up to 1 MB), so that a power cut or a hang leaves them, and its
+  whole log (up to 200,000 lines, compressed) when the system shuts down.
+  The last 10 boots are kept. `paritas system logs` and the web page's
+  Settings › Logs read them. Nothing else is written while the system is
+  idle; the parity check's progress is saved every 5 minutes while one
+  runs.
 - **No package updates** run on the system: updates come as a new release.
 
 ## Building

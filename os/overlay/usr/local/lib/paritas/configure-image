@@ -3,8 +3,9 @@
 set -eu
 version=$1
 
-# The build copies it in without its mode.
-chmod 755 /usr/local/sbin/paritas
+# The build copies it in without its mode; the scripts may have lost it
+# too, on the way.
+chmod 755 /usr/local/sbin/paritas /usr/local/lib/paritas/*
 # Files copied in from the repository keep the builder's user number,
 # which a Paritas user would later get: they belong to root.
 find / -xdev \( -nouser -o -nogroup \) -exec chown -h root:root {} +
@@ -13,8 +14,10 @@ echo paritas > /etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tparitas\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
 printf 'PARITAS_VERSION=%s\n' "$version" > /etc/paritas-release
 
-# The console logs in as root without a password until one is set
-# (`passwd`); SSH accepts keys only (config/ssh/authorized_keys).
+# The console logs in as root without a password until one is set, and
+# then asks for one before anything else (/etc/profile.d/
+# paritas-root-password.sh); SSH accepts keys only
+# (config/ssh/authorized_keys).
 passwd -d root > /dev/null
 
 # Generated per system at first boot and kept on the stick.
@@ -39,7 +42,7 @@ IPv6 address:  \6
 
 ISSUE
 
-systemctl enable paritas-flash.service paritas.service paritas-web.service \
+systemctl enable paritas-flash.service paritas.service paritas-web.service paritas-logs.service \
   systemd-networkd.service systemd-resolved.service ssh.service smbd.service \
   avahi-daemon.service > /dev/null
 # Nothing installs or upgrades packages on a running system.
