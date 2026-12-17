@@ -29,8 +29,13 @@ ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 echo UTC > /etc/timezone
 
-# Samba reads the share definitions paritas serve writes.
-sed -i '/^\[global\]/a\   include = /etc/samba/paritas-shares.conf' /etc/samba/smb.conf
+# Samba shares only what Paritas defines: Debian's [homes] (a share per
+# account, shown as "nobody" to guests) and printer sections go, and no
+# printers are loaded. Each user's own share is a setting (paritas user
+# shares). Samba reads the share definitions paritas serve writes.
+sed -i '/^\[homes\]/,$d' /etc/samba/smb.conf
+sed -i '/^\[global\]/a\   include = /etc/samba/paritas-shares.conf\n   load printers = no\n   printing = bsd\n   printcap name = /dev/null\n   disable spoolss = yes' /etc/samba/smb.conf
+grep -q '^\[homes\]\|^\[printers\]' /etc/samba/smb.conf && { echo "smb.conf still has default shares" >&2; exit 1; }
 : > /etc/samba/paritas-shares.conf
 mkdir -p /etc/exports.d /etc/paritas /var/lib/paritas
 

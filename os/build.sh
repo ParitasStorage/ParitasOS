@@ -4,6 +4,7 @@
 #   out/paritas-<version>/        the USB stick's files
 #   out/paritas-<version>.zip     the same, zipped (for the media tool)
 #   out/paritas-<version>.img     a raw disk image of a stick (for dd, Rufus, Etcher)
+#   out/packages-<version>.tsv    the Debian packages in it (for DEPENDENCIES.md)
 #
 # Run as root on Debian 13 (trixie), from the repository, after building
 # the runtime (the submodule runtime/, github.com/ParitasStorage/Paritas):
@@ -71,6 +72,15 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   "$suite" "$root" "$mirror"
+
+echo "== package list"
+# Every Debian package in the image, with its version and source package,
+# for tracking vulnerabilities (tools/deps/update-deps.py puts it in
+# DEPENDENCIES.md).
+dpkg-query --admindir="$root/var/lib/dpkg" -W \
+  -f '${Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
+  | sort > "$out/packages-$version.tsv"
+echo "$(wc -l < "$out/packages-$version.tsv") packages: $out/packages-$version.tsv"
 
 echo "== hardware support"
 # Every device listed in hardware.txt finds its driver and firmware.

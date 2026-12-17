@@ -58,6 +58,13 @@ disk of it is still not found after two minutes, saying which, rather than
 start without it and need a rebuild), the web interface on port 443, SSH,
 Samba, NFS and Avahi.
 
+Samba shares only what Paritas configures: the image removes Debian's
+default `[homes]` and `[printers]` sections (which offered each user,
+and a guest as `nobody`, a share of their home folder) and turns printing
+off, and the build fails if a default section is left. A user's own SMB
+share is off unless asked for (`paritas user shares --in <SHARE>`, or
+**Users** on the web page).
+
 A stick left unclean by a power cut or a crash is checked and repaired
 (`fsck.fat -a`) at boot before it is mounted, as the kernel would
 otherwise make it read-only at the first error it meets, and no setting

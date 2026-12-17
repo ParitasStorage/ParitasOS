@@ -52,6 +52,8 @@ that boots from a USB stick and runs from RAM with its settings kept on the
 stick, and `paritas-usb` writes it to a stick (see [the OS guide](docs/os.md)).
 See the [command-line reference](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md) and the
 [design](https://github.com/ParitasStorage/Paritas/blob/main/docs/design/parity-array.md).
+Working on it: [AGENTS.md](AGENTS.md); what it is built from, for
+tracking vulnerabilities: [DEPENDENCIES.md](DEPENDENCIES.md).
 
 ## License
 

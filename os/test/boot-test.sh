@@ -154,6 +154,23 @@ check "make a share" on 'paritas share set media --smb public > /dev/null && ech
 check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
+check "Samba has no default home or printer shares" on '! testparm -s 2> /dev/null | grep -q "^\[\(homes\|printers\|print.\)\]"'
+check "a guest is shown the share and no nobody" eval "smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|media|' && ! smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -qi '|nobody|'"
+check "a user has no share of their own by default" eval "! smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|tuser|'"
+check "giving each user a share of their own" on 'paritas user shares --in media > /dev/null && test -d /mnt/user/media/tuser && test "$(stat -c %U:%a /mnt/user/media/tuser)" = tuser:700'
+check "the user can write to it" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/tuser -c 'put /etc/hostname mine.txt'
+check "it is listed to them, not to a guest" eval "smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|tuser|' && ! smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -q '|tuser|'"
+check "and turning it off" on 'paritas user shares --off > /dev/null && ! grep -q "^\[tuser\]" /etc/samba/paritas-shares.conf && test -f /mnt/user/media/tuser/mine.txt'
+# The file browser, through the web server in its sandbox: the server
+# opens the files and hands them over.
+check "the web page browses the share" eval "web '/api/files/list?place=share%2Fmedia&path=' -b $work/cookies | grep -q '\"name\":\"file.txt\"'"
+head -c 3M /dev/urandom > $work/up.bin
+check "a file is uploaded from the web page" eval "web '/api/files/upload?place=share%2Fmedia&path=up&name=up.bin' -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/octet-stream' -H \"X-Paritas-CSRF: $csrf\" --data-binary @$work/up.bin | grep -q '\"name\":\"up.bin\"'"
+check "and downloaded whole" eval "web '/api/files/download?place=share%2Fmedia&path=up%2Fup.bin' -b $work/cookies -o $work/down.bin && cmp -s $work/up.bin $work/down.bin"
+check "a copy runs on the server" eval "webpost /api/files/op '{\"op\":{\"kind\":\"copy\",\"place\":\"share/media\",\"items\":[\"up/up.bin\"],\"to_path\":\"\"}}' | grep -q job"
+check "and is whole" on "for i in \$(seq 1 20); do test -f /mnt/user/media/up.bin && cmp -s /mnt/user/media/up.bin /mnt/user/media/up/up.bin && exit 0; sleep 1; done; exit 1"
+check "nothing is read outside the place" eval "web '/api/files/download?place=share%2Fmedia&path=..%2F..%2Fetc%2Fshadow' -b $work/cookies | grep -q error"
+check "delete them from the web page" eval "webpost /api/files/op '{\"op\":{\"kind\":\"delete\",\"place\":\"share/media\",\"items\":[\"up\",\"up.bin\"]}}' | grep -q job && on 'for i in \$(seq 1 20); do test ! -e /mnt/user/media/up && test ! -e /mnt/user/media/up.bin && exit 0; sleep 1; done; exit 1'"
 
 # Add the fourth disk from the web page, once parity is computed.
 check "parity is computed" on 'for i in $(seq 1 120); do paritas status | grep -q "can survive 1 more" && exit 0; sleep 5; done; exit 1'
