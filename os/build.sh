@@ -8,10 +8,16 @@
 # Run as root on Debian 13 (trixie), from the repository, after
 # `cargo build --release`:
 #
-#   sudo os/build.sh [VERSION]
+#   sudo [PARITAS_SIGNING_KEY=KEY] os/build.sh [VERSION]
 #
-# Needs: mmdebstrap squashfs-tools dosfstools mtools fdisk zip
-# (apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip).
+# With PARITAS_SIGNING_KEY, a minisign secret key without a password, the
+# release is signed: paritas/SHA256SUMS lists every file's SHA-256 and
+# paritas/SHA256SUMS.minisig signs it. The updater takes only releases
+# signed with a key in os/release-key.pub (docs/os.md, "Updates").
+#
+# Needs: mmdebstrap squashfs-tools dosfstools mtools fdisk zip, and
+# minisign to sign (apt install mmdebstrap squashfs-tools dosfstools mtools
+# fdisk zip minisign).
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -27,9 +33,13 @@ stick="$out/paritas-$version"
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 binary="$repo/target/release/paritas"
 [ -x "$binary" ] || { echo "build it first: cargo build --release" >&2; exit 1; }
-for tool in mmdebstrap mksquashfs mkfs.vfat mcopy sfdisk zip; do
+key=${PARITAS_SIGNING_KEY:-}
+tools="mmdebstrap mksquashfs mkfs.vfat mcopy sfdisk zip"
+[ -z "$key" ] || tools="$tools minisign"
+for tool in $tools; do
   command -v $tool > /dev/null || { echo "missing $tool (see the header of $0)" >&2; exit 1; }
 done
+[ -z "$key" ] || [ -r "$key" ] || { echo "cannot read the signing key $key" >&2; exit 1; }
 
 echo "== building Paritas $version"
 rm -rf "$work" "$stick" "$stick.zip" "$stick.img"
@@ -84,14 +94,29 @@ mksquashfs "$root" "$stick/paritas/filesystem.squashfs" \
   -comp zstd -Xcompression-level 19 -noappend -quiet \
   -e boot/grub -e var/cache/apt -e var/lib/apt/lists
 
+echo "== signature"
+if [ -n "$key" ]; then
+  # Paths as on the stick, in a stable order.
+  (cd "$stick" && find EFI paritas -type f | LC_ALL=C sort | xargs sha256sum) \
+    > "$work/SHA256SUMS"
+  mv "$work/SHA256SUMS" "$stick/paritas/SHA256SUMS"
+  minisign -S -l -s "$key" -m "$stick/paritas/SHA256SUMS" \
+    -x "$stick/paritas/SHA256SUMS.minisig" -t "paritas $version" > /dev/null
+  echo "signed: $(sed -n 1p "$stick/paritas/SHA256SUMS.minisig")"
+else
+  echo "not signed (no PARITAS_SIGNING_KEY): the updater will not take this release"
+fi
+
 echo "== zip"
 (cd "$out" && zip -qr "paritas-$version.zip" "paritas-$version")
 
 echo "== disk image"
 # GPT with one EFI system partition, FAT32, labelled PARITAS, starting at
-# 1 MiB; sized to the files plus room for settings and an update.
+# 1 MiB; sized for three systems (the one running, the previous one kept
+# to start instead, and an update) plus room for settings. paritas-usb
+# makes the partition fill the stick instead.
 files_mib=$(du -sm "$stick" | cut -f1)
-part_mib=$(( (files_mib * 2 + 256 + 63) / 64 * 64 ))
+part_mib=$(( (files_mib * 3 + 256 + 63) / 64 * 64 ))
 fat="$work/fat.img"
 rm -f "$fat"
 mkfs.vfat -F 32 -n PARITAS -C "$fat" $(( part_mib * 1024 )) > /dev/null

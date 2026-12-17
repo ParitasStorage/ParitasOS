@@ -10,17 +10,23 @@
 # crashes (no sync), and the third boot checks the array recovers and the
 # stick's settings are backed up to the data disks. Later boots: without a
 # disk (the start is held), then as a new stick without settings, which
-# restores them from the array's backups. The
+# restores them from the array's backups; then updates: a changed release
+# refused, one uploaded on the web page installed and started, a rollback,
+# and a new system that does not start, so the previous one is started
+# instead by itself. The image must be signed (PARITAS_SIGNING_KEY with a
+# key in os/release-key.pub), with its zip beside it. The
 # stick is attached after the data disks, so it is not the first disk
 # found: early boot must still never mount an array disk's partition
 # directly (that replays a journal behind parity's back).
 #
-#   os/test/boot-test.sh out/paritas-<version>.img
+#   os/test/boot-test.sh out/paritas-<version>.img   (and out/paritas-<version>.zip)
 #
 # Needs: qemu-system-x86 ovmf mtools openssh-client curl smbclient.
 # Works on copies in a temporary folder; the image is not changed.
 set -euo pipefail
 img=$(realpath "$1")
+zip=${img%.img}.zip
+[ -f "$zip" ] || { echo "no $zip beside the image" >&2; exit 1; }
 work=$(mktemp -d /var/tmp/paritas-boot-test.XXXXXX)
 qemu=
 trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
@@ -261,5 +267,59 @@ check "the user is back" on 'id tuser > /dev/null'
 check "the share and its file" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the web password" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
 check "root's password" on 'paritas system show | grep -q "password set"'
+shutdown
+
+echo "== seventh boot: updates"
+served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && return 0; sleep 3; done; return 1; }
+boot 3
+check "the array is served" served
+check "the version running is shown" on 'paritas system update | grep -q "^running "'
+on 'cat > /root/release.zip' < "$zip"
+# A release with a file changed is refused, before the stick changes.
+on 'python3 -' << 'PYTHON'
+import zipfile
+src = zipfile.ZipFile("/root/release.zip")
+with zipfile.ZipFile("/root/bad.zip", "w", zipfile.ZIP_DEFLATED) as dst:
+    for info in src.infolist():
+        data = src.read(info.filename)
+        if info.filename.endswith("/paritas/version"):
+            data = b"6.6.6\n"
+        dst.writestr(info, data)
+PYTHON
+check "a changed release is refused" on 'paritas system update install --file /root/bad.zip 2>&1 | grep -q "does not match its checksum"'
+check "and nothing on the stick changed" on 'rm /root/bad.zip; test ! -e /boot/paritas.new && test ! -e /boot/paritas.previous'
+check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+web /api/update/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $csrf" -H 'Content-Type: application/zip' --data-binary @$zip > $work/upload.json || true
+check "a release uploaded on the web page is taken" eval "grep -q installing $work/upload.json || { cat $work/upload.json; false; }"
+check "and installed" on 'for i in $(seq 1 150); do paritas system update | grep -q "^last .* done" && exit 0; sleep 2; done; paritas system update; exit 1'
+check "the version running is kept, the new one marked for a try" on 'test -f /boot/paritas.previous/version && test -f /boot/paritas/SHA256SUMS.minisig && grep -q "^paritas_trial=1" /boot/EFI/paritas/grubenv'
+check "the upload is gone from memory" on 'test ! -e /var/cache/paritas-web/upload.zip'
+check "the boot menu is the release's" on 'cmp /boot/EFI/debian/grub.cfg /boot/paritas/EFI/debian/grub.cfg'
+shutdown
+boot 3
+check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
+check "it says so" on 'paritas notify list | grep -q "Paritas was updated to"'
+check "the previous version is kept" on 'paritas system update | grep -q "kept on the stick to start instead"'
+check "the array is served" served
+on 'touch /boot/paritas.previous/marker'
+check "a rollback makes the previous version the one that starts" on 'paritas system update rollback | grep -q "starts now" && test -f /boot/paritas/marker && test ! -e /boot/paritas.previous/marker'
+check "and back again" on 'paritas system update rollback > /dev/null && test -f /boot/paritas.previous/marker && rm /boot/paritas.previous/marker'
+
+echo "== a new system that does not start"
+on 'cat > /root/release.zip' < "$zip"
+check "another update is installed" on 'paritas system update install --file /root/release.zip 2>&1 | tail -1 | grep -q "is on the stick"'
+# As a release whose system cannot start: its initramfs cut short, so the
+# kernel panics (and restarts, panic=30).
+on 'truncate -s 4096 /boot/paritas/initrd.img && sync'
+shutdown
+boot 3
+check "the previous version was started instead, and put back in its place" on 'grep -q "live-media-path=/paritas.previous" /proc/cmdline && test "$(stat -c %s /boot/paritas/initrd.img)" -gt 1000000 && test ! -e /boot/paritas.previous && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
+check "with an alert" on 'paritas notify list | grep -q "did not start"'
+check "the array is served" served
+shutdown
+boot 3
+check "it starts as before" on 'grep -q "live-media-path=/paritas " /proc/cmdline'
+check "the array is served" served
 shutdown
 echo "all passed"

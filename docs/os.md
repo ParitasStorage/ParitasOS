@@ -16,17 +16,22 @@ disk), readable from any computer:
 | `paritas/vmlinuz`, `initrd.img` | Debian's kernel, and an initramfs with `live-boot`. |
 | `paritas/filesystem.squashfs` | The whole system, compressed and read-only (about 230 MB). |
 | `paritas/version` | The release. |
+| `paritas/SHA256SUMS`, `SHA256SUMS.minisig` | Every system file's SHA-256, and the release key's signature over that list (see [Updates](#updates)). |
+| `paritas.previous/` | The version that ran before the last update, kept to start instead. |
+| `EFI/paritas/grubenv` | GRUB's environment block: counts a new version's first start. |
 | `config/` | Everything set on this system (see below). |
 
-An update replaces `EFI/` and `paritas/`; `config/` is never touched by
-updates.
+An update replaces `paritas/` and, where they changed, the files in
+`EFI/`; `config/` is never touched by updates.
 
 ## Booting
 
 The boot menu's first entry (chosen after 3 seconds) copies the system
 image into RAM, so the stick is not read again, and stacks a RAM overlay
-on it. The second entry reads the system from the stick instead and shows
-the boot messages, for when something goes wrong. The console is on the
+on it. When an update kept the previous version, the next entry starts
+that one. The last entry reads the system from the stick instead and
+shows the boot messages, for when something goes wrong. A system that
+panics restarts after 30 seconds (`panic=30`). The console is on the
 screen and the first serial port (115200 baud).
 
 At boot, `paritas-flash.service` finds the stick by its label, mounts it
@@ -113,10 +118,20 @@ The defaults:
 On Debian 13 (trixie), as root, from the repository:
 
 ```sh
-apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip
+apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip minisign
 cargo build --release
 sudo os/build.sh            # or: sudo os/build.sh 0.2.0
+sudo PARITAS_SIGNING_KEY=/path/to/paritas.key os/build.sh 0.2.0   # signed
 ```
+
+A release must be signed for the updater to take it: with
+`PARITAS_SIGNING_KEY` (a minisign secret key without a password), the
+build lists every file of `EFI/` and `paritas/` with its SHA-256 in
+`paritas/SHA256SUMS` and signs it (`paritas/SHA256SUMS.minisig`, legacy
+Ed25519 signatures, `minisign -l`). The updater checks it with the public
+keys in `os/release-key.pub`, built into `paritas`; to change keys, add
+the new one there, publish a release signed with the old one, then sign
+with the new one.
 
 It downloads the packages listed in `os/packages.txt` from Debian
 (`MIRROR=` picks another mirror), adds the files in `os/overlay/` and the
@@ -128,7 +143,7 @@ checks the hardware support (below), and writes to `out/`:
 | --- | --- |
 | `out/paritas-<version>/` | the stick's files |
 | `out/paritas-<version>.zip` | the same, zipped: what `paritas-usb` takes |
-| `out/paritas-<version>.img` | a raw image of a stick, for `dd`, Rufus or balenaEtcher |
+| `out/paritas-<version>.img` | a raw image of a stick, for `dd`, Rufus or balenaEtcher; its partition holds three systems (the one running, the previous, and an update) |
 | `out/hardware-<version>.txt` | each listed device with its driver and firmware |
 
 A build takes about 8 minutes and needs about 3 GB free.
@@ -165,7 +180,54 @@ the files.
 
 Replaces the system (`EFI/` and `paritas/`) on a Paritas stick, keeping
 `config/`. The stick must not be mounted: shut the server down, and update
-the stick in another computer.
+the stick in another computer. A running system updates itself instead
+(below).
+
+## Updates
+
+`paritas system update` and the web page's **Settings › Update** install
+a release on the running system (see [the CLI guide](cli.md)): one from
+the project's releases on GitHub, or a zip downloaded by hand and
+uploaded, for a server without internet access. Step by step:
+
+1. The release is unpacked to `paritas.new/` on the stick (the previous
+   version is removed first if there is no room for three systems), each
+   file flushed, and every file read back from the stick and checked
+   against `paritas/SHA256SUMS`, whose signature is checked with the keys
+   built in. A release that fails is removed, and nothing else changed.
+2. The release's boot loader files are copied over those in `EFI/` that
+   differ (rarely: the boot menu is the same for every release, and it
+   finds the system by itself). This is the one step where a power cut at
+   the wrong moment can leave the stick unable to start: write it again
+   with `paritas-usb`, keeping `config/`.
+3. `paritas/` is renamed `paritas.previous/` (replacing the older one),
+   and `paritas.new/` renamed `paritas/`. The boot menu starts whichever
+   of `paritas/`, `paritas.new/` and `paritas.previous/` is complete, in
+   that order, so a power cut between the renames still starts.
+4. `paritas_trial=1` is set in `EFI/paritas/grubenv`.
+
+At the next start the boot menu moves the mark to 2 and starts the new
+version, which clears it once it is up (when `paritas serve` starts) and
+notifies that the update is done. If it never gets that far (the kernel
+panics and restarts, or the system hangs and is restarted by hand), the
+boot menu finds 2, starts `paritas.previous/` instead and sets 3; that
+version puts itself back in `paritas/`, removes the failed one, and sends
+an alert. `paritas system update rollback` makes the previous version the
+one that starts, by hand.
+
+## Releases
+
+Releases are published on the project's GitHub page by
+`tools/release/publish.sh`, after a signed build: the zip, the stick image
+compressed (`paritas-<version>.img.xz`), and `SHA256SUMS` over both with
+its signature, to check a download by hand:
+
+```sh
+minisign -Vm SHA256SUMS -p os/release-key.pub && sha256sum -c SHA256SUMS
+```
+
+A version with a `-` (`0.2.0-rc.1`) is a test release: listed, but not
+installed by `paritas system update install` without its version.
 
 ## Hardware support
 
@@ -245,8 +307,13 @@ On the dev VM (Debian 13), as root:
   web password, signs in over SMB, and sets root's password (from the web
   page), the host name, time zone, a fixed address and another SSH key
   (from the shell). Second boot: checks that all of it was kept, that the
-  array started by itself, and that going back to DHCP works. About 4 minutes without
-  KVM. Needs `qemu-system-x86 ovmf mtools curl smbclient`.
+  array started by itself, and that going back to DHCP works. Later boots
+  crash, start without a disk, restore a new stick's settings, and then
+  update: a changed release refused, one uploaded on the web page
+  installed and started, a rollback, and a release whose system cannot
+  start, so the previous version starts instead by itself. The image must
+  be signed, with its zip beside it. About 40 minutes. Needs
+  `qemu-system-x86 ovmf mtools curl smbclient`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on
   a loop device: its refusals, writing a stick from the zip with saved
   settings, updating it from the folder while keeping them, and then boots
