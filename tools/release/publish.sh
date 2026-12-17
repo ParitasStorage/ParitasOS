@@ -48,7 +48,7 @@ minisign -S -l -s "$key" -m "$out/SHA256SUMS" -x "$out/SHA256SUMS.minisig" \
 cat "$out/SHA256SUMS"
 
 echo "== publishing v$version"
-args=(--repo wrcrooks/Paritas --title "Paritas $version")
+args=(--repo ParitasStorage/ParitasOS --title "Paritas $version")
 case $version in *-*) args+=(--prerelease) ;; esac
 if [ -n "$notes" ]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
 gh release create "v$version" "${args[@]}" \
