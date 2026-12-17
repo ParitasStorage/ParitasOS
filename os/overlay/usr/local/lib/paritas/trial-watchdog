@@ -1,0 +1,42 @@
+#!/bin/sh
+# A new version has one try (see grub.cfg): GRUB sets paritas_trial=2 in
+# its environment block when it starts it, and the server clears it once
+# the new system is up. One that hangs before that (in user space, where
+# panic=30 does not help) would wait for someone to restart it; so, during
+# its try, the board's hardware watchdog is armed: fed while waiting, and
+# stopped once the new system is up. Not up within LIMIT seconds, it is no
+# longer fed: the board restarts, and GRUB, finding paritas_trial=2 still,
+# starts the previous version.
+#
+# trial-watchdog [GRUBENV [LIMIT]] (both given only by the boot test).
+env=${1:-/boot/EFI/paritas/grubenv}
+limit=${2:-600}
+trying() { grep -q '^paritas_trial=2' "$env" 2> /dev/null; }
+uptime() { cut -d. -f1 /proc/uptime; }
+
+trying || exit 0
+# The driver is loaded by udev, if the board has a watchdog.
+for i in $(seq 1 30); do
+  [ -c /dev/watchdog ] && break
+  sleep 1
+done
+if [ ! -c /dev/watchdog ] || ! exec 3> /dev/watchdog; then
+  echo "no hardware watchdog: a new version that hangs waits for a restart"
+  exit 0
+fi
+echo "watchdog armed: the new version has ${limit}s to come up"
+start=$(uptime)
+while trying; do
+  if [ $(($(uptime) - start)) -ge "$limit" ]; then
+    echo "the new version did not come up within ${limit}s: the watchdog restarts the board, and the previous version starts"
+    sync
+    # Held open, no longer fed: it fires.
+    while :; do sleep 3600; done
+  fi
+  printf . >&3
+  sleep 5
+done
+# The magic character: closed, the watchdog stops.
+printf V >&3
+exec 3>&-
+echo "the new version is up: watchdog stopped"

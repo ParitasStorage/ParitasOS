@@ -217,9 +217,10 @@ uploaded, for a server without internet access. Step by step:
    built in. A release that fails is removed, and nothing else changed.
 2. The release's boot loader files are copied over those in `EFI/` that
    differ (rarely: the boot menu is the same for every release, and it
-   finds the system by itself). This is the one step where a power cut at
-   the wrong moment can leave the stick unable to start: write it again
-   with `paritas-usb`, keeping `config/`.
+   finds the system by itself), and the update says so when it does. This
+   is the one step where a power cut at the wrong moment can leave the
+   stick unable to start: write it again with `paritas-usb`, keeping
+   `config/`.
 3. `paritas/` is renamed `paritas.previous/` (replacing the older one),
    and `paritas.new/` renamed `paritas/`. The boot menu starts whichever
    of `paritas/`, `paritas.new/` and `paritas.previous/` is complete, in
@@ -232,7 +233,17 @@ notifies that the update is done. If it never gets that far (the kernel
 panics and restarts, or the system hangs and is restarted by hand), the
 boot menu finds 2, starts `paritas.previous/` instead and sets 3; that
 version puts itself back in `paritas/`, removes the failed one, and sends
-an alert. `paritas system update rollback` makes the previous version the
+an alert. A system that hangs rather than panicking is restarted by the
+hardware watchdog: on a trial boot, `paritas-trial-watchdog.service`
+opens `/dev/watchdog` (the driver for the board's, such as `iTCO_wdt`
+or `sp5100_tco`, loads by itself) and feeds it every 5 seconds until the
+mark is cleared, then stops it; if that has not happened after 10
+minutes, it stops feeding and the board restarts. Outside a trial the
+watchdog is left alone.
+
+The settings folder says which format its files are in (`config/format.json`,
+written by the server): a version going back to an earlier one keeps
+using newer settings but refuses to change them. `paritas system update rollback` makes the previous version the
 one that starts, by hand.
 
 ## Releases
@@ -253,11 +264,14 @@ installed by `paritas system update install` without its version.
 
 The image has Debian's kernel with all its drivers, and the firmware
 packages in `os/packages.txt`: free firmware, Realtek (network, Wi-Fi),
-Intel, AMD and NVIDIA graphics, and the Wi-Fi regulatory database.
+Intel, AMD and NVIDIA graphics, the Wi-Fi regulatory database, and for
+server cards Intel's (E810's DDP package), Broadcom NetXtreme II
+(`bnx2x`) and QLogic's (Fibre Channel HBAs, FastLinQ NICs).
 
 `os/hardware.txt` lists the devices that must work out of the box, by PCI
-ID: storage (NVMe, LSI/Broadcom SAS HBAs, AHCI SATA), network (Mellanox
-ConnectX-3, Intel X540, Realtek RTL8125, Realtek RTL8852BE Wi-Fi),
+ID: storage (NVMe, LSI/Broadcom SAS HBAs, QLogic Fibre Channel HBAs, AHCI
+SATA), network (Mellanox ConnectX-3, Intel X540 and E810, Broadcom
+NetXtreme II, QLogic FastLinQ, Realtek RTL8125, Realtek RTL8852BE Wi-Fi),
 graphics (AMD Granite Ridge, NVIDIA TU116, ASPEED BMC), audio, USB, and
 the AMD and Intel platform devices (sensors, SMBus, watchdog, PSP, MEI,
 Xeon E5 uncore and DMA), and the UGREEN NASync DXP4800, DXP4800 Plus,

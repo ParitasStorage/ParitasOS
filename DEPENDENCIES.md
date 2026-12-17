@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `f54f7f2fe03ff8fbd6d1e07df119238a8f332ed9`. Its crates are listed in
+at commit `94ec75817d7c404773dda2e9c9cc075f2dd213c4`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -124,7 +124,7 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 247 packages from
+From the image built as 0.1.0: 251 packages from
 156 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
@@ -162,9 +162,13 @@ the source package.
 | ethtool | 1:6.14.2-1 | ethtool | 1:6.14.2-1 | yes |
 | findutils | 4.10.0-3 | findutils | 4.10.0-3 |  |
 | firmware-amd-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
+| firmware-bnx2x | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-intel-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
+| firmware-intel-misc | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-linux-free | 20241210-2 | firmware-free | 20241210-2 | yes |
+| firmware-misc-nonfree | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-nvidia-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
+| firmware-qlogic | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-realtek | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | fuse3 | 3.17.2-3 | fuse3 | 3.17.2-3 |  |
 | gcc-14-base | 14.2.0-19 | gcc-14 | 14.2.0-19 |  |

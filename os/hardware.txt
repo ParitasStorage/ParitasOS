@@ -24,11 +24,15 @@
 1000:0072 010700 mpt3sas                                 | Broadcom / LSI SAS2008 HBA (Falcon)
 1000:0064 010700 mpt3sas                                 | Broadcom / LSI SAS2116 HBA (Meteor, 9200-16e)
 1000:00c4 010700 mpt3sas                                 | Broadcom / LSI SAS3224 HBA (SAS9305-16i)
+1077:2532 0c0400 qla2xxx qla2xxx:ql2500_fw.bin            | QLogic ISP2532 8Gb Fibre Channel (QLE2560/QLE2562)
 1022:43f6 010601 ahci                                    | AMD 600 Series Chipset SATA Controller
 1b21:0612 010601 ahci                                    | ASMedia ASM1062 Serial ATA Controller
 8086:1d02 010601 ahci                                    | Intel C600/X79 6-Port SATA AHCI Controller
 
-# --- Network: 40GbE, 10GbE, 2.5GbE, Wi-Fi
+# --- Network: 100GbE, 40GbE, 25GbE, 10GbE, 2.5GbE, Wi-Fi
+8086:1592 020000 ice ice:intel/ice/ddp/ice.pkg            | Intel E810-C 100GbE (its DDP package; without it, safe mode)
+14e4:168e 020000 bnx2x bnx2x:bnx2x/bnx2x-e2-*             | Broadcom BCM57810 10GbE (HP 530SFP+, Dell, IBM)
+1077:8070 020000 qede,qed qed:qed/qed_init_values_*       | QLogic FastLinQ QL41000 10/25GbE
 15b3:1007 020000 mlx4_core,mlx4_en                       | Mellanox ConnectX-3 Pro 40GbE
 8086:1528 020000 ixgbe                                   | Intel X540-AT2 10GbE
 10ec:8125 020000 r8169 r8169:rtl_nic/rtl8125*            | Realtek RTL8125 2.5GbE

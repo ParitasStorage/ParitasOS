@@ -80,6 +80,7 @@ boot() {
     -device e1000,netdev=net,mac=52:54:00:12:34:01 \
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
     -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
+    -device i6300esb -action watchdog=reset \
     -display none -serial file:$work/serial.log \
     -daemonize -pidfile $work/qemu.pid
   qemu=$(cat $work/qemu.pid)
@@ -204,6 +205,20 @@ iface=$(on 'paritas system show' | awk '/10\.0\.2\.15/ {print $1}')
 check "set host name, time zone and a fixed address" on "paritas system set --hostname tower --timezone Europe/London --address 10.0.2.15/24 --interface $iface --gateway 10.0.2.2 --dns 10.0.2.3 > /dev/null"
 sleep 5
 check "SSH still answers" on true
+check "a network change waits to be confirmed, off the stick" on 'paritas system show | grep -q "confirm" && grep -q 10.0.2.15 /etc/systemd/network/10-paritas.network && ! test -e /boot/config/network/10-paritas.network'
+check "confirm it" on 'paritas system confirm-network | grep -q kept && grep -q 10.0.2.15 /boot/config/network/10-paritas.network'
+# Undoing it reapplies the network, which drops SSH connections: each
+# look is a connection of its own.
+check "a change not confirmed is put in effect" on 'paritas system set --address 10.0.2.15/24 --interface '"$iface"' --gateway 10.0.2.2 --dns 10.0.2.4 > /dev/null && grep -q 10.0.2.4 /etc/systemd/network/10-paritas.network'
+for i in $(seq 1 40); do
+  sleep 5
+  on 'grep -q 10.0.2.3 /etc/systemd/network/10-paritas.network' 2> /dev/null && break
+done
+check "and is undone by itself, with a notification" on 'grep -q 10.0.2.3 /etc/systemd/network/10-paritas.network && paritas notify list | grep -q "network change was undone"'
+on 'paritas system set --address 10.0.2.15/24 --interface '"$iface"' --gateway 10.0.2.2 --dns 10.0.2.4 > /dev/null && { setsid paritas system revert-network > /tmp/revert.out 2>&1 < /dev/null & }'
+sleep 10
+check "and one undone at once" on 'grep -q "went back" /tmp/revert.out && grep -q 10.0.2.3 /etc/systemd/network/10-paritas.network'
+check "the settings' format is stamped" on 'grep -q "\"format\": 1" /boot/config/format.json'
 check "add an SSH key" on 'cp /root/.ssh/authorized_keys /tmp/keys && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExtraKeyForTheBootTest0000 extra@test" >> /tmp/keys && paritas system set --ssh-keys /tmp/keys > /dev/null'
 check "the system settings are on the stick" on 'grep -q tower /boot/config/hostname && grep -q Europe/London /boot/config/timezone && grep -q 10.0.2.15 /boot/config/network/10-paritas.network && test -s /boot/config/users/root && grep -q extra@test /boot/config/ssh/authorized_keys'
 check "a bad setting is refused" eval "! on 'paritas system set --hostname \"no good\"' 2> /dev/null"
@@ -230,7 +245,7 @@ check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys
 d2dev=$(on "readlink -f $d2")
 check "at boot, the array disks' partitions are made read-only" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev}1)\" = 1 && udevadm info ${d2dev}2 | grep -q UDISKS_IGNORE=1"
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
-check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && ! test -e /boot/config/network/10-paritas.network'
+check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! test -e /boot/config/network/10-paritas.network'
 check "SSH answers over DHCP" on true
 check "a warning is kept on the stick as it comes" on 'logger -p user.warning "boot test: before the crash"; for i in $(seq 1 45); do grep -qs "before the crash" /boot/config/logs/*-warnings.log && exit 0; sleep 1; done; exit 1'
 check "write a file, then crash without syncing" on 'echo crashed > /mnt/user/media/crash.txt; echo 1 > /proc/sys/kernel/sysrq; (sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'
@@ -327,6 +342,8 @@ check "the boot menu is the release's" on 'cmp /boot/EFI/debian/grub.cfg /boot/p
 shutdown
 boot 3
 check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
+check "the watchdog was armed for its try, and stopped once it was up" on 'journalctl -b -u paritas-trial-watchdog | grep -q "watchdog armed" && journalctl -b -u paritas-trial-watchdog | grep -q "watchdog stopped"'
+check "and it does not fire afterwards" on 'sleep 45; test "$(cut -d. -f1 /proc/uptime)" -gt 45'
 check "it says so" on 'paritas notify list | grep -q "Paritas was updated to"'
 check "the previous version is kept" on 'paritas system update | grep -q "kept on the stick to start instead"'
 check "the array is served" served
@@ -348,6 +365,21 @@ check "the array is served" served
 shutdown
 boot 3
 check "it starts as before" on 'grep -q "live-media-path=/paritas " /proc/cmdline'
+check "the array is served" served
+check "no watchdog outside a new version's try" on '! journalctl -b -u paritas-trial-watchdog | grep -q armed'
+# A new system that hangs during its try (here, the watchdog's script on a
+# made-up try, with a short limit): the watchdog restarts the board.
+on 'printf "paritas_trial=2\n" > /tmp/trying && systemd-run --unit=hang-test /usr/local/lib/paritas/trial-watchdog /tmp/trying 10' > /dev/null
+gone=no
+for i in $(seq 1 30); do on true 2> /dev/null || { gone=yes; break; }; sleep 3; done
+[ $gone = yes ] && pass "a system that hangs during its try is restarted by the watchdog" \
+  || fail "the watchdog did not restart the system"
+started=$SECONDS
+until on true 2> /dev/null; do
+  [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after the watchdog's restart"
+  sleep 5
+done
+check "and it starts again" on 'test "$(cut -d. -f1 /proc/uptime)" -lt 600'
 check "the array is served" served
 shutdown
 echo "all passed"

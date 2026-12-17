@@ -1,0 +1,11 @@
+[Unit]
+Description=Paritas: restart a new version that does not come up
+After=paritas-flash.service
+Wants=paritas-flash.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/paritas/trial-watchdog
+
+[Install]
+WantedBy=multi-user.target

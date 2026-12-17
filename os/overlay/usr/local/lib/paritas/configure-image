@@ -47,7 +47,7 @@ IPv6 address:  \6
 
 ISSUE
 
-systemctl enable paritas-flash.service paritas.service paritas-web.service paritas-logs.service \
+systemctl enable paritas-flash.service paritas.service paritas-web.service paritas-logs.service paritas-trial-watchdog.service \
   systemd-networkd.service systemd-resolved.service ssh.service smbd.service \
   avahi-daemon.service > /dev/null
 # Nothing installs or upgrades packages on a running system.

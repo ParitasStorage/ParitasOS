@@ -26,6 +26,13 @@ nano
 # Hardware.
 firmware-linux-free
 firmware-realtek
+# Server network cards and HBAs: Intel E810's DDP package and QAT
+# (intel-misc), Chelsio and others (misc-nonfree), Broadcom NetXtreme II
+# 10GbE (bnx2x), QLogic Fibre Channel and FastLinQ (qlogic). About 34 MB.
+firmware-intel-misc
+firmware-misc-nonfree
+firmware-bnx2x
+firmware-qlogic
 # Graphics: Intel (i915), AMD (amdgpu) and NVIDIA (nouveau) GPUs need their
 # firmware for power saving, video encoding (Intel's GuC/HuC) or to start
 # at all.

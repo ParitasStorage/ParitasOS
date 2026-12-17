@@ -20,13 +20,11 @@ later update starts from.
    desktop (offline, or CI's secrets) before it signs anything public: a
    key lost means no update can ever be signed again, and one leaked
    means anyone's can.
-2. *A new version that hangs is not restarted.* Arm the hardware watchdog
-   until a new version is up, so the fallback to the previous version
-   works without someone at the box; with it, *The boot loader is
-   replaced in place* (writing it only when it changed).
-3. *Firmware is limited.* Common server NICs and HBAs must work out of
-   the box.
-4. *No release is published yet.* Last: publish, and make the
+2. *The watchdog and firmware are tried in QEMU only*: the watchdog of
+   an update that hangs on the test board, and a server NIC or HBA that
+   needs firmware, once one is at hand (the watchdog and firmware for
+   common NICs and HBAs were added 2026-12-17).
+3. *No release is published yet.* Last: publish, and make the
    repositories public (the owner's decision).
 
 **Soon after:** *`paritas-usb` is Linux only* (most first sticks are
@@ -103,24 +101,22 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   themselves): it should be kept offline, or in CI's secrets, with a
   backup, and the build should sign in CI rather than on a desktop.
 - **The boot loader is replaced in place.** An update copies the release's
-  `EFI/` files over those that differ (written beside, then renamed): a
-  power cut at that moment can leave the stick unable to start. They
-  change rarely; Debian's shim and GRUB updates (Secure Boot revocations)
-  will. A second copy of the boot loader, or writing it only when it
-  changed and with the user told, would narrow it.
-- **A new version that hangs is not restarted.** A failed update falls
-  back to the previous version at the next start, which happens by itself
-  only if the kernel panics (`panic=30`); a system that hangs in user
-  space waits for someone to restart it. A hardware watchdog (most boards
-  have one), armed until the new version is up, would restart it.
+  `EFI/` files over those that differ (written beside, then renamed), and
+  says so when it does, advising a fresh stick from `paritas-usb` if the
+  power is not reliable: a power cut at that moment can leave the stick
+  unable to start. They change rarely; Debian's shim and GRUB updates
+  (Secure Boot revocations) will. A second copy of the boot loader would
+  remove the risk.
+- **The watchdog and firmware are tried in QEMU only.** An update's first
+  boot arms the hardware watchdog until the server is up (10 minutes),
+  tried with QEMU's i6300esb; a board whose watchdog driver does not load,
+  or one without a watchdog, still waits for someone to restart it. The
+  firmware for server NICs and HBAs (Intel E810, Broadcom NetXtreme II,
+  QLogic) is checked by the build only, not on the hardware.
 - **Settings on FAT have no permissions.** Every file in `config/` is
   root-only by mount options, so no service other than root can own a file
   there. Fine for now; a service running as another user would need its own
   place.
-- **Firmware is limited** to `firmware-linux-free`, Realtek's and the
-  graphics firmware (Intel, AMD, NVIDIA). Common NICs and HBAs need more
-  (`firmware-misc-nonfree`, `firmware-bnx2x`, `firmware-qlogic`), at some
-  cost in image size.
 - **Software emulation only in tests.** The dev VM has no nested
   virtualization, so the boot test runs QEMU without KVM (still under a
   minute per boot). Boot problems specific to real firmware (USB hubs,
