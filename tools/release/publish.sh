@@ -9,7 +9,7 @@
 # raw stick image compressed (for Rufus, Etcher or dd), and SHA256SUMS over
 # both with its minisign signature, for checking a download by hand:
 #
-#   minisign -Vm SHA256SUMS -p os/release-key.pub && sha256sum -c SHA256SUMS
+#   minisign -Vm SHA256SUMS -p release-key.pub && sha256sum -c SHA256SUMS
 #
 # A version with a '-' (0.2.0-rc.1) is published as a test release, which
 # the updater does not offer by default. Without NOTES.md, GitHub writes
@@ -29,14 +29,15 @@ for tool in gh minisign xz unzip; do
 done
 [ -f "$zip" ] && [ -f "$img" ] || { echo "build it first: os/build.sh $version" >&2; exit 1; }
 
-# The updater takes only a system signed with a key in os/release-key.pub.
+# The updater takes only a system signed with a key in
+# runtime/crates/paritasd/release-key.pub.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unzip -q "$zip" "paritas-$version/paritas/SHA256SUMS" "paritas-$version/paritas/SHA256SUMS.minisig" -d "$tmp" \
   || { echo "$zip is not signed: build it with PARITAS_SIGNING_KEY" >&2; exit 1; }
-minisign -V -q -p "$repo/os/release-key.pub" \
+minisign -V -q -p "$repo/runtime/crates/paritasd/release-key.pub" \
   -m "$tmp/paritas-$version/paritas/SHA256SUMS" -x "$tmp/paritas-$version/paritas/SHA256SUMS.minisig" \
-  || { echo "$zip is not signed with the key in os/release-key.pub" >&2; exit 1; }
+  || { echo "$zip is not signed with the key in runtime/crates/paritasd/release-key.pub" >&2; exit 1; }
 
 echo "== compressing the image"
 xz -T0 -k -f "$img"

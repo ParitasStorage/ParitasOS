@@ -5,7 +5,8 @@
 #
 #   os/test/usb-tool-test.sh out/paritas-<version>
 #
-# Run as root, after `cargo build --release` and os/build.sh.
+# Run as root, after `cargo build --release` (here, for paritas-usb) and
+# os/build.sh.
 set -euo pipefail
 release=$(realpath "$1")
 here=$(cd "$(dirname "$0")" && pwd)

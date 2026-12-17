@@ -5,15 +5,18 @@
 #   out/paritas-<version>.zip     the same, zipped (for the media tool)
 #   out/paritas-<version>.img     a raw disk image of a stick (for dd, Rufus, Etcher)
 #
-# Run as root on Debian 13 (trixie), from the repository, after
-# `cargo build --release`:
+# Run as root on Debian 13 (trixie), from the repository, after building
+# the runtime (the submodule runtime/, github.com/ParitasStorage/Paritas):
+#
+#   git submodule update --init
+#   (cd runtime && cargo build --release)
 #
 #   sudo [PARITAS_SIGNING_KEY=KEY] os/build.sh [VERSION]
 #
 # With PARITAS_SIGNING_KEY, a minisign secret key without a password, the
 # release is signed: paritas/SHA256SUMS lists every file's SHA-256 and
 # paritas/SHA256SUMS.minisig signs it. The updater takes only releases
-# signed with a key in os/release-key.pub (docs/os.md, "Updates").
+# signed with a key in runtime/crates/paritasd/release-key.pub (docs/os.md, "Updates").
 #
 # Needs: mmdebstrap squashfs-tools dosfstools mtools fdisk zip, and
 # minisign to sign (apt install mmdebstrap squashfs-tools dosfstools mtools
@@ -22,7 +25,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
-version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/crates/paritas-cli/Cargo.toml" | head -1)}
+runtime="$repo/runtime"
+version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$runtime/crates/paritas-cli/Cargo.toml" | head -1)}
 suite=trixie
 mirror=${MIRROR:-http://deb.debian.org/debian}
 out="$repo/out"
@@ -31,8 +35,9 @@ root="$work/root"
 stick="$out/paritas-$version"
 
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
-binary="$repo/target/release/paritas"
-[ -x "$binary" ] || { echo "build it first: cargo build --release" >&2; exit 1; }
+[ -f "$runtime/Cargo.toml" ] || { echo "no runtime: git submodule update --init" >&2; exit 1; }
+binary="$runtime/target/release/paritas"
+[ -x "$binary" ] || { echo "build it first: (cd runtime && cargo build --release)" >&2; exit 1; }
 key=${PARITAS_SIGNING_KEY:-}
 tools="mmdebstrap mksquashfs mkfs.vfat mcopy sfdisk zip"
 [ -z "$key" ] || tools="$tools minisign"
@@ -62,8 +67,8 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --dpkgopt=path-exclude=/usr/share/lintian/* \
   --customize-hook="copy-in '$here/overlay/.' /" \
   --customize-hook="upload '$binary' /usr/local/sbin/paritas" \
-  --customize-hook="copy-in '$repo/contrib/systemd/paritas.service' '$repo/contrib/systemd/paritas-web.service' /etc/systemd/system" \
-  --customize-hook="copy-in '$repo/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
+  --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
+  --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   "$suite" "$root" "$mirror"
 

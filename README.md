@@ -2,6 +2,13 @@
 
 A free, open source operating system for NAS devices, inspired by Unraid.
 
+This repository is Paritas OS: the operating system image (a stripped-down
+Debian that boots from a USB stick), `paritas-usb`, which writes it to a
+stick, and the releases. The `paritas` program it runs (the parity engine,
+the server, the command line and the web interface) is in
+[Paritas](https://github.com/ParitasStorage/Paritas), included here as the submodule `runtime/`; clone with
+`git clone --recurse-submodules`.
+
 > *Paritas*: Latin for "equality", and a nod to the parity protection at the heart of the project.
 
 ## Goals
@@ -43,8 +50,8 @@ and stop and start the array, over HTTPS from the network or on
 localhost. `os/build.sh` builds the Paritas OS, a stripped-down Debian
 that boots from a USB stick and runs from RAM with its settings kept on the
 stick, and `paritas-usb` writes it to a stick (see [the OS guide](docs/os.md)).
-See the [command-line reference](docs/cli.md) and the
-[design](docs/design/parity-array.md).
+See the [command-line reference](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md) and the
+[design](https://github.com/ParitasStorage/Paritas/blob/main/docs/design/parity-array.md).
 
 ## License
 

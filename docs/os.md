@@ -83,7 +83,7 @@ them, as does `paritas system restore`. Restart to use the settings.
 
 The host name, time zone, network, SSH keys and root's password are set
 from the web page's Settings › System page, or with `paritas system` (see the
-[command-line reference](cli.md)), which apply them at once and write
+[command-line reference](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)), which apply them at once and write
 these files. They can also be edited by hand, in another computer.
 
 The defaults:
@@ -130,7 +130,9 @@ On Debian 13 (trixie), as root, from the repository:
 
 ```sh
 apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip minisign
-cargo build --release
+git submodule update --init      # the runtime, in runtime/
+(cd runtime && cargo build --release)
+cargo build --release            # paritas-usb
 sudo os/build.sh            # or: sudo os/build.sh 0.2.0
 sudo PARITAS_SIGNING_KEY=/path/to/paritas.key os/build.sh 0.2.0   # signed
 ```
@@ -140,7 +142,7 @@ A release must be signed for the updater to take it: with
 build lists every file of `EFI/` and `paritas/` with its SHA-256 in
 `paritas/SHA256SUMS` and signs it (`paritas/SHA256SUMS.minisig`, legacy
 Ed25519 signatures, `minisign -l`). The updater checks it with the public
-keys in `os/release-key.pub`, built into `paritas`; to change keys, add
+keys in `runtime/crates/paritasd/release-key.pub`, built into `paritas`; to change keys, add
 the new one there, publish a release signed with the old one, then sign
 with the new one.
 
@@ -197,7 +199,7 @@ the stick in another computer. A running system updates itself instead
 ## Updates
 
 `paritas system update` and the web page's **Settings › Update** install
-a release on the running system (see [the CLI guide](cli.md)): one from
+a release on the running system (see [the CLI guide](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)): one from
 the project's releases on GitHub, or a zip downloaded by hand and
 uploaded, for a server without internet access. Step by step:
 
@@ -234,7 +236,7 @@ compressed (`paritas-<version>.img.xz`), and `SHA256SUMS` over both with
 its signature, to check a download by hand:
 
 ```sh
-minisign -Vm SHA256SUMS -p os/release-key.pub && sha256sum -c SHA256SUMS
+minisign -Vm SHA256SUMS -p runtime/crates/paritasd/release-key.pub && sha256sum -c SHA256SUMS
 ```
 
 A version with a `-` (`0.2.0-rc.1`) is a test release: listed, but not

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/paritas-core", "crates/paritasd", "crates/paritas-cli", "crates/paritas-web", "crates/paritas-usb"]
+members = ["crates/paritas-usb"]
+# The runtime (the paritas program) is a workspace of its own.
+exclude = ["runtime"]
 
 [workspace.package]
 edition = "2024"

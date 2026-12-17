@@ -14,7 +14,7 @@
 # refused, one uploaded on the web page installed and started, a rollback,
 # and a new system that does not start, so the previous one is started
 # instead by itself. The image must be signed (PARITAS_SIGNING_KEY with a
-# key in os/release-key.pub), with its zip beside it. The
+# key in runtime/crates/paritasd/release-key.pub), with its zip beside it. The
 # stick is attached after the data disks, so it is not the first disk
 # found: early boot must still never mount an array disk's partition
 # directly (that replays a journal behind parity's back).
