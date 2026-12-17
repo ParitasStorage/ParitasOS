@@ -10,13 +10,29 @@ interface, system settings) is in
 
 ## Priorities
 
+Reranked 2026-12-17, with the runtime's list: what cannot be put right
+once a release is out comes first, as the first release is what every
+later update starts from.
+
 **Before a first release:**
 
-1. *No release is published yet.* The updater, signing and the release
-   script are done; the first release needs publishing, and the
-   repositories making public.
-2. *Firmware is limited.* Common server NICs and HBAs must work out of
+1. *The release key lives on the dev VM.* Back it up and keep it off the
+   desktop (offline, or CI's secrets) before it signs anything public: a
+   key lost means no update can ever be signed again, and one leaked
+   means anyone's can.
+2. *A new version that hangs is not restarted.* Arm the hardware watchdog
+   until a new version is up, so the fallback to the previous version
+   works without someone at the box; with it, *The boot loader is
+   replaced in place* (writing it only when it changed).
+3. *Firmware is limited.* Common server NICs and HBAs must work out of
    the box.
+4. *No release is published yet.* Last: publish, and make the
+   repositories public (the owner's decision).
+
+**Soon after:** *`paritas-usb` is Linux only* (most first sticks are
+written on Windows), *The IPv4 link-local address changes at every boot*,
+*Hardware support is checked by PCI ID only, at build time*, *The build
+is not reproducible*.
 
 **Roadmap:** *Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and
 bay numbers*; *No legacy BIOS boot, no arm64*.
