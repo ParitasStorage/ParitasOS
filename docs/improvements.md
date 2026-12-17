@@ -96,6 +96,12 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   a signed build on GitHub, and the updater reads GitHub's release list;
   nothing is published, and the repository is private, so the list cannot
   be read without a token. Until then, updates are installed from a zip.
+- **Docker is in every image.** Docker, containerd and Compose add about
+  80 MB to the system, which is copied into RAM at boot and kept three
+  times on the stick (running, new, previous), whether Docker is used or
+  not. Making it an add-on (a second squashfs, loaded only when Docker is
+  on) would spare small boards and sticks. Its version is Debian's, and
+  changes only with an OS update.
 - **The release key lives on the dev VM.** It was made there
   (`~/.paritas-release/paritas.key`, no password, so builds can sign by
   themselves): it should be kept offline, or in CI's secrets, with a

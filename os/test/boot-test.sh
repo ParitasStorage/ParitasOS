@@ -187,6 +187,35 @@ check "with the new disk" on 'paritas status | grep -q "disk 3 "'
 check "and the files" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the new disk is folded into parity" on 'for i in $(seq 1 120); do paritas status | grep -q "disk 3 .*active" && exit 0; sleep 5; done; exit 1'
 
+echo "== Docker"
+check "Docker is off at first, not started at boot" on '! systemctl is-active -q docker.service && paritas docker show | grep -q "^docker     off"'
+check "turn it on, its data on disk 1" on 'paritas docker enable --disk disk1 | grep -q started && systemctl is-active -q docker.service && test -d /mnt/disk1/.paritas/docker && grep -q /mnt/disk1/.paritas/docker /etc/docker/daemon.json'
+# An image from the system's own programs: the test has no internet.
+check "make a small image" on 'r=/tmp/img && rm -rf $r && mkdir $r && for f in /usr/bin/bash /usr/bin/sleep /usr/bin/cat; do cp --parents $f $r && for l in $(ldd $f | grep -o "/[^ ]*"); do cp --parents -L $l $r; done; done && tar -C $r -c . | docker import - paritas-test:1 > /dev/null'
+cat > $work/compose.yaml <<'EOF'
+services:
+  sleeper:
+    image: paritas-test:1
+    command: ["/usr/bin/bash", "-c", "echo started > /data/hello; /usr/bin/cat /data/hello; exec /usr/bin/sleep infinity"]
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+EOF
+check "add a Compose project" eval "on 'paritas compose set sleeper -' < $work/compose.yaml | grep -q 'bringing it up'"
+check "it comes up, its relative paths in appdata on Docker's disk" on 'for i in $(seq 1 60); do paritas compose list | grep -q "1 of 1 container(s) running" && test "$(cat /mnt/disk1/appdata/sleeper/data/hello 2> /dev/null)" = started && exit 0; sleep 1; done; exit 1'
+check "its logs are read" on 'paritas compose logs sleeper | grep -q started'
+check "the web page shows it" eval "web /api/docker -b $work/cookies | grep -q '\"service\":\"sleeper\"'"
+check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
+check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
+check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
+check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+# The test's stick has too little room for Docker's image: refused, and
+# Docker stays where it was.
+check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
+check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on auto | grep -q started && d=$(paritas docker show | sed -n "s/^data on    auto: disk \([0-9]\).*/\1/p") && test -n "$d" && grep -q "\"chosen\": $((d - 1))" /boot/config/paritas/docker.json && grep -q "/mnt/disk$d/.paritas/docker" /etc/docker/daemon.json'
+check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
+
 # System settings: from the web page (root's password), and from the
 # shell (the rest). QEMU's network gives 10.0.2.15; set it as a fixed
 # address, so SSH keeps working.
@@ -230,6 +259,7 @@ pass "the SSH host key was kept"
 for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
 check "the array started by itself" on 'paritas status | grep -q "served by process"'
 check "with its three data disks" on 'paritas status | grep -q "disk 3 .*active"'
+check "Docker and its project start by themselves" on 'for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the share and its file are back" on 'sleep 5; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the user is back" on 'id tuser > /dev/null'
 check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
@@ -259,7 +289,8 @@ for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && br
 check "the array started after the crash" on 'paritas status | grep -q "served by process"'
 check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
 check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not stopped cleanly"'
-check "and notified" on 'paritas notify list | grep -q "The array was not stopped cleanly"'
+# Notified once the catch-up is done, after Docker has started.
+check "and notified" on 'for i in $(seq 1 60); do paritas notify list | grep -q "The array was not stopped cleanly" && exit 0; sleep 2; done; exit 1'
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the crashed boot's warnings are still there" on 'paritas system logs | grep -q "warnings and errors" && grep -qs "before the crash" /boot/config/logs/*-warnings.log'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'

@@ -61,3 +61,10 @@ samba
 nfs-kernel-server
 avahi-daemon
 ca-certificates
+
+# Docker and Compose (v2, the "docker compose" plugin), run by paritas serve
+# while the array is started, its data on a data disk. docker-cli is only
+# recommended by docker.io, so it is named. About 80 MB in the image.
+docker.io
+docker-cli
+docker-compose

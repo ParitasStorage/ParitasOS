@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `94ec75817d7c404773dda2e9c9cc075f2dd213c4`. Its crates are listed in
+at commit `effa5e2bb4baafcd2aed277898edc90b45ea25b4`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -124,8 +124,8 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 251 packages from
-156 source packages. **Asked for** marks those named in
+From the image built as 0.1.0: 263 packages from
+164 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
 
@@ -142,6 +142,7 @@ the source package.
 | btrfs-progs | 6.14-1 | btrfs-progs | 6.14-1 | yes |
 | busybox | 1:1.37.0-6+b9 | busybox | 1:1.37.0-6 |  |
 | ca-certificates | 20250419+deb13u1 | ca-certificates | 20250419+deb13u1 | yes |
+| containerd | 1.7.24~ds1-6+deb13u1 | containerd | 1.7.24~ds1-6+deb13u1 |  |
 | coreutils | 9.7-3 | coreutils | 9.7-3 |  |
 | cpio | 2.15+dfsg-2 | cpio | 2.15+dfsg-2 |  |
 | dash | 0.5.12-12 | dash | 0.5.12-12 |  |
@@ -155,6 +156,9 @@ the source package.
 | debianutils | 5.23.2 | debianutils | 5.23.2 |  |
 | diffutils | 1:3.10-4 | diffutils | 1:3.10-4 |  |
 | dmsetup | 2:1.02.205-2 | lvm2 | 2.03.31-2 |  |
+| docker-cli | 26.1.5+dfsg1-9+deb13u1+b1 | docker.io | 26.1.5+dfsg1-9+deb13u1 | yes |
+| docker-compose | 2.26.1-4 | docker-compose | 2.26.1-4 | yes |
+| docker.io | 26.1.5+dfsg1-9+deb13u1+b1 | docker.io | 26.1.5+dfsg1-9+deb13u1 | yes |
 | dosfstools | 4.2-1.2 | dosfstools | 4.2-1.2 | yes |
 | dpkg | 1.22.22 | dpkg | 1.22.22 |  |
 | dracut-install | 106-6 | dracut | 106-6 |  |
@@ -188,6 +192,7 @@ the source package.
 | init-system-helpers | 1.69~deb13u1 | init-system-helpers | 1.69~deb13u1 |  |
 | intel-microcode | 3.20260925.1~deb13u1 | intel-microcode | 3.20260925.1~deb13u1 | yes |
 | iproute2 | 6.15.0-1 | iproute2 | 6.15.0-1 | yes |
+| iptables | 1.8.11-2 | iptables | 1.8.11-2 |  |
 | iputils-ping | 3:20240905-3 | iputils | 3:20240905-3 | yes |
 | iucode-tool | 2.3.1-3 | iucode-tool | 2.3.1-3 |  |
 | keyutils | 1.6.3-6 | keyutils | 1.6.3-6 |  |
@@ -244,6 +249,8 @@ the source package.
 | libicu76 | 76.1-4 | icu | 76.1-4 |  |
 | libidn2-0 | 2.3.8-2 | libidn2 | 2.3.8-2 |  |
 | libinih1 | 59-1 | libinih | 59-1 |  |
+| libip4tc2 | 1.8.11-2 | iptables | 1.8.11-2 |  |
+| libip6tc2 | 1.8.11-2 | iptables | 1.8.11-2 |  |
 | libjansson4 | 2.14-2+b3 | jansson | 2.14-2 |  |
 | libk5crypto3 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
 | libkeyutils1 | 1.6.3-6 | keyutils | 1.6.3-6 |  |
@@ -263,8 +270,11 @@ the source package.
 | libmount1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | libncurses6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | libncursesw6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
+| libnetfilter-conntrack3 | 1.1.0-1 | libnetfilter-conntrack | 1.1.0-1 |  |
 | libnettle8t64 | 3.10.1-1 | nettle | 3.10.1-1 |  |
+| libnfnetlink0 | 1.0.2-3 | libnfnetlink | 1.0.2-3 |  |
 | libnfsidmap1 | 1:2.8.3-1 | nfs-utils | 1:2.8.3-1 |  |
+| libnftnl11 | 1.2.9-1 | libnftnl | 1.2.9-1 |  |
 | libnl-3-200 | 3.7.0-2 | libnl3 | 3.7.0-2 |  |
 | libnl-genl-3-200 | 3.7.0-2 | libnl3 | 3.7.0-2 |  |
 | libp11-kit0 | 0.25.5-3 | p11-kit | 0.25.5-3 |  |
@@ -354,6 +364,7 @@ the source package.
 | python3-minimal | 3.13.5-1 | python3-defaults | 3.13.5-1 |  |
 | readline-common | 8.2-6 | readline | 8.2-6 |  |
 | rpcbind | 1.2.7-1 | rpcbind | 1.2.7-1 |  |
+| runc | 1.1.15+ds1-2+b4 | runc | 1.1.15+ds1-2 |  |
 | runit-helper | 2.16.4 | dh-runit | 2.16.4 |  |
 | samba | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 | yes |
 | samba-common | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
@@ -373,6 +384,7 @@ the source package.
 | systemd-timesyncd | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | sysvinit-utils | 3.14-4 | sysvinit | 3.14-4 |  |
 | tar | 1.35+dfsg-3.1 | tar | 1.35+dfsg-3.1 |  |
+| tini | 0.19.0-3+b8 | tini | 0.19.0-3 |  |
 | tzdata | 2026f-0+deb13u1 | tzdata | 2026f-0+deb13u1 | yes |
 | ucf | 3.0052 | ucf | 3.0052 |  |
 | udev | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |

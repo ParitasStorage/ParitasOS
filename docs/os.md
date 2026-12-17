@@ -131,6 +131,24 @@ The defaults:
   runs.
 - **No package updates** run on the system: updates come as a new release.
 
+## Docker
+
+The image has Debian's Docker (`docker.io`, `docker-cli`) and Compose v2
+(`docker-compose`, the `docker compose` plugin). Their units are not
+enabled: Docker keeps its data on a data disk (chosen, or the one with the
+most free space), so `paritas serve` starts it once the array is started
+(writing `/etc/docker/daemon.json` with the disk's `.paritas/docker` as its
+data root) and stops it, with its containers, before stopping the array.
+It can keep its data on the boot stick instead, in `docker.img` at the
+stick's top: an ext4 image (the stick's FAT cannot hold Docker's data),
+mounted on `/run/paritas/docker` while Docker runs, outside the array and
+the settings' backups. It is turned on, and its projects
+kept, from the web page or `paritas docker` and `paritas compose` (see
+[the CLI guide](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md));
+the Compose files are with the settings on the stick, in
+`config/paritas/compose/`. The wired network's DHCP leaves Docker's
+interfaces (`docker*`, `br-*`, `veth*`) alone.
+
 ## Building
 
 On Debian 13 (trixie), as root, from the repository:
@@ -338,14 +356,19 @@ On the dev VM (Debian 13), as root:
   with UEFI firmware (OVMF), the stick and three 1 GiB data disks all on
   USB, as on a small board with USB drives. First boot: checks the
   services, creates an array, formats a disk, makes a share, a user and a
-  web password, signs in over SMB, and sets root's password (from the web
-  page), the host name, time zone, a fixed address and another SSH key
-  (from the shell). Second boot: checks that all of it was kept, that the
-  array started by itself, and that going back to DHCP works. Later boots
+  web password, signs in over SMB, runs a Compose project (on an image
+  made from the system's own programs: the test has no internet) through
+  a stop and start of the array, and sets root's password (from the web
+  page), the host name, time zone, a fixed address that waits to be
+  confirmed (and one undone by itself) and another SSH key (from the
+  shell). Second boot: checks that all of it was kept, that the array and
+  the Compose project started by themselves, and that going back to DHCP
+  works. Later boots
   crash, start without a disk, restore a new stick's settings, and then
   update: a changed release refused, one uploaded on the web page
   installed and started, a rollback, and a release whose system cannot
-  start, so the previous version starts instead by itself. The image must
+  start, so the previous version starts instead by itself, and one that
+  hangs, restarted by the watchdog (QEMU's i6300esb). The image must
   be signed, with its zip beside it. About 40 minutes. Needs
   `qemu-system-x86 ovmf mtools curl smbclient`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on

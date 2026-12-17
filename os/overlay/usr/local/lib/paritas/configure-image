@@ -55,5 +55,8 @@ systemctl mask apt-daily.timer apt-daily-upgrade.timer > /dev/null
 # Paritas reads the disks' health itself (smartctl); smartd would only fail
 # at boot on systems where no disk has SMART (USB sticks, eMMC).
 systemctl mask smartmontools.service > /dev/null
+# Docker keeps its data on a data disk, so paritas serve starts it once the
+# array is, and stops it before; at boot its data would go to memory.
+systemctl disable docker.service docker.socket containerd.service > /dev/null 2>&1
 
 update-initramfs -u -k all
