@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests paritas-usb on a loop device (a 4 GiB file): writes a stick from the
+# Tests paritas-usb on a loop device (a 16 GiB file, the smallest stick): writes a stick from the
 # build's zip, with saved settings; updates it from the build's folder,
 # keeping the settings; then boots it (os/test/boot-test.sh).
 #
@@ -22,7 +22,7 @@ trap cleanup EXIT
 pass() { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; exit 1; }
 
-truncate -s 4G $work/stick.img
+truncate -s 16G $work/stick.img
 loop=$(losetup -P -f --show $work/stick.img)
 mkdir -p $work/saved/paritas $work/mnt
 echo saved-host > $work/saved/hostname
@@ -64,4 +64,5 @@ echo -n > $work/mnt/config/hostname   # the boot test expects the default name
 umount $work/mnt
 losetup -d $loop
 loop=
+ln -s "$release.zip" $work/stick.zip   # the boot test installs it as an update
 "$here/boot-test.sh" $work/stick.img

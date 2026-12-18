@@ -130,6 +130,7 @@ check "nothing failed at boot" on '! systemctl --failed --no-legend | grep -q .'
 check "waiting for the network took under 30 seconds" \
   on 'test "$(systemctl show -p ActiveEnterTimestampMonotonic --value systemd-networkd-wait-online)" -lt "$(( $(systemctl show -p InactiveExitTimestampMonotonic --value systemd-networkd-wait-online) + 30000000 ))"'
 check "smartd does not run" on '! systemctl is-active -q smartmontools'
+check "only the system is copied to RAM, and the stick is writable" on 'test "$(ls /run/live/medium)" = filesystem.squashfs && findmnt -no OPTIONS /boot | grep -q "^rw,"'
 check "a working serial port gets a login prompt" on 'systemctl is-active -q serial-getty@ttyS0'
 check "the clock is not behind the release" on 'test "$(date +%s)" -ge "$(stat -c %Y /boot/paritas/version)"'
 check "plain HTTP is sent to HTTPS" eval "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: paritas.lan' http://127.0.0.1:$http_port/ | grep -qx '308 https://paritas.lan/'"
@@ -209,9 +210,15 @@ check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'par
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
 check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
-# The test's stick has too little room for Docker's image: refused, and
-# Docker stays where it was.
-check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
+# A stick written from the image file has a partition of the image's
+# size, too small for Docker's image: refused, and Docker stays where it
+# was. One written by paritas-usb (usb-tool-test.sh) fills a 16 GB stick:
+# Docker moves there.
+if [ "$(on 'df -B1 --output=avail /boot | tail -1')" -lt $((5 << 30)) ]; then
+  check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
+else
+  check "Docker's data moves to the boot USB stick, in an image of its own" on 'paritas docker enable --on usb | grep -q started && test -f /boot/docker.img && mountpoint -q /run/paritas/docker && docker info --format "{{.DockerRootDir}}" | grep -qx /run/paritas/docker/docker && paritas docker show | grep -q "^data on    the boot stick"'
+fi
 check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on auto | grep -q started && d=$(paritas docker show | sed -n "s/^data on    auto: disk \([0-9]\).*/\1/p") && test -n "$d" && grep -q "\"chosen\": $((d - 1))" /boot/config/paritas/docker.json && grep -q "/mnt/disk$d/.paritas/docker" /etc/docker/daemon.json'
 check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
@@ -256,6 +263,9 @@ shutdown
 echo "== second boot"
 STRICT=yes boot
 pass "the SSH host key was kept"
+# With both systems and settings on the stick (and Docker's image, on a
+# stick written by paritas-usb): still only the system in RAM.
+check "only the system is in RAM again, and the stick writable" on 'test "$(ls /run/live/medium)" = filesystem.squashfs && findmnt -no OPTIONS /boot | grep -q "^rw,"'
 for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
 check "the array started by itself" on 'paritas status | grep -q "served by process"'
 check "with its three data disks" on 'paritas status | grep -q "disk 3 .*active"'

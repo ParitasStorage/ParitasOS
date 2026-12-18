@@ -20,11 +20,15 @@ later update starts from.
    desktop (offline, or CI's secrets) before it signs anything public: a
    key lost means no update can ever be signed again, and one leaked
    means anyone's can.
-2. *The watchdog and firmware are tried in QEMU only*: the watchdog of
+2. *A stick written from the image file keeps the image's partition*:
+   every stick written with Rufus or Etcher (`paritas-usb` is Linux
+   only) stops taking updates once a release outgrows it, and fixing it
+   needs the stick rewritten.
+3. *The watchdog and firmware are tried in QEMU only*: the watchdog of
    an update that hangs on the test board, and a server NIC or HBA that
    needs firmware, once one is at hand (the watchdog and firmware for
    common NICs and HBAs were added 2026-12-17).
-3. *No release is published yet.* Last: publish, and make the
+4. *No release is published yet.* Last: publish, and make the
    repositories public (the owner's decision).
 
 **Soon after:** *`paritas-usb` is Linux only* (most first sticks are
@@ -36,6 +40,20 @@ is not reproducible*.
 bay numbers*; *No legacy BIOS boot, no arm64*.
 
 ## OS image and USB stick
+
+- **A stick written from the image file keeps the image's partition.**
+  `paritas-<version>.img` holds a partition of the image's size (about
+  0.9 GiB), whatever the stick; only `paritas-usb` makes one that fills
+  the stick. An update needs room for the new system beside the running
+  one (the previous one is removed for it if needed): 0.1.0 with Docker
+  is 563 MiB, which no longer fits beside a 421 MiB one in 0.9 GiB, so
+  the test board's stick (written from the image) refuses it, and Docker
+  cannot keep its data there. Sticks are 16 GB or more (`paritas-usb`
+  refuses smaller ones since 2026-12-17). Grow the FAT partition to the
+  stick at the first start (from the initramfs, before it is mounted:
+  move nothing, as FAT32 can grow in place with `fatresize`, or rewrite
+  the partition table and grow the filesystem), or ship a 16 GB image
+  sparse and compressed, and test it with a stick written by `dd`.
 
 - **UGREEN front-panel LEDs, fans and bay numbers.** On the DXP models
   the disk and network LEDs are driven over SMBus (I2C address 0x3a on the

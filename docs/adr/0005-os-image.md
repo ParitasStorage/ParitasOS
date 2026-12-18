@@ -27,7 +27,11 @@ ZimaBoard) booting from USB with UEFI.
    - `config/`: everything the user sets. Nothing else on the stick
      changes while the system runs.
 2. **The system runs from RAM.** `live-boot` copies the squashfs image to
-   RAM (`toram`) and stacks a RAM overlay on it, so the stick is not read
+   RAM (`toram=filesystem.squashfs`: that file only; a bare `toram`
+   copies everything on the stick, both systems and Docker's image
+   included, and when that does not fit in RAM it boots from the stick
+   with the stick mounted read-only, so no setting can be saved) and
+   stacks a RAM overlay on it, so the stick is not read
    after boot and is written only when settings change. Updating means
    replacing the files under `paritas/`; settings carry over.
 3. **Settings are mapped in at boot.** An early service mounts the stick at

@@ -210,7 +210,7 @@ the files.
   an old stick's `config` folder (such as one unpacked from a backup made
   by `paritas system backup`, or downloaded from the web page). This is
   how a system moves to a new stick.
-- Refuses a disk that is mounted, smaller than 2 GiB, not on USB, or
+- Refuses a disk that is mounted, smaller than a 16 GB stick (14 GiB), not on USB, or
   larger than 256 GiB (more likely a data disk than a stick).
   `--any-disk` allows the last two (and loop devices, for image files).
 
