@@ -458,6 +458,16 @@ mod sys {
         if let Some(why) = disk.refuse(any_disk) {
             return Err(why);
         }
+        // Before anything is erased: a disk wiped and not written is lost.
+        let missing = missing_programs(&WRITE_NEEDS);
+        if !missing.is_empty() {
+            return Err(format!(
+                "{} not found: install {} first (util-linux, fdisk, dosfstools); nothing \
+                 was changed",
+                missing.join(", "),
+                if missing.len() == 1 { "it" } else { "them" }
+            ));
+        }
         if !yes {
             print!(
                 "Erase {} ({}, {}) and write Paritas to it? Type yes: ",
@@ -574,6 +584,28 @@ mod sys {
     }
 }
 
+/// The programs `write` runs, checked before it erases anything.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+const WRITE_NEEDS: [&str; 6] = [
+    "wipefs",
+    "sfdisk",
+    "mkfs.vfat",
+    "udevadm",
+    "mount",
+    "umount",
+];
+
+/// Those of `programs` not found on the `PATH`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn missing_programs<'a>(programs: &[&'a str]) -> Vec<&'a str> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    programs
+        .iter()
+        .filter(|p| !std::env::split_paths(&path).any(|d| d.join(p).is_file()))
+        .copied()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,6 +646,14 @@ mod tests {
             ..parse_lsblk(LSBLK).unwrap().remove(1)
         };
         assert!(small.refuse(true).unwrap().contains("16 GB"));
+    }
+
+    #[test]
+    fn programs_are_looked_for() {
+        assert_eq!(
+            missing_programs(&["no-such-program-paritas"]),
+            ["no-such-program-paritas"]
+        );
     }
 
     #[test]

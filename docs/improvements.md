@@ -41,6 +41,13 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
 
 ## OS image and USB stick
 
+- **A stick cannot be rewritten from Paritas itself.** The image has no
+  `sfdisk` (Debian's `fdisk` package) or `paritas-usb`, though the system
+  runs from RAM and could rewrite its own stick (as done by hand for the
+  test board on 2026-12-17, with both copied in): a way to move to a
+  larger or new stick, or to fix the partition of one written from the
+  image file, without a second computer.
+
 - **A stick written from the image file keeps the image's partition.**
   `paritas-<version>.img` holds a partition of the image's size (about
   0.9 GiB), whatever the stick; only `paritas-usb` makes one that fills
