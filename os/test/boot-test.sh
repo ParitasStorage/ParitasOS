@@ -1,11 +1,13 @@
 #!/bin/bash
 # Boots a built Paritas image in QEMU (UEFI; software emulation if there is
 # no KVM, so it is slow), with the stick and three 1 GiB data disks all on
-# USB, as on a small board with USB drives, and a fourth to add later. First
-# boot: checks the system came up, sets the web password and creates the
-# array from the web page, formats a disk, makes a share and a user, adds
-# the fourth disk to the array from the web page, and powers off. Second boot:
-# checks that everything was kept: the array starts by itself, files,
+# USB, as on a small board with USB drives, a fourth to add later and a
+# fifth for the cache. First boot: checks the system came up, sets the web
+# password and creates the array from the web page, formats a disk, makes a
+# share and a user, adds the fourth disk to the array from the web page,
+# makes the cache on the fifth, and powers off. Second boot: checks that
+# everything was kept: the array and the cache start by themselves (the
+# mover then moves the cache's file to the array), files,
 # settings, user, password and SSH host key are still there; then it
 # crashes (no sync), and the third boot checks the array recovers and the
 # stick's settings are backed up to the data disks. Later boots: without a
@@ -51,23 +53,25 @@ fail() {
 cp "$img" $work/stick.img
 truncate -s +256M $work/stick.img   # a real stick is larger than the image
 for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
+truncate -s 2G $work/disk5.img   # the cache needs over 1 GiB
 ssh-keygen -q -t ed25519 -N '' -f $work/key
 export MTOOLS_SKIP_CHECK=1
 mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
 mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
 cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
 
-# boot [DISK…]: boots with every disk but those named (1 to 4). Each device
+# boot [DISK…]: boots with every disk but those named (1 to 5; the stick
+# is on port 5, disk 5 on port 6). Each device
 # keeps its USB port, as on real hardware: the firmware's boot entry for
 # the stick names its port.
 boot() {
   : > $work/serial.log
   local kvm=() disks=()
   [ -w /dev/kvm ] && kvm=(-enable-kvm -cpu host)
-  for d in 1 2 3 4; do
+  for d in 1 2 3 4 5; do
     case " $* " in *" $d "*) continue ;; esac
     disks+=(-drive if=none,id=d$d,format=raw,file=$work/disk$d.img
-      -device usb-storage,bus=xhci.0,port=$d,drive=d$d,serial=DISK$d)
+      -device usb-storage,bus=xhci.0,port=$((d < 5 ? d : d + 1)),drive=d$d,serial=DISK$d)
   done
   qemu-system-x86_64 "${kvm[@]}" -machine q35 -m 3072 -smp 4 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -223,6 +227,16 @@ check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on
 check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
 
+echo "== Cache"
+d5dev=$(on "readlink -f $(disk DISK5)")
+check "a disk of the array is refused as the cache" eval "webpost /api/cache '{\"disk\":\"$d2dev\",\"erase\":true}' | grep -q error"
+check "make the cache from the web page" eval "webpost /api/cache '{\"disk\":\"$d5dev\"}' | tee $work/cache.json | grep -q 'is the cache (xfs)' || { cat $work/cache.json; false; }"
+check "it is mounted on /mnt/cache" on 'findmnt -no FSTYPE /mnt/cache | grep -qx xfs'
+check "the web page shows it" eval "web /api/status -b $work/cookies | grep -q '\"mount_point\":\"/mnt/cache\"'"
+check "a share writes to it first" on 'paritas share set media --cache yes > /dev/null && head -c 5M /dev/urandom > /mnt/user/media/cached.bin && cd /mnt/user/media && sha256sum cached.bin > cached.sum && test -f /mnt/cache/media/cached.bin && ! ls /mnt/disk*/media/cached.bin 2> /dev/null'
+check "and it is not yet protected by parity" on 'sleep 16; paritas cache show | grep -q "^waiting "'
+check "the cache's settings are on the stick" on 'grep -q "\"cache\": \"yes\"" /boot/config/paritas/shares.json && grep -q "\"uuid\"" /boot/config/paritas/shares.json'
+
 # System settings: from the web page (root's password), and from the
 # shell (the rest). QEMU's network gives 10.0.2.15; set it as a fixed
 # address, so SSH keeps working.
@@ -271,6 +285,9 @@ check "the array started by itself" on 'paritas status | grep -q "served by proc
 check "with its three data disks" on 'paritas status | grep -q "disk 3 .*active"'
 check "Docker and its project start by themselves" on 'for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the share and its file are back" on 'sleep 5; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the cache is mounted again, its file in the share" on 'for i in $(seq 1 30); do findmnt -no FSTYPE /mnt/cache | grep -qx xfs && test -f /mnt/user/media/cached.bin && exit 0; sleep 2; done; exit 1'
+check "the mover moves it to the array" on 'paritas cache mover start > /dev/null && for i in $(seq 1 60); do ! test -e /mnt/cache/media/cached.bin && ls /mnt/disk*/media/cached.bin > /dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+check "and it reads the same" on 'cd /mnt/user/media && sha256sum -c --quiet cached.sum && paritas cache show | grep -q "last run just now: 2 file(s) moved"'
 check "the user is back" on 'id tuser > /dev/null'
 check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 check "the web password was kept" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
@@ -281,10 +298,11 @@ check "the fixed address was kept" on 'ip -o -4 address show | grep 10.0.2.15/24
 check "root's password was kept" on 'paritas system show | grep -q "password set"'
 check "the first boot's whole log was kept at shutdown" on 'paritas system logs | grep -q "the whole log" && paritas system logs last | grep -q "Started paritas.service"'
 check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys'
-# Device names can change between boots: look disk 1's up again.
+# Device names can change between boots: look disk 1's up again. (The
+# cache is not an array disk: it is mounted directly.)
 d2dev=$(on "readlink -f $d2")
 check "at boot, the array disks' partitions are made read-only" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev}1)\" = 1 && udevadm info ${d2dev}2 | grep -q UDISKS_IGNORE=1"
-check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
+check "early boot mounted no array disk directly" on 'c=$(findmnt -no SOURCE /mnt/cache | sed "s#^/dev/##"); ! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd" | grep -v "(${c:-none})"'
 check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! test -e /boot/config/network/10-paritas.network'
 check "SSH answers over DHCP" on true
 check "a warning is kept on the stick as it comes" on 'logger -p user.warning "boot test: before the crash"; for i in $(seq 1 45); do grep -qs "before the crash" /boot/config/logs/*-warnings.log && exit 0; sleep 1; done; exit 1'
@@ -297,7 +315,7 @@ echo "== third boot, after a crash"
 boot
 for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && break; sleep 5; done
 check "the array started after the crash" on 'paritas status | grep -q "served by process"'
-check "early boot mounted no array disk directly" on '! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd"'
+check "early boot mounted no array disk directly" on 'c=$(findmnt -no SOURCE /mnt/cache | sed "s#^/dev/##"); ! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd" | grep -v "(${c:-none})"'
 check "the unclean stop was noticed" on 'journalctl -u paritas -b | grep -q "not stopped cleanly"'
 # Notified once the catch-up is done, after Docker has started.
 check "and notified" on 'for i in $(seq 1 60); do paritas notify list | grep -q "The array was not stopped cleanly" && exit 0; sleep 2; done; exit 1'
