@@ -16,10 +16,10 @@ later update starts from.
 
 **Before a first release:**
 
-1. *The release key lives on the dev VM.* Back it up and keep it off the
-   desktop (offline, or CI's secrets) before it signs anything public: a
-   key lost means no update can ever be signed again, and one leaked
-   means anyone's can.
+1. *The release key lives on the dev VM.* Move it into the release
+   workflow's secret and an offline backup before it signs anything
+   public: a key lost means no update can ever be signed again, and one
+   leaked means anyone's can.
 2. *A stick written from the image file keeps the image's partition*:
    every stick written with Rufus or Etcher (`paritas-usb` is Linux
    only) stops taking updates once a release outgrows it, and fixing it
@@ -129,8 +129,21 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   changes only with an OS update.
 - **The release key lives on the dev VM.** It was made there
   (`~/.paritas-release/paritas.key`, no password, so builds can sign by
-  themselves): it should be kept offline, or in CI's secrets, with a
-  backup, and the build should sign in CI rather than on a desktop.
+  themselves). The release workflow (`.github/workflows/release.yml`,
+  added 2026-12-20) signs in GitHub Actions instead, once the key is its
+  `release` environment's secret (docs/os.md, "Releasing from GitHub
+  Actions"); then the copy on the VM should go, with an offline backup
+  kept.
+- **The release workflow has not run on GitHub yet.** Its build was
+  tried in the same `debian:trixie` container on the dev VM; the
+  deploy key, the `release` environment and its approval, and publishing
+  with the workflow's token are untried until the first tag. Its builds
+  are not reproducible: the container image and Debian's mirror are not
+  pinned, so the same tag built twice can differ (a snapshot mirror and
+  an image digest would fix it). Anyone who can change the workflow
+  could make it read the key; the environment's approval is what stands
+  in the way. Keyless signing (Sigstore) would remove the stored key, but
+  the updater would have to check those signatures.
 - **The boot loader is replaced in place.** An update copies the release's
   `EFI/` files over those that differ (written beside, then renamed), and
   says so when it does, advising a fresh stick from `paritas-usb` if the

@@ -13,7 +13,8 @@ when working in `runtime/`, follow `runtime/AGENTS.md` too.
   the files laid over Debian (`overlay/`), the stick's default settings
   (`stick-config/`), the hardware check, and the boot test (`test/`).
 - `crates/paritas-usb`: writes the OS to a USB stick.
-- `tools/release/`: publishing a release; `tools/deps/`: the dependency
+- `tools/release/`: publishing a release (`.github/workflows/release.yml`
+  builds, signs and publishes one from a version tag); `tools/deps/`: the dependency
   list.
 - `docs/os.md` (the OS guide), `docs/adr/`, `docs/improvements.md`.
 - `runtime/`: the submodule.

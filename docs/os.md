@@ -154,12 +154,13 @@ interfaces (`docker*`, `br-*`, `veth*`) alone.
 On Debian 13 (trixie), as root, from the repository:
 
 ```sh
-apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip minisign
+apt install mmdebstrap squashfs-tools dosfstools mtools fdisk zip kmod minisign
 git submodule update --init      # the runtime, in runtime/
 (cd runtime && cargo build --release)
 cargo build --release            # paritas-usb
 sudo os/build.sh            # or: sudo os/build.sh 0.2.0
 sudo PARITAS_SIGNING_KEY=/path/to/paritas.key os/build.sh 0.2.0   # signed
+PARITAS_SIGNING_KEY=/path/to/paritas.key os/pack.sh 0.2.0   # sign a build afterwards (no root)
 ```
 
 A release must be signed for the updater to take it: with
@@ -279,6 +280,45 @@ minisign -Vm SHA256SUMS -p runtime/crates/paritasd/release-key.pub && sha256sum 
 
 A version with a `-` (`0.2.0-rc.1`) is a test release: listed, but not
 installed by `paritas system update install` without its version.
+
+### Releasing from GitHub Actions
+
+`.github/workflows/release.yml` builds, signs and publishes a release when
+a version tag is pushed (`git tag v0.2.0 && git push origin v0.2.0`), or
+by hand (Actions › Release › Run workflow, with the tag chosen under "Use
+workflow from"):
+
+1. **build**, without the release key: `tools/release/ci-build.sh` builds
+   the runtime and the image, unsigned, in a `debian:trixie` container
+   (about 20 minutes), and keeps the stick's files as the run's artifact
+   for 7 days.
+2. **release**, in the `release` environment, after a maintainer
+   approves it: `os/pack.sh` signs the stick's files with the key and
+   makes the zip and the image, then `tools/release/publish.sh` publishes
+   them. This job runs only the repository's scripts and minisign, so the
+   code built in the first job (and its crates' build scripts) never runs
+   where the key is.
+
+Setting it up, once, in the repository's settings on GitHub:
+
+- **Deploy key for the runtime:** make a key pair (`ssh-keygen -t ed25519
+  -N "" -f runtime-deploy`), add `runtime-deploy.pub` to
+  ParitasStorage/Paritas as a deploy key, *read-only*, and
+  `runtime-deploy` as the secret `RUNTIME_DEPLOY_KEY` of this repository;
+  delete both files.
+- **The `release` environment** (Settings › Environments): required
+  reviewers (the maintainers who may release), "Prevent self-review" if
+  there are two, and deployment branches and tags limited to the tag
+  pattern `v*`. Its secret `RELEASE_SIGNING_KEY` is the whole minisign
+  secret key file (both lines).
+- **Tag protection** (Settings › Rules › Rulesets, a tag ruleset for
+  `v*`): only maintainers create, update or delete version tags.
+
+Anyone who can change the workflow could change it to read the key, but
+a changed workflow still waits for a reviewer's approval before the key is
+given to it: approve only runs from a tag whose workflow you know. Keep an
+offline copy of the key as well: GitHub never shows a secret again, and
+the key cannot be replaced without an update signed by it.
 
 ## Hardware support
 

@@ -1,0 +1,117 @@
+# Builds, signs and publishes a release (docs/os.md, "Releases") when a
+# version tag is pushed (v0.2.0; v0.2.0-rc.1 is a test release), or by
+# hand: Actions > Release > Run workflow, choosing the tag under "Use
+# workflow from".
+#
+# The build runs without the release key. Signing and publishing run in
+# the "release" environment, which holds the key (RELEASE_SIGNING_KEY)
+# and waits for a maintainer's approval; that job runs only the
+# repository's own scripts and minisign, never the build. Both jobs fetch
+# the private runtime submodule with a read-only deploy key
+# (RUNTIME_DEPLOY_KEY). The setup is in docs/os.md, "Releases".
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Version from the tag
+        id: version
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::run it from a version tag (v0.2.0)"; exit 1; }
+          version=${GITHUB_REF_NAME#v}
+          [[ $GITHUB_REF_NAME = v* && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+            || { echo "::error::not a version tag: $GITHUB_REF_NAME"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Runtime commit
+        id: runtime
+        run: echo "commit=$(git rev-parse HEAD:runtime)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ParitasStorage/Paritas
+          ref: ${{ steps.runtime.outputs.commit }}
+          path: runtime
+          ssh-key: ${{ secrets.RUNTIME_DEPLOY_KEY }}
+          persist-credentials: false
+      - name: Build (unsigned)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie \
+            bash tools/release/ci-build.sh "$VERSION"
+          sudo chown -R "$(id -u):$(id -g)" out
+          tar -C out -cf "paritas-$VERSION.tar" "paritas-$VERSION" \
+            "packages-$VERSION.tsv" "hardware-$VERSION.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paritas-${{ steps.version.outputs.version }}
+          path: paritas-${{ steps.version.outputs.version }}.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Runtime commit
+        id: runtime
+        run: echo "commit=$(git rev-parse HEAD:runtime)" >> "$GITHUB_OUTPUT"
+      # Only the public key, to check the signature against the keys the
+      # updater takes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ParitasStorage/Paritas
+          ref: ${{ steps.runtime.outputs.commit }}
+          path: runtime
+          ssh-key: ${{ secrets.RUNTIME_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: crates/paritasd/release-key.pub
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: paritas-${{ needs.build.outputs.version }}
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends minisign dosfstools mtools fdisk zip unzip xz-utils
+      - name: Sign and publish
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$RELEASE_SIGNING_KEY" ] || { echo "::error::no RELEASE_SIGNING_KEY in the release environment"; exit 1; }
+          mkdir -p out
+          tar -C out -xf "paritas-$VERSION.tar"
+          key=$RUNNER_TEMP/paritas.key
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key")
+          PARITAS_SIGNING_KEY=$key bash os/pack.sh "$VERSION"
+          PARITAS_SIGNING_KEY=$key bash tools/release/publish.sh "$VERSION"
