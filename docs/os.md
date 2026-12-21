@@ -79,13 +79,13 @@ lost: a check under way goes on where it was.
 The stick's settings are backed up to the array daily when they changed
 (`.paritas/stick-backups/` on every data disk; the newest 10 are kept on
 each), and the stick is watched for going away, turning read-only, I/O
-errors and filling up (`paritas system stick`; Settings › Boot disk on the
+errors and filling up (`paritas system stick`; Settings › Boot Disk on the
 web page, which also downloads the settings as a file).
 
 To move to a new stick (the old one died, or is failing): write the new
 one without settings, and start from it with the array's disks attached.
 The array is found on its disks as always; the web page (Dashboard, and
-Settings › Boot disk) then offers to restore the newest backup found on
+Settings › Boot Disk) then offers to restore the newest backup found on
 them, as does `paritas system restore`. Restart to use the settings.
 
 The host name, time zone, network, SSH keys and root's password are set
@@ -186,6 +186,40 @@ checks the hardware support (below), and writes to `out/`:
 | `out/hardware-<version>.txt` | each listed device with its driver and firmware |
 
 A build takes about 8 minutes and needs about 3 GB free.
+
+### What the image leaves out
+
+The system runs from memory, so what it does not use is left out, of the
+stick and of memory alike:
+
+- Documentation, manual pages and translations (only the packages'
+  copyright files are kept).
+- In the system image (`build.sh`): GRUB's modules and tools and the
+  shim's files (the signed boot loaders are copied to the stick's `EFI/`
+  first); containerd's debugging client `ctr` and its old shims (Docker
+  uses `containerd-shim-runc-v2`); the package lists and caches. Python
+  stays (about 10 MB): `xfsprogs` depends on it, and the stress tests run
+  on test hardware (`runtime/tools/hw-tests/workload.py`) use it. The build
+  fails if one of these is no longer there to leave out, so the list
+  follows Debian's packages.
+- In the initrd (initramfs-tools' `kms` hook is left out, in `build.sh`):
+  the graphics drivers and their firmware, about half of it: the initrd
+  only finds the stick and mounts the system image, with the firmware's
+  text console, and the drivers load from the image once it runs.
+- Services that do nothing useful here are masked (`configure-image`):
+  package updates and the package database's backup (nothing is
+  installed on a running system, and the backup would go to memory), the
+  weekly online checks of every XFS and ext4 filesystem (they would wake
+  the array's disks and read them while it serves; Paritas checks the
+  array with its parity check), GRUB's boot record, and smartd (Paritas
+  reads the disks' health itself).
+
+With these, the system image went from 414 to 399 MB (921 MB of files)
+and the initrd from 103 to 58 MB. The firmware of the graphics cards
+stays in the system image (166 MB of the 921): Intel, AMD and NVIDIA GPUs
+need it for power saving and video encoding, and some to start at all.
+Docker, containerd and Compose are the other large part (about 260 MB of
+files).
 
 ## Writing a stick: `paritas-usb`
 
@@ -407,7 +441,7 @@ ZimaBoard, as parity and as the cache.
 
 Their health (SMART) is read through the bridge when it passes ATA
 commands (most do; `smartctl -d sat`), and they spin down the same way.
-Hardware › USB devices on the web page shows each device's driver and
+Hardware › USB Devices on the web page shows each device's driver and
 link speed: a disk on 480 Mbit/s is on a USB 2 port, cable or hub.
 
 For an array, prefer USB 3 ports, short cables, and enclosures with their

@@ -122,6 +122,9 @@ disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
 echo "== first boot"
 boot
 check "it is Paritas" on 'grep -q PARITAS_VERSION /etc/paritas-release'
+check "the initrd has no graphics drivers, which load from the image instead" on '! lsinitramfs /boot/paritas/initrd.img | grep -qE "/(i915|nouveau|radeon|amdgpu)\.ko|firmware/(nvidia|amdgpu|i915|radeon)/" && modinfo -n i915 amdgpu nouveau > /dev/null'
+check "the image leaves out what the system does not use" on 'for p in /usr/bin/ctr /usr/bin/containerd-shim-runc-v1 /usr/lib/grub /usr/share/grub /usr/bin/grub-editenv; do test ! -e $p || exit 1; done; test -x /usr/bin/containerd-shim-runc-v2 && test -x /usr/sbin/mkfs.xfs'
+check "timers that would wake the disks or write to memory are masked" on 'for u in xfs_scrub_all.timer e2scrub_all.timer dpkg-db-backup.timer apt-daily.timer grub-common.service; do test "$(systemctl is-enabled $u 2> /dev/null)" = masked || exit 1; done'
 check "the stick is mounted at /boot" on 'findmnt -no FSTYPE /boot | grep -q vfat'
 check "the system runs from RAM" on 'findmnt -no FSTYPE / | grep -q overlay'
 check "the stick's partition grew to fill the stick at the first start" on 'p=$(findmnt -no SOURCE /boot); d=/dev/$(lsblk -dno PKNAME $p); test $(( $(blockdev --getsize64 $d) - $(blockdev --getsize64 $p) )) -lt $(( 4 * 1048576 )) && test $(df -m --output=size /boot | tail -1) -gt 2048 && journalctl -b -u paritas-flash | grep -q "now fills it" && sfdisk --verify $d > /dev/null 2>&1'
@@ -160,7 +163,7 @@ d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURC
 d2dev=$(on "readlink -f $d2")
 check "the web page lists the unassigned disks" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$d2dev\"'"
 check "the boot stick is not offered among the disks" eval "web /api/disks -b $work/cookies > $work/disks.json && ! grep -q '\"path\":\"$stick\"' $work/disks.json && ! grep -q 'the boot stick' $work/disks.json"
-check "Settings › Boot disk shows it, with its model and connection" eval "web /api/stick -b $work/cookies | grep -q '\"disk\":\"$stick\".*\"transport\":\"usb\"'"
+check "Settings › Boot Disk shows it, with its model and connection" eval "web /api/stick -b $work/cookies | grep -q '\"disk\":\"$stick\".*\"transport\":\"usb\"'"
 # An external disk on USB Attached SCSI: the uas driver, as most USB 3
 # enclosures use.
 # (Found through the driver: udev gives a USB disk its USB device's serial,
@@ -235,6 +238,16 @@ check "add a Compose project" eval "on 'paritas compose set sleeper -' < $work/c
 check "it comes up, its relative paths in appdata on Docker's disk" on 'for i in $(seq 1 60); do paritas compose list | grep -q "1 of 1 container(s) running" && test "$(cat /mnt/disk1/appdata/sleeper/data/hello 2> /dev/null)" = started && exit 0; sleep 1; done; exit 1'
 check "its logs are read" on 'paritas compose logs sleeper | grep -q started'
 check "the web page shows it" eval "web /api/docker -b $work/cookies | grep -q '\"service\":\"sleeper\"'"
+check "the Containers page lists its container, with its stack and mount" eval "web /api/docker/objects -b $work/cookies | grep -o '{[^{}]*\"name\":\"sleeper-sleeper-1\"[^{}]*}' > $work/sleeper.json && grep -q '\"stack\":\"sleeper\"' $work/sleeper.json && grep -q '\"mounts\":\[\"/mnt/disk1/appdata/sleeper/data\"\]' $work/sleeper.json"
+check "a container's page shows its details" eval "web '/api/docker/container?name=sleeper-sleeper-1' -b $work/cookies | grep -q '\"destination\":\"/data\"'"
+check "and its log" eval "web '/api/docker/container/logs?name=sleeper-sleeper-1&lines=10' -b $work/cookies | grep -q started"
+check "a container is stopped from the web page" eval "webpost /api/docker/container/action '{\"name\":\"sleeper-sleeper-1\",\"action\":\"stop\"}' | grep -q stopped && on 'docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx exited'"
+check "and started again" eval "webpost /api/docker/container/action '{\"name\":\"sleeper-sleeper-1\",\"action\":\"start\"}' | grep -q started && on 'docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx running'"
+check "a name that is an option is refused" eval "webpost /api/docker/container/action '{\"name\":\"--all\",\"action\":\"stop\"}' | grep -q 'not a name'"
+check "a network is made from the web page, with its subnet" eval "webpost /api/docker/network '{\"name\":\"testnet\",\"subnet\":\"192.0.2.0/24\"}' | grep -q made && on 'docker network inspect -f \"{{range .IPAM.Config}}{{.Subnet}}{{end}}\" testnet | grep -qx 192.0.2.0/24'"
+check "and removed" eval "webpost /api/docker/network/remove '{\"name\":\"testnet\"}' | grep -q removed && on '! docker network inspect testnet > /dev/null 2>&1'"
+check "Docker's own networks stay" eval "webpost /api/docker/network/remove '{\"name\":\"bridge\"}' | grep -q 'it stays'"
+check "a volume is made and removed from the web page" eval "webpost /api/docker/volume '{\"name\":\"testvol\"}' | grep -q made && on 'docker volume inspect testvol > /dev/null' && webpost /api/docker/volume/remove '{\"name\":\"testvol\"}' | grep -q removed && on '! docker volume inspect testvol > /dev/null 2>&1'"
 check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
@@ -402,17 +415,19 @@ boot 3
 check "the array is served" served
 check "the version running is shown" on 'paritas system update | grep -q "^running "'
 on 'cat > /root/release.zip' < "$zip"
-# A release with a file changed is refused, before the stick changes.
-on 'python3 -' << 'PYTHON'
-import zipfile
-src = zipfile.ZipFile("/root/release.zip")
-with zipfile.ZipFile("/root/bad.zip", "w", zipfile.ZIP_DEFLATED) as dst:
+# A release with a file changed is refused, before the stick changes. It
+# is made here: the image has no Python.
+python3 - "$zip" "$work/bad.zip" << 'PYTHON'
+import sys, zipfile
+src = zipfile.ZipFile(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as dst:
     for info in src.infolist():
         data = src.read(info.filename)
         if info.filename.endswith("/paritas/version"):
             data = b"6.6.6\n"
         dst.writestr(info, data)
 PYTHON
+on 'cat > /root/bad.zip' < "$work/bad.zip"
 check "a changed release is refused" on 'paritas system update install --file /root/bad.zip 2>&1 | grep -q "does not match its checksum"'
 check "and nothing on the stick changed" on 'rm /root/bad.zip; test ! -e /boot/paritas.new && test ! -e /boot/paritas.previous'
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"

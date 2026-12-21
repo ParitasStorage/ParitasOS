@@ -90,10 +90,10 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
 - **All firmware is copied to RAM.** The system runs from RAM, so the
   graphics firmware for GPUs a server does not have still takes memory
   (adding the Intel, AMD and NVIDIA graphics firmware grew the system
-  from 236 to 320 MB, and the initrd, which copies GPU firmware too, from
-  57 to 103 MB). Loading the root file system from the stick instead of
-  RAM, keeping GPU firmware out of the initrd, or firmware on demand,
-  would spare small boards.
+  from 236 to 320 MB; 166 MB of files of the image's 921). The initrd no
+  longer has the graphics drivers (2026-12-21: 103 MB down to 58).
+  Loading the root file system from the stick instead of RAM, or
+  firmware on demand, would spare small boards.
 - **The IPv4 link-local address changes at every boot.** networkd picks
   it from the machine ID, which is made new at each boot (the system runs
   fresh from RAM), so the 169.254.x.x address differs each time (seen on
@@ -118,10 +118,11 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
 - **No legacy BIOS boot, no arm64.** Only UEFI x86-64 boots. Older servers
   without UEFI need a BIOS boot loader (GRUB's `i386-pc` or syslinux) on
   the stick; arm64 boards need their own build.
-- **No release is published yet.** `tools/release/publish.sh` publishes
-  a signed build on GitHub, and the updater reads GitHub's release list;
-  nothing is published, and the repository is private, so the list cannot
-  be read without a token. Until then, updates are installed from a zip.
+- **Releases cannot be read while the repository is private.** The
+  first, v0.1.0-rc.1, is published (a pre-release, built and signed by
+  the release workflow), but the updater reads GitHub's release list
+  without a token, which a private repository refuses: until it is
+  public, updates are installed from a zip.
 - **Docker is in every image.** Docker, containerd and Compose add about
   80 MB to the system, which is copied into RAM at boot and kept three
   times on the stick (running, new, previous), whether Docker is used or
@@ -144,11 +145,10 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   (added 2026-12-21). Whoever can push a `v*` tag or change the workflow
   is one approval from a signed release: require 2FA for members
   (Settings › Authentication security) before the first release.
-- **The release workflow has not run on GitHub yet.** Its build was
-  tried in the same `debian:trixie` container on the dev VM; the
-  deploy key, the `release` environment and its approval, and publishing
-  with the workflow's token are untried until the first tag. Its builds
-  are not reproducible: the container image and Debian's mirror are not
+- **The release workflow's builds are not reproducible.** It ran for
+  v0.1.0-rc.1 (the deploy key, the `release` environment and publishing
+  with the workflow's token worked; the environment has no required
+  reviewer yet). Its builds are not reproducible: the container image and Debian's mirror are not
   pinned, so the same tag built twice can differ (a snapshot mirror and
   an image digest would fix it). Anyone who can change the workflow
   could make it read the key; the environment's approval is what stands

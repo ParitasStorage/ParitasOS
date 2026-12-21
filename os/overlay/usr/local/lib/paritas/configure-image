@@ -50,8 +50,15 @@ ISSUE
 systemctl enable paritas-flash.service paritas.service paritas-web.service paritas-logs.service paritas-trial-watchdog.service \
   systemd-networkd.service systemd-resolved.service ssh.service smbd.service \
   avahi-daemon.service > /dev/null
-# Nothing installs or upgrades packages on a running system.
-systemctl mask apt-daily.timer apt-daily-upgrade.timer > /dev/null
+# Nothing installs or upgrades packages on a running system, and the
+# package database's daily backup would go to memory.
+systemctl mask apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer > /dev/null
+# Weekly online checks of every mounted XFS and ext4 filesystem would wake
+# the array's disks and read them while it serves (e2scrub works only on
+# LVM, which Paritas does not use). GRUB's service records boots in /boot/grub, which the stick
+# does not have.
+systemctl mask xfs_scrub_all.timer xfs_scrub_all.service e2scrub_all.timer e2scrub_reap.service \
+  grub-common.service > /dev/null
 # Paritas reads the disks' health itself (smartctl); smartd would only fail
 # at boot on systems where no disk has SMART (USB sticks, eMMC).
 systemctl mask smartmontools.service > /dev/null

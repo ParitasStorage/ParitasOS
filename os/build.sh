@@ -58,7 +58,11 @@ packages=$(sed -e 's/#.*//' "$here/packages.txt" | tr -s ' \n' ',' | sed 's/^,//
 
 echo "== root file system"
 # Documentation, manuals and translations are left out; copyright files
-# are kept.
+# are kept. So is initramfs-tools' kms hook, which puts the i915, radeon
+# and nouveau drivers in the initrd, with their firmware (about half of
+# it): the initrd only finds the stick and mounts the system image, with
+# the firmware's text console, and the drivers load from the image once
+# it runs.
 mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --include="$packages" \
   --dpkgopt=path-exclude=/usr/share/man/* \
@@ -68,6 +72,7 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --dpkgopt=path-exclude=/usr/share/locale/* \
   --dpkgopt=path-include=/usr/share/locale/locale.alias \
   --dpkgopt=path-exclude=/usr/share/lintian/* \
+  --dpkgopt=path-exclude=/usr/share/initramfs-tools/hooks/kms \
   --customize-hook="copy-in '$here/overlay/.' /" \
   --customize-hook="upload '$binary' /usr/local/sbin/paritas" \
   --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
@@ -105,11 +110,25 @@ cp -r "$here/stick-config/." "$stick/config/"
 echo "$version" > "$stick/paritas/version"
 
 # The stick does not need the kernel twice, nor the boot loader packages'
-# files, in the image.
+# files (copied above), in the image. Nor does the running system need
+# what is left out below (see docs/os.md, "What the image leaves out"):
+# GRUB's modules and tools; and containerd's debugging client (ctr) and
+# old shims (Docker 26 uses runc-v2's).
 rm -f "$root"/boot/vmlinuz-* "$root"/boot/initrd.img-*
+leave_out=(
+  usr/lib/grub usr/share/grub usr/lib/shim
+  usr/bin/ctr usr/bin/containerd-shim usr/bin/containerd-shim-runc-v1
+)
+for p in "${leave_out[@]}"; do
+  test -e "$root/$p" || { echo "nothing to leave out at /$p: update build.sh" >&2; exit 1; }
+done
+for p in "$root"/usr/bin/grub-* "$root"/usr/sbin/grub-*; do
+  leave_out+=("${p#"$root"/}")
+done
+leave_out+=(boot/grub var/cache/apt var/lib/apt/lists)
 mksquashfs "$root" "$stick/paritas/filesystem.squashfs" \
   -comp zstd -Xcompression-level 19 -noappend -quiet \
-  -e boot/grub -e var/cache/apt -e var/lib/apt/lists
+  -e "${leave_out[@]}"
 
 rm -rf "$work"
 # Signs (with PARITAS_SIGNING_KEY), zips and makes the disk image.
