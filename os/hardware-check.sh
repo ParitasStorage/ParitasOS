@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks that an image's root file system supports the hardware listed in
-# hardware.txt: each PCI ID loads its driver through the kernel's module
-# aliases (as udev does at boot), no driver is blacklisted, and the firmware
+# hardware.txt: each PCI or USB ID loads its driver through the kernel's
+# module aliases (as udev does at boot), no driver is blacklisted, and the firmware
 # the drivers ask for is there.
 #
 #   os/hardware-check.sh <root directory> [hardware.txt]
@@ -44,9 +44,19 @@ while IFS= read -r line; do
   case $line in ''|'#'*) continue ;; esac
   name=${line#*|}; name=${name# }
   read -r id class drivers firmware <<< "${line%%|*}"
-  vendor=${id%:*} device=${id#*:} class=${class^^}
-  alias=$(printf 'pci:v0000%sd0000%ssv00000000sd00000000bc%ssc%si%s' \
-    "${vendor^^}" "${device^^}" "${class:0:2}" "${class:2:2}" "${class:4:2}")
+  class=${class^^}
+  if [ "${id#usb:}" != "$id" ]; then
+    # A USB device's interface (class, subclass, protocol), as udev
+    # matches it: bcdDevice 1.00, interface 0.
+    usb=${id#usb:}
+    vendor=${usb%:*} device=${usb#*:}
+    alias=$(printf 'usb:v%sp%sd0100dc00dsc00dp00ic%sisc%sip%sin00' \
+      "${vendor^^}" "${device^^}" "${class:0:2}" "${class:2:2}" "${class:4:2}")
+  else
+    vendor=${id%:*} device=${id#*:}
+    alias=$(printf 'pci:v0000%sd0000%ssv00000000sd00000000bc%ssc%si%s' \
+      "${vendor^^}" "${device^^}" "${class:0:2}" "${class:2:2}" "${class:4:2}")
+  fi
   echo "$id  $name"
   loads=$(modprobe -d "$root" -S "$kver" -R "$alias" 2> /dev/null | tr - _ | tr '\n' ' ')
 

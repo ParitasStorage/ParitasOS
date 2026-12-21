@@ -54,6 +54,7 @@ cp "$img" $work/stick.img
 truncate -s +256M $work/stick.img   # a real stick is larger than the image
 for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
 truncate -s 2G $work/disk5.img   # the cache needs over 1 GiB
+truncate -s 1G $work/disk6.img   # on USB Attached SCSI (uas), never used
 ssh-keygen -q -t ed25519 -N '' -f $work/key
 export MTOOLS_SKIP_CHECK=1
 mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
@@ -61,7 +62,8 @@ mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
 cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
 
 # boot [DISK…]: boots with every disk but those named (1 to 5; the stick
-# is on port 5, disk 5 on port 6). Each device
+# is on port 5, disk 5 on port 6). Disk 6, on port 7, is an external disk
+# on USB Attached SCSI (the uas driver; the others use usb-storage). Each device
 # keeps its USB port, as on real hardware: the firmware's boot entry for
 # the stick names its port.
 boot() {
@@ -73,6 +75,9 @@ boot() {
     disks+=(-drive if=none,id=d$d,format=raw,file=$work/disk$d.img
       -device usb-storage,bus=xhci.0,port=$((d < 5 ? d : d + 1)),drive=d$d,serial=DISK$d)
   done
+  disks+=(-drive if=none,id=d6,format=raw,file=$work/disk6.img
+    -device usb-uas,id=uas6,bus=xhci.0,port=7
+    -device scsi-hd,bus=uas6.0,scsi-id=0,lun=0,drive=d6,serial=DISK6)
   qemu-system-x86_64 "${kvm[@]}" -machine q35 -m 3072 -smp 4 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file=$work/vars.fd \
@@ -151,6 +156,21 @@ d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURC
 d2dev=$(on "readlink -f $d2")
 check "the web page lists the unassigned disks" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$d2dev\"'"
 check "it shows the boot stick as in use" eval "web /api/disks -b $work/cookies | grep -q 'the boot stick'"
+# An external disk on USB Attached SCSI: the uas driver, as most USB 3
+# enclosures use.
+# (Found through the driver: udev gives a USB disk its USB device's serial,
+# not the one QEMU sets on the SCSI disk.)
+uasdev=/dev/$(on 'ls /sys/bus/usb/drivers/uas/*:*/host*/target*/*/block/ 2> /dev/null | head -1')
+check "a USB disk on uas (USB Attached SCSI) is found" \
+  on "test -b '$uasdev' && lsblk -dno TRAN $uasdev | grep -qx usb"
+check "and offered as an unassigned disk" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$uasdev\"'"
+# Hardware pages and the diagnostics report.
+check "the Hardware page lists the USB disk's uas driver" eval "web /api/hardware -b $work/cookies | grep -q '\"drivers\":\[\"uas\"\]'"
+check "and the PCI devices with their drivers" eval "web /api/hardware -b $work/cookies | grep -q '\"driver\":\"xhci_hcd\"'"
+check "the kernel log is read" eval "web /api/hardware/kernel-log -b $work/cookies | grep -q 'Linux version'"
+check "the diagnostics report is made" eval "web /api/diagnostics -b $work/cookies > $work/diag.txt && grep -q '^## Kernel warnings and errors' $work/diag.txt && grep -q '^## Services' $work/diag.txt"
+check "without serial numbers, MAC or IP addresses" eval "! grep -nE 'DISK[1-6]|PARITASSTICK|52:54:00:12:34|10\.0\.2\.' $work/diag.txt"
+check "paritas system diagnostics writes it too" on 'paritas system diagnostics --to /tmp/diag.txt > /dev/null && grep -q "^## PCI devices" /tmp/diag.txt && ! grep -qE "DISK[1-6]|PARITASSTICK" /tmp/diag.txt'
 check "it refuses to make an array with the boot stick" eval "webpost /api/create '{\"parity\":[\"$stick\"],\"data\":[\"$d2\"]}' | grep -q 'in use'"
 check "create the array from the web page" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\",\"$d3\"]}' | grep -q 'created and starting'"
 check "it starts by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'

@@ -6,9 +6,13 @@
 #
 # One device per line:
 #   vendor:device  class  driver[,driver]  [firmware ...]  | name
+#   usb:vendor:product  class  driver[,driver]  | name
 #
 # class     The PCI class, subclass and interface (as `lspci -n` shows),
-#           which drivers such as ahci, xhci_hcd and nvme match on.
+#           which drivers such as ahci, xhci_hcd and nvme match on; for USB,
+#           the interface's class, subclass and protocol (`lsusb -v`):
+#           080650 is mass storage over Bulk-Only Transport (usb-storage),
+#           080662 is USB Attached SCSI (uas).
 # driver    The first must be the one the device loads; the others need only
 #           be in the image. "-" for none (support built into the kernel,
 #           or no driver exists). A driver starting with "~" is loaded by
@@ -47,6 +51,22 @@
 1002:1640 040300 snd_hda_intel                           | AMD Rembrandt Radeon HD Audio
 1022:15e3 040300 snd_hda_intel                           | AMD Family 17h/19h HD Audio (Realtek ALC897)
 10de:1aeb 040300 snd_hda_intel                           | NVIDIA TU116 HD Audio
+
+# --- External USB disks: enclosures' and docks' bridge chips, and drives
+# sold whole. USB disks take any port; uas is faster than usb-storage, and
+# the kernel keeps a bridge known to misbehave with uas on usb-storage (its
+# quirk list, checked here through the module aliases).
+usb:152d:0578 080662 uas                                 | JMicron JMS578 SATA bridge (many 2.5"/3.5" enclosures)
+usb:152d:0583 080662 uas                                 | JMicron JMS583 NVMe bridge
+usb:152d:0567 080662 uas                                 | JMicron JMS567 SATA bridge (multi-bay docks)
+usb:174c:55aa 080662 uas                                 | ASMedia ASM1051E/ASM1053E/ASM1153E SATA bridge
+usb:174c:2362 080662 uas                                 | ASMedia ASM2362 NVMe bridge
+usb:0bda:9210 080662 uas                                 | Realtek RTL9210 NVMe bridge
+usb:2109:0715 080650 usb_storage                         | VIA VL715/VL716 SATA bridge
+usb:2109:0711 080662 uas                                 | VIA VL711 SATA bridge
+usb:0bc2:331a 080662 uas                                 | Seagate Expansion Desk
+usb:1058:25a2 080650 usb_storage                         | Western Digital Elements 25A2
+usb:0781:5583 080650 usb_storage                         | SanDisk Ultra Fit (a stick: Bulk-Only)
 
 # --- USB and USB-C
 1022:43f7 0c0330 xhci_pci                                | AMD 600 Series Chipset USB 3.2

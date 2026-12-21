@@ -81,11 +81,18 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   loads only Debian's modules, so the USB-C port of a GTX 16xx/RTX 20xx
   card works as USB but reports no roles or power. Only a kernel of
   Paritas's own (signed with its own key) would fix this.
-- **Hardware support is checked by PCI ID only, at build time.** Devices
-  on USB (network adapters, SATA bridges), and the system's own report
-  of devices without a driver, are not covered. A Settings › Hardware
-  page listing every device with its driver (or "no driver"), and a
-  warning when a device has none, would show gaps on real systems.
+- **Hardware support is checked at build time, for listed IDs.** PCI
+  devices and USB disk bridges (since 2026-12-20) are; USB network
+  adapters are not. The Hardware pages (PCI and USB devices, each with
+  its driver or "none") show gaps on a real system, but nothing warns of
+  a device left without a driver. The USB disk bridges are listed by ID
+  from the kernel's tables and vendors' data, and only QEMU's `uas` disk
+  is tried; real enclosures (JMicron, ASMedia, Realtek) are not yet.
+- **A misbehaving USB bridge cannot be given a quirk.** The kernel keeps
+  known-bad bridges off `uas`; for one it does not know (resets under
+  load, disks dropping), the fix is a kernel parameter
+  (`usb-storage.quirks=VID:PID:u`), but the boot menu's kernel line is
+  fixed and the stick has no setting for extra parameters.
 - **All firmware is copied to RAM.** The system runs from RAM, so the
   graphics firmware for GPUs a server does not have still takes memory
   (adding the Intel, AMD and NVIDIA graphics firmware grew the system

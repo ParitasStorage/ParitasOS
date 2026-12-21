@@ -329,7 +329,7 @@ server cards Intel's (E810's DDP package), Broadcom NetXtreme II
 (`bnx2x`) and QLogic's (Fibre Channel HBAs, FastLinQ NICs).
 
 `os/hardware.txt` lists the devices that must work out of the box, by PCI
-ID: storage (NVMe, LSI/Broadcom SAS HBAs, QLogic Fibre Channel HBAs, AHCI
+ID (and USB ID for USB disks, below): storage (NVMe, LSI/Broadcom SAS HBAs, QLogic Fibre Channel HBAs, AHCI
 SATA), network (Mellanox ConnectX-3, Intel X540 and E810, Broadcom
 NetXtreme II, QLogic FastLinQ, Realtek RTL8125, Realtek RTL8852BE Wi-Fi),
 graphics (AMD Granite Ridge, NVIDIA TU116, ASPEED BMC), audio, USB, and
@@ -342,6 +342,31 @@ blacklisted, or if firmware the driver asks for is missing:
 ```sh
 os/hardware-check.sh <root directory>   # the build runs it on every image
 ```
+
+### External USB disks
+
+USB hard disks and SSDs work in every role: array disks, parity, the
+cache, or unassigned disks to copy from. The image has both USB storage
+drivers: `uas` (USB Attached SCSI, which most USB 3 enclosures speak, and
+the faster) and `usb-storage` (Bulk-Only Transport, for USB 2 and older
+bridges, and for bridges the kernel knows to misbehave with `uas`, kept
+on `usb-storage` by its quirk list). `os/hardware.txt` lists the common
+enclosure and dock bridge chips (JMicron JMS567, JMS578 and JMS583,
+ASMedia ASM1051E/1153E and ASM2362, Realtek RTL9210, VIA VL711 and
+VL715/716) and some drives sold whole, by USB ID and interface, and the
+build checks that each loads the driver it should; the boot test runs a
+disk on `uas`.
+
+Their health (SMART) is read through the bridge when it passes ATA
+commands (most do; `smartctl -d sat`), and they spin down the same way.
+Hardware › USB devices on the web page shows each device's driver and
+link speed: a disk on 480 Mbit/s is on a USB 2 port, cable or hub.
+
+For an array, prefer USB 3 ports, short cables, and enclosures with their
+own power for 3.5" disks; avoid hubs. An enclosure or dock with several
+bays has one bridge for all of them: if it resets or loses power, every
+disk in it drops at once, so do not keep more disks in one than parity
+covers.
 
 Known gaps, noted in the list: the USB-C controller of NVIDIA Turing
 cards (Debian's kernel has no `ucsi_ccg`; the port still works as USB).
@@ -395,9 +420,12 @@ for a Paritas server; or its disks can be moved to a Paritas server.
 On the dev VM (Debian 13), as root:
 
 - `os/test/boot-test.sh out/paritas-<version>.img` boots the image in QEMU
-  with UEFI firmware (OVMF), the stick and three 1 GiB data disks all on
-  USB, as on a small board with USB drives. First boot: checks the
-  services, creates an array, formats a disk, makes a share, a user and a
+  with UEFI firmware (OVMF), the stick and the data disks all on USB, as
+  on a small board with USB drives (one of them on USB Attached SCSI, the
+  `uas` driver of most USB 3 enclosures). First boot: checks the
+  services, that the USB disk on `uas` is found and offered, the Hardware
+  pages and the diagnostics report (with no serial number, MAC or IP
+  address left in it), creates an array, formats a disk, makes a share, a user and a
   web password, signs in over SMB, runs a Compose project (on an image
   made from the system's own programs: the test has no internet) through
   a stop and start of the array, and sets root's password (from the web
