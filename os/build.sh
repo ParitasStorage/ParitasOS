@@ -17,7 +17,8 @@
 # With PARITAS_SIGNING_KEY, a minisign secret key without a password, the
 # release is signed: paritas/SHA256SUMS lists every file's SHA-256 and
 # paritas/SHA256SUMS.minisig signs it. The updater takes only releases
-# signed with a key in runtime/crates/paritasd/release-key.pub (docs/os.md, "Updates").
+# signed with a key in runtime/crates/paritasd/release-key.pub (docs/os.md, "Updates"),
+# or by a test build's key (docs/os.md, "Test builds").
 # The last steps (signing, the zip, the image) are os/pack.sh.
 #
 # Needs: mmdebstrap squashfs-tools dosfstools mtools fdisk zip kmod, and

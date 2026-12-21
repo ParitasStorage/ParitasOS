@@ -15,8 +15,9 @@
 # restores them from the array's backups; then updates: a changed release
 # refused, one uploaded on the web page installed and started, a rollback,
 # and a new system that does not start, so the previous one is started
-# instead by itself. The image must be signed (PARITAS_SIGNING_KEY with a
-# key in runtime/crates/paritasd/release-key.pub), with its zip beside it. The
+# instead by itself. The image must be signed, with its zip beside it: by
+# a test key that the runtime was built to trust (docs/os.md, "Test
+# builds"), or by the release key. The
 # stick is attached after the data disks, so it is not the first disk
 # found: early boot must still never mount an array disk's partition
 # directly (that replays a journal behind parity's back).
@@ -51,7 +52,7 @@ fail() {
 }
 
 cp "$img" $work/stick.img
-truncate -s +256M $work/stick.img   # a real stick is larger than the image
+truncate -s +2G $work/stick.img   # a real stick is larger than the image: it grows to fill it
 for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
 truncate -s 2G $work/disk5.img   # the cache needs over 1 GiB
 truncate -s 1G $work/disk6.img   # on USB Attached SCSI (uas), never used
@@ -59,6 +60,7 @@ ssh-keygen -q -t ed25519 -N '' -f $work/key
 export MTOOLS_SKIP_CHECK=1
 mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
 mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
+volume_id=$(minfo -i $work/stick.img@@1M | awk '/serial number/ {print $NF}')
 cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
 
 # boot [DISK…]: boots with every disk but those named (1 to 5; the stick
@@ -122,6 +124,8 @@ boot
 check "it is Paritas" on 'grep -q PARITAS_VERSION /etc/paritas-release'
 check "the stick is mounted at /boot" on 'findmnt -no FSTYPE /boot | grep -q vfat'
 check "the system runs from RAM" on 'findmnt -no FSTYPE / | grep -q overlay'
+check "the stick's partition grew to fill the stick at the first start" on 'p=$(findmnt -no SOURCE /boot); d=/dev/$(lsblk -dno PKNAME $p); test $(( $(blockdev --getsize64 $d) - $(blockdev --getsize64 $p) )) -lt $(( 4 * 1048576 )) && test $(df -m --output=size /boot | tail -1) -gt 2048 && journalctl -b -u paritas-flash | grep -q "now fills it" && sfdisk --verify $d > /dev/null 2>&1'
+check "with its files whole, and its label and volume ID kept" on 'cd /boot && sha256sum --quiet -c paritas/SHA256SUMS && blkid -o value -s LABEL $(findmnt -no SOURCE /boot) | grep -qx PARITAS && test -s config/ssh/authorized_keys && blkid -o value -s UUID $(findmnt -no SOURCE /boot) | tr -d - | grep -qix '"$volume_id"
 for unit in paritas-flash paritas paritas-web ssh smbd systemd-networkd; do
   # Services may still be starting when SSH answers (slow without KVM).
   check "$unit is running" on "for i in \$(seq 1 30); do systemctl is-active -q $unit && exit 0; systemctl is-failed -q $unit && exit 1; sleep 2; done; exit 1"
@@ -155,7 +159,8 @@ webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content
 d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURCE /boot | sed "s/[0-9]*$//"')
 d2dev=$(on "readlink -f $d2")
 check "the web page lists the unassigned disks" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$d2dev\"'"
-check "it shows the boot stick as in use" eval "web /api/disks -b $work/cookies | grep -q 'the boot stick'"
+check "the boot stick is not offered among the disks" eval "web /api/disks -b $work/cookies > $work/disks.json && ! grep -q '\"path\":\"$stick\"' $work/disks.json && ! grep -q 'the boot stick' $work/disks.json"
+check "Settings › Boot disk shows it, with its model and connection" eval "web /api/stick -b $work/cookies | grep -q '\"disk\":\"$stick\".*\"transport\":\"usb\"'"
 # An external disk on USB Attached SCSI: the uas driver, as most USB 3
 # enclosures use.
 # (Found through the driver: udev gives a USB disk its USB device's serial,
@@ -171,7 +176,7 @@ check "the kernel log is read" eval "web /api/hardware/kernel-log -b $work/cooki
 check "the diagnostics report is made" eval "web /api/diagnostics -b $work/cookies > $work/diag.txt && grep -q '^## Kernel warnings and errors' $work/diag.txt && grep -q '^## Services' $work/diag.txt"
 check "without serial numbers, MAC or IP addresses" eval "! grep -nE 'DISK[1-6]|PARITASSTICK|52:54:00:12:34|10\.0\.2\.' $work/diag.txt"
 check "paritas system diagnostics writes it too" on 'paritas system diagnostics --to /tmp/diag.txt > /dev/null && grep -q "^## PCI devices" /tmp/diag.txt && ! grep -qE "DISK[1-6]|PARITASSTICK" /tmp/diag.txt'
-check "it refuses to make an array with the boot stick" eval "webpost /api/create '{\"parity\":[\"$stick\"],\"data\":[\"$d2\"]}' | grep -q 'in use'"
+check "it refuses to make an array with the boot stick" eval "webpost /api/create '{\"parity\":[\"$stick\"],\"data\":[\"$d2\"]}' > $work/stick-create.json; grep -q 'in use: it is the boot stick' $work/stick-create.json || { echo \"stick=[$stick]\"; cat $work/stick-create.json; false; }"
 check "create the array from the web page" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\",\"$d3\"]}' | grep -q 'created and starting'"
 check "it starts by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
 check "and a second array is refused" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\"]}' | grep -q 'one array'"

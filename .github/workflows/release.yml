@@ -8,7 +8,8 @@
 # and waits for a maintainer's approval; that job runs only the
 # repository's own scripts and minisign, never the build. Both jobs fetch
 # the private runtime submodule with a read-only deploy key
-# (RUNTIME_DEPLOY_KEY). The setup is in docs/os.md, "Releases".
+# (RUNTIME_DEPLOY_KEY) while it is private; once public, without one. The
+# setup is in docs/os.md, "Releases".
 name: Release
 
 on:

@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `6bc6e04f1be912ca7700b861b7ec0794a085b2c4`. Its crates are listed in
+at commit `6740d209e78cb49f8f1afda77f12d16e1df89cda`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -124,7 +124,7 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 263 packages from
+From the image built as 0.1.0: 265 packages from
 164 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
@@ -164,6 +164,7 @@ the source package.
 | dracut-install | 106-6 | dracut | 106-6 |  |
 | e2fsprogs | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 | yes |
 | ethtool | 1:6.14.2-1 | ethtool | 1:6.14.2-1 | yes |
+| fdisk | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 | yes |
 | findutils | 4.10.0-3 | findutils | 4.10.0-3 |  |
 | firmware-amd-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-bnx2x | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
@@ -236,6 +237,7 @@ the source package.
 | libevent-core-2.1-7t64 | 2.1.13-stable-1~deb13u1 | libevent | 2.1.13-stable-1~deb13u1 |  |
 | libexpat1 | 2.9.0-1~deb13u1 | expat | 2.9.0-1~deb13u1 |  |
 | libext2fs2t64 | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 |  |
+| libfdisk1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | libffi8 | 3.4.8-2 | libffi | 3.4.8-2 |  |
 | libfido2-1 | 1.15.0-1+b1 | libfido2 | 1.15.0-1 |  |
 | libfreetype6 | 2.13.3+dfsg-1+deb13u2 | freetype | 2.13.3+dfsg-1+deb13u2 |  |

@@ -79,13 +79,13 @@ lost: a check under way goes on where it was.
 The stick's settings are backed up to the array daily when they changed
 (`.paritas/stick-backups/` on every data disk; the newest 10 are kept on
 each), and the stick is watched for going away, turning read-only, I/O
-errors and filling up (`paritas system stick`; Settings › System on the
+errors and filling up (`paritas system stick`; Settings › Boot disk on the
 web page, which also downloads the settings as a file).
 
 To move to a new stick (the old one died, or is failing): write the new
 one without settings, and start from it with the array's disks attached.
 The array is found on its disks as always; the web page (Dashboard, and
-Settings › System) then offers to restore the newest backup found on
+Settings › Boot disk) then offers to restore the newest backup found on
 them, as does `paritas system restore`. Restart to use the settings.
 
 The host name, time zone, network, SSH keys and root's password are set
@@ -182,7 +182,7 @@ checks the hardware support (below), and writes to `out/`:
 | --- | --- |
 | `out/paritas-<version>/` | the stick's files |
 | `out/paritas-<version>.zip` | the same, zipped: what `paritas-usb` takes |
-| `out/paritas-<version>.img` | a raw image of a stick, for `dd`, Rufus or balenaEtcher; its partition holds three systems (the one running, the previous, and an update) |
+| `out/paritas-<version>.img` | a raw image of a stick, for `dd`, Rufus or balenaEtcher; its partition holds three systems (the one running, the previous, and an update), and grows to fill the stick at the first start |
 | `out/hardware-<version>.txt` | each listed device with its driver and firmware |
 
 A build takes about 8 minutes and needs about 3 GB free.
@@ -193,6 +193,19 @@ A build takes about 8 minutes and needs about 3 GB free.
 a release to a USB stick. Linux only for now, as root; on other systems,
 write `paritas-<version>.img` with Rufus, balenaEtcher or `dd` (which makes
 a new stick only).
+
+A stick written from the image has the image's partition, about 1 GiB,
+whatever the stick. At its first start (before SSH host keys are made on
+it) the system grows the partition to fill the stick: the stick's files are
+copied to memory, the partition is grown in place (same start and GUID),
+the filesystem is made again with the same label and volume ID, and the
+files are copied back and compared. It is done before the stick is
+mounted, while the system runs from memory; the start's log says so
+(`journalctl -u paritas-flash`). A power cut during those seconds leaves a
+stick to write again, with no settings yet to lose. To grow a stick
+already in use (written from the image before this), create an empty file
+`config/grow-stick` on it and restart: its settings are copied and kept
+the same way.
 
 ### `paritas-usb list`
 
@@ -301,11 +314,14 @@ workflow from"):
 
 Setting it up, once, in the repository's settings on GitHub:
 
-- **Deploy key for the runtime:** make a key pair (`ssh-keygen -t ed25519
-  -N "" -f runtime-deploy`), add `runtime-deploy.pub` to
-  ParitasStorage/Paritas as a deploy key, *read-only*, and
-  `runtime-deploy` as the secret `RUNTIME_DEPLOY_KEY` of this repository;
-  delete both files.
+- **Deploy key for the runtime**, only while ParitasStorage/Paritas is
+  private (once it is public, leave `RUNTIME_DEPLOY_KEY` unset: the
+  checkout then reads it with the workflow's own token): make a key pair
+  (`ssh-keygen -t ed25519 -N "" -f runtime-deploy`), add
+  `runtime-deploy.pub` to ParitasStorage/Paritas as a deploy key,
+  *read-only*, and `runtime-deploy` as the secret `RUNTIME_DEPLOY_KEY` of
+  this repository; delete both files. The organisation must allow deploy
+  keys first (Settings › Repository › Deploy keys); it does not now.
 - **The `release` environment** (Settings › Environments): required
   reviewers (the maintainers who may release), "Prevent self-review" if
   there are two, and deployment branches and tags limited to the tag
@@ -319,6 +335,37 @@ a changed workflow still waits for a reviewer's approval before the key is
 given to it: approve only runs from a tag whose workflow you know. Keep an
 offline copy of the key as well: GitHub never shows a secret again, and
 the key cannot be replaced without an update signed by it.
+
+On GitHub's Free plan, environment secrets, required reviewers and
+rulesets work in public repositories only: in a private one the
+`release` job would run without its approval, and without the key. While
+the repositories are private, a run from a test tag (`v0.1.0-rc.1`)
+therefore tries the build only: its `release` job stops at "no
+RELEASE_SIGNING_KEY", and the build's artifact can be signed by hand
+(`PARITAS_SIGNING_KEY=KEY os/pack.sh VERSION`, after unpacking it into
+`out/`) and tried on a board. Set up the environment and the ruleset once
+the repositories are public, then publish a test release from a new tag
+before the first release.
+
+### Test builds
+
+The updater takes releases signed with the release key only, so a test
+image (the boot test's) is signed with the key too, unless the runtime is
+built to trust a test key as well: make one without a password
+(`minisign -G -W -p test.pub -s test.key`), build the runtime with its
+public key in the environment, and sign with it:
+
+```sh
+export PARITAS_TEST_RELEASE_KEY=$(tail -n 1 test.pub)
+(cd runtime && cargo build --release)
+sudo PARITAS_SIGNING_KEY=$PWD/test.key os/build.sh 0.1.0
+```
+
+`paritas --version` then says it is a test build. Releases are built by
+`tools/release/ci-build.sh`, which refuses to run with
+`PARITAS_TEST_RELEASE_KEY` set, so a released system trusts the release
+key alone. Do not install a test build on a server that is meant to take
+releases: it would also take anything signed with the test key.
 
 ## Hardware support
 

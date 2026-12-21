@@ -20,15 +20,11 @@ later update starts from.
    workflow's secret and an offline backup before it signs anything
    public: a key lost means no update can ever be signed again, and one
    leaked means anyone's can.
-2. *A stick written from the image file keeps the image's partition*:
-   every stick written with Rufus or Etcher (`paritas-usb` is Linux
-   only) stops taking updates once a release outgrows it, and fixing it
-   needs the stick rewritten.
-3. *The watchdog and firmware are tried in QEMU only*: the watchdog of
+2. *The watchdog and firmware are tried in QEMU only*: the watchdog of
    an update that hangs on the test board, and a server NIC or HBA that
    needs firmware, once one is at hand (the watchdog and firmware for
    common NICs and HBAs were added 2026-12-17).
-4. *No release is published yet.* Last: publish, and make the
+3. *No release is published yet.* Last: publish, and make the
    repositories public (the owner's decision).
 
 **Soon after:** *`paritas-usb` is Linux only* (most first sticks are
@@ -48,19 +44,14 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   larger or new stick, or to fix the partition of one written from the
   image file, without a second computer.
 
-- **A stick written from the image file keeps the image's partition.**
-  `paritas-<version>.img` holds a partition of the image's size (about
-  0.9 GiB), whatever the stick; only `paritas-usb` makes one that fills
-  the stick. An update needs room for the new system beside the running
-  one (the previous one is removed for it if needed): 0.1.0 with Docker
-  is 563 MiB, which no longer fits beside a 421 MiB one in 0.9 GiB, so
-  the test board's stick (written from the image) refuses it, and Docker
-  cannot keep its data there. Sticks are 16 GB or more (`paritas-usb`
-  refuses smaller ones since 2026-12-17). Grow the FAT partition to the
-  stick at the first start (from the initramfs, before it is mounted:
-  move nothing, as FAT32 can grow in place with `fatresize`, or rewrite
-  the partition table and grow the filesystem), or ship a 16 GB image
-  sparse and compressed, and test it with a stick written by `dd`.
+- **The stick grows by rewriting its filesystem** (done 2026-12-21: a
+  stick written from the image grows to fill itself at its first start).
+  The files are copied to memory and back, not resized in place, so a
+  power cut in those seconds leaves a stick to write again; on a first
+  start there is nothing to lose, but a stick grown later with
+  `config/grow-stick` has its settings at stake (backed up on the array).
+  Tried in QEMU (the boot test, a stick 2 GiB larger than the image); not
+  yet on a stick written with Rufus or Etcher on real hardware.
 
 - **UGREEN front-panel LEDs, fans and bay numbers.** On the DXP models
   the disk and network LEDs are driven over SMBus (I2C address 0x3a on the
@@ -144,6 +135,15 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   `release` environment's secret (docs/os.md, "Releasing from GitHub
   Actions"); then the copy on the VM should go, with an offline backup
   kept.
+- **Releases can be protected only once the repositories are public**
+  (added 2026-12-21). The organisation is on GitHub's Free plan, where
+  environment secrets, required reviewers and tag rulesets work in public
+  repositories only: until then a run tries the build, and signing is
+  done by hand. GitHub Team would allow the whole run while private.
+- **The organisation does not require two-factor authentication**
+  (added 2026-12-21). Whoever can push a `v*` tag or change the workflow
+  is one approval from a signed release: require 2FA for members
+  (Settings › Authentication security) before the first release.
 - **The release workflow has not run on GitHub yet.** Its build was
   tried in the same `debian:trixie` container on the dev VM; the
   deploy key, the `release` environment and its approval, and publishing

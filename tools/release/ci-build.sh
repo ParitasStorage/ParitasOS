@@ -11,6 +11,8 @@
 set -euo pipefail
 version=${1:?usage: $0 VERSION}
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+# A release must trust the release key only (docs/os.md, "Test builds").
+[ -z "${PARITAS_TEST_RELEASE_KEY:-}" ] || { echo "PARITAS_TEST_RELEASE_KEY is set: not for a release" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 echo "== tools"
 apt-get update -q

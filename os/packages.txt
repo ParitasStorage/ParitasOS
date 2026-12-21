@@ -52,6 +52,8 @@ e2fsprogs
 xfsprogs
 btrfs-progs
 dosfstools
+# sfdisk: the stick grows to fill itself at its first start (flash).
+fdisk
 mergerfs
 smartmontools
 
