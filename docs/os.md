@@ -355,7 +355,8 @@ enclosure and dock bridge chips (JMicron JMS567, JMS578 and JMS583,
 ASMedia ASM1051E/1153E and ASM2362, Realtek RTL9210, VIA VL711 and
 VL715/716) and some drives sold whole, by USB ID and interface, and the
 build checks that each loads the driver it should; the boot test runs a
-disk on `uas`.
+disk on `uas`. A Seagate Backup Plus portable drive has run on `uas` on a
+ZimaBoard, as parity and as the cache.
 
 Their health (SMART) is read through the bridge when it passes ATA
 commands (most do; `smartctl -d sat`), and they spin down the same way.

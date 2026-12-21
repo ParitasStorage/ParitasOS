@@ -86,8 +86,11 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   adapters are not. The Hardware pages (PCI and USB devices, each with
   its driver or "none") show gaps on a real system, but nothing warns of
   a device left without a driver. The USB disk bridges are listed by ID
-  from the kernel's tables and vendors' data, and only QEMU's `uas` disk
-  is tried; real enclosures (JMicron, ASMedia, Realtek) are not yet.
+  from the kernel's tables and vendors' data. Tried: QEMU's `uas` disk,
+  and a Seagate Backup Plus portable drive (`uas`, 5 Gbit/s) on a
+  ZimaBoard, as parity, then the cache; it once dropped off a
+  bus-powered hub under writes and needed replugging. Enclosures with
+  JMicron, ASMedia and Realtek bridges are not yet tried.
 - **A misbehaving USB bridge cannot be given a quirk.** The kernel keeps
   known-bad bridges off `uas`; for one it does not know (resets under
   load, disks dropping), the fix is a kernel parameter

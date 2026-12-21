@@ -65,6 +65,7 @@ usb:0bda:9210 080662 uas                                 | Realtek RTL9210 NVMe 
 usb:2109:0715 080650 usb_storage                         | VIA VL715/VL716 SATA bridge
 usb:2109:0711 080662 uas                                 | VIA VL711 SATA bridge
 usb:0bc2:331a 080662 uas                                 | Seagate Expansion Desk
+usb:0bc2:a013 080662 uas                                 | Seagate Backup Plus portable (tried: a ZimaBoard's array and cache)
 usb:1058:25a2 080650 usb_storage                         | Western Digital Elements 25A2
 usb:0781:5583 080650 usb_storage                         | SanDisk Ultra Fit (a stick: Bulk-Only)
 
