@@ -22,6 +22,8 @@ iproute2
 iputils-ping
 less
 nano
+# The shell of root and of new accounts (scripts stay sh and bash).
+zsh
 
 # Hardware.
 firmware-linux-free

@@ -1,0 +1,3 @@
+# Login shells take the system's settings, and what runs before a shell
+# (/etc/profile.d, such as choosing root's password), as sh ones do.
+emulate sh -c '. /etc/profile'

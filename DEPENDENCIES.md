@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `48f9c2df742ed0062580f5842b6ba79034429631`. Its crates are listed in
+at commit `08c3c1bbc8da57d23b86b27293aa008243bb898b`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -124,8 +124,8 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 265 packages from
-164 source packages. **Asked for** marks those named in
+From the image built as 0.1.0: 267 packages from
+165 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
 
@@ -395,6 +395,8 @@ the source package.
 | wireless-regdb | 2026.09.03-1~deb13u1 | wireless-regdb | 2026.09.03-1~deb13u1 | yes |
 | xfsprogs | 6.13.0-2+deb13u1 | xfsprogs | 6.13.0-2+deb13u1 | yes |
 | zlib1g | 1:1.3.dfsg+really1.3.1-1+deb13u1 | zlib | 1:1.3.dfsg+really1.3.1-1+deb13u1 |  |
+| zsh | 5.9-8+b25 | zsh | 5.9-8 | yes |
+| zsh-common | 5.9-8 | zsh | 5.9-8 |  |
 | zstd | 1.5.7+dfsg-1 | libzstd | 1.5.7+dfsg-1 | yes |
 <!-- debian packages: end -->
 

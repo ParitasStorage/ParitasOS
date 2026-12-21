@@ -88,8 +88,8 @@ The array is found on its disks as always; the web page (Dashboard, and
 Settings › Boot Disk) then offers to restore the newest backup found on
 them, as does `paritas system restore`. Restart to use the settings.
 
-The host name, time zone, network, SSH keys and root's password are set
-from the web page's Settings › System page, or with `paritas system` (see the
+The host name, time zone, SSH keys and root's password are set from the
+web page's Settings › System page, and the network on Settings › Network, or with `paritas system` (see the
 [command-line reference](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)), which apply them at once and write
 these files. They can also be edited by hand, in another computer.
 
@@ -118,6 +118,14 @@ The defaults:
   it on the stick (not over SSH, which takes a key); or set it from the web page or with `paritas system
   root-password` (the page warns until then). `passwd` works too, but
   lasts only until reboot.
+- **Shell:** zsh, for root (console, SSH and the web page's Console) and
+  accounts made by hand, set up in `/etc/zsh/zshrc`: completion, history
+  search with the arrows, and a prompt with the host, folder and a failed
+  command's status. `/etc/profile.d` is read as by other login shells.
+  Scripts stay in sh and bash, both there; a command sent over SSH
+  (`ssh <server> '…'`) runs in zsh, which does not split
+  unquoted variables into words: use `bash -c` for one written for bash.
+  A `~/.zshrc` and the history are in memory, gone after a restart.
 - **SSH:** keys only, for root, set from the web page or in
   `config/ssh/authorized_keys`.
 - **Logs:** the journal is in RAM (64 MB). `paritas-logs.service` keeps

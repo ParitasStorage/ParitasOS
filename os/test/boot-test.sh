@@ -102,7 +102,11 @@ boot() {
   done
   echo "booted in $((SECONDS - started))s"
 }
+# Runs a command on the system, in bash whatever root's shell is.
 on() {
+  sshed "exec bash -c $(printf %q "$*")"
+}
+sshed() {
   ssh -q -i $work/key -p $ssh_port -o UserKnownHostsFile=$work/known_hosts \
     -o StrictHostKeyChecking=${STRICT:-accept-new} -o ConnectTimeout=5 -o BatchMode=yes \
     root@127.0.0.1 "$@"
@@ -122,6 +126,8 @@ disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
 echo "== first boot"
 boot
 check "it is Paritas" on 'grep -q PARITAS_VERSION /etc/paritas-release'
+check "root's shell is zsh, set up" eval "sshed 'zsh -lic \"echo v=\\\$ZSH_VERSION h=\\\$HISTSIZE; whence -w compdef\"; echo sh=\$ZSH_VERSION' > $work/zsh.txt 2>&1; grep -q 'v=5.*h=10000' $work/zsh.txt && grep -q '^sh=5' $work/zsh.txt && grep -q 'compdef: function' $work/zsh.txt || { cat $work/zsh.txt; false; }"
+check "and of accounts made later" on 'useradd -m probe && getent passwd probe | grep -q ":/usr/bin/zsh$" && userdel -r probe 2> /dev/null'
 check "the initrd has no graphics drivers, which load from the image instead" on '! lsinitramfs /boot/paritas/initrd.img | grep -qE "/(i915|nouveau|radeon|amdgpu)\.ko|firmware/(nvidia|amdgpu|i915|radeon)/" && modinfo -n i915 amdgpu nouveau > /dev/null'
 check "the image leaves out what the system does not use" on 'for p in /usr/bin/ctr /usr/bin/containerd-shim-runc-v1 /usr/lib/grub /usr/share/grub /usr/bin/grub-editenv; do test ! -e $p || exit 1; done; test -x /usr/bin/containerd-shim-runc-v2 && test -x /usr/sbin/mkfs.xfs'
 check "timers that would wake the disks or write to memory are masked" on 'for u in xfs_scrub_all.timer e2scrub_all.timer dpkg-db-backup.timer apt-daily.timer grub-common.service; do test "$(systemctl is-enabled $u 2> /dev/null)" = masked || exit 1; done'
@@ -159,6 +165,17 @@ check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin:
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 check "no array yet: the web page says so" eval "web /api/status -b $work/cookies | grep -q '\"running\":false'"
 webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+console=$(webpost /api/console/open '{"cols":100,"rows":30}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
+check "the web page's Console opens" test -n "$console"
+webpost /api/console/input "{\"id\":\"$console\",\"data\":\"echo z=\$ZSH_VERSION u=\$(id -u); stty size; cat /proc/self/cgroup; tty\\r\"}" > /dev/null
+sleep 3
+web "/api/console/output?id=$console&from=0" -b $work/cookies --max-time 3 > $work/console.txt || true
+check "with root's zsh, asking for no password" eval "tr -d '\r' < $work/console.txt | grep -q '^z=5.* u=0' && ! grep -q 'choose one now' $work/console.txt || { cat -v $work/console.txt; false; }"
+check "on a terminal of the size asked for" eval "tr -d '\r' < $work/console.txt | grep -q '^30 100' && grep -q '^/dev/pts/' $work/console.txt"
+check "apart from paritas.service" eval "grep -q '/run-.*\.scope' $work/console.txt && ! grep -q 'paritas.service' $work/console.txt"
+check "another login cannot use it" eval "web '/api/console/output?id=$console' | grep -q 'log in first'"
+check "closed, its shell ends" eval "webpost /api/console/close '{\"id\":\"$console\"}' | grep -q done && on 'for i in \$(seq 1 10); do systemctl list-units --plain --no-legend \"run-*.scope\" | grep -q \"web console\" || exit 0; sleep 1; done; exit 1'"
+check "the Network page has the interface's router" eval "web /api/system -b $work/cookies | grep -q '\"gateway\":\"10.0.2.2\"'"
 d1=$(disk DISK1) d2=$(disk DISK2) d3=$(disk DISK3) stick=$(on 'findmnt -no SOURCE /boot | sed "s/[0-9]*$//"')
 d2dev=$(on "readlink -f $d2")
 check "the web page lists the unassigned disks" eval "web /api/disks -b $work/cookies | grep -q '\"path\":\"$d2dev\"'"
@@ -239,6 +256,7 @@ check "it comes up, its relative paths in appdata on Docker's disk" on 'for i in
 check "its logs are read" on 'paritas compose logs sleeper | grep -q started'
 check "the web page shows it" eval "web /api/docker -b $work/cookies | grep -q '\"service\":\"sleeper\"'"
 check "the Containers page lists its container, with its stack and mount" eval "web /api/docker/objects -b $work/cookies | grep -o '{[^{}]*\"name\":\"sleeper-sleeper-1\"[^{}]*}' > $work/sleeper.json && grep -q '\"stack\":\"sleeper\"' $work/sleeper.json && grep -q '\"mounts\":\[\"/mnt/disk1/appdata/sleeper/data\"\]' $work/sleeper.json"
+check "with the running container's address on its network" eval "web /api/docker/objects -b $work/cookies | grep -qE '\"attached\":\[\{\"address\":\"172\.[0-9.]+\",\"name\":\"sleeper-sleeper-1\"'"
 check "a container's page shows its details" eval "web '/api/docker/container?name=sleeper-sleeper-1' -b $work/cookies | grep -q '\"destination\":\"/data\"'"
 check "and its log" eval "web '/api/docker/container/logs?name=sleeper-sleeper-1&lines=10' -b $work/cookies | grep -q started"
 check "a container is stopped from the web page" eval "webpost /api/docker/container/action '{\"name\":\"sleeper-sleeper-1\",\"action\":\"stop\"}' | grep -q stopped && on 'docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx exited'"

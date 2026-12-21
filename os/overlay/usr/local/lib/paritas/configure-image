@@ -20,6 +20,14 @@ printf 'PARITAS_VERSION=%s\n' "$version" > /etc/paritas-release
 # (config/ssh/authorized_keys).
 passwd -d root > /dev/null
 
+# zsh is the shell of root and of accounts made later (Paritas' own users
+# have none). With a ~/.zshrc, even an empty one, it does not ask how to be
+# set up; /etc/zsh/zshrc is.
+usermod -s /usr/bin/zsh root
+useradd -D -s /usr/bin/zsh
+echo '# Read after /etc/zsh/zshrc. Kept in memory: gone after a restart.' > /etc/skel/.zshrc
+cp /etc/skel/.zshrc /root/.zshrc
+
 # Generated per system at first boot and kept on the stick.
 rm -f /etc/ssh/ssh_host_*
 : > /etc/machine-id

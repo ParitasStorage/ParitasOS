@@ -24,15 +24,16 @@ later update starts from.
    an update that hangs on the test board, and a server NIC or HBA that
    needs firmware, once one is at hand (the watchdog and firmware for
    common NICs and HBAs were added 2026-12-17).
-3. *No release is published yet.* Last: publish, and make the
-   repositories public (the owner's decision).
+3. *Releases cannot be read while the repository is private.* Last: make
+   the repositories public (the owner's decision), then publish 0.1.0.
 
 **Soon after:** *`paritas-usb` is Linux only* (most first sticks are
 written on Windows), *The IPv4 link-local address changes at every boot*,
 *Hardware support is checked by PCI ID only, at build time*, *The build
 is not reproducible*.
 
-**Roadmap:** *Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and
+**Roadmap:** *Packages cannot be installed* (a curated **Packages** page);
+*Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and
 bay numbers*; *No legacy BIOS boot, no arm64*.
 
 ## OS image and USB stick
@@ -62,10 +63,39 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   them on the Dashboard; and naming disks by bay ("bay 3") would help
   replace the right one. Needs a unit to test, as does whether the BIOS
   watchdog must be turned off.
+- **Packages cannot be installed.** The system is an image in memory:
+  `apt install` works until the next restart, then is gone. Wanted: a
+  **Packages** page (and `paritas package`) listing the tools Paritas
+  supports, each installed, updated and removed with a click, which stay
+  installed across restarts *and OS updates*, without losing their
+  settings or data. The plan:
+  - *A curated list*, kept in this repository: name, description, size,
+    Debian packages, what to start, and where its settings and data are.
+    Not all of Debian: only what was tried with each release.
+  - *Each package an image of its own* (a squashfs of its files under
+    `/usr`), built by the release workflow for each OS version against
+    the same Debian packages, signed with the release key and checked
+    before use, as releases are. `systemd-sysext` lays such images over
+    `/usr` at boot and takes them off again; whether it works over
+    live-boot's overlay, and with units and users a package brings, is the
+    first thing to try.
+  - *What is installed is a setting on the stick* (so it is in the
+    settings' backups), with the images beside it, or on Docker's disk
+    for large ones, as the stick is small and each takes memory.
+  - *Data and settings stay outside the images*: settings in
+    `config/packages/<name>/` on the stick, data in the `appdata` share.
+    Removing a package asks whether to keep them.
+  - *Updating the OS* fetches the images for the new version first and
+    refuses, or says which packages will be missing, if one is not
+    there; the previous version keeps its own, so rolling back works.
+  - *First `iperf3`*, small (one program, two libraries, no data),
+    installed on the page, run from the web page's Console, and still
+    there after an update and a rollback in the boot test. Then one with
+    a service and settings (Tailscale), which tries the rest.
 - **Wi-Fi cannot be used.** The image has Wi-Fi drivers and firmware
   (Realtek RTL8852BE and others) and the regulatory database, but nothing
   to join a network: no wpa_supplicant or iwd, no country setting, and no
-  page for it. A Wi-Fi panel on Settings › System would make boards
+  page for it. A Wi-Fi panel on Settings › Network would make boards
   without a wired link usable.
 - **USB-C controllers on NVIDIA cards are not managed.** Debian's kernel
   builds neither `i2c_nvidia_gpu` nor `ucsi_ccg`, and its signed kernel

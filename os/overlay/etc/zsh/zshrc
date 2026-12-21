@@ -1,0 +1,43 @@
+# Interactive zsh on the Paritas OS, for every user. Yours, in ~/.zshrc, is
+# read after this one (the system runs from memory: it is gone after a
+# restart, as is the history).
+
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+setopt share_history hist_ignore_dups hist_ignore_space
+setopt interactive_comments auto_cd no_beep
+# A pattern that matches nothing is passed on as it is, as bash does:
+# commands copied from guides, and URLs, work unquoted.
+unsetopt nomatch
+
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list '' 'm:{a-zA-Z}={A-Za-z}'
+eval "$(dircolors -b)"
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# The usual keys, whatever the terminal calls them.
+bindkey -e
+zmodload zsh/terminfo
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+paritas-key() { [[ -n $1 ]] && bindkey -- "$1" "$2" }
+paritas-key "$terminfo[khome]" beginning-of-line
+paritas-key "$terminfo[kend]" end-of-line
+paritas-key "$terminfo[kdch1]" delete-char
+for key in "$terminfo[kcuu1]" '^[[A' '^[OA'; do paritas-key "$key" up-line-or-beginning-search; done
+for key in "$terminfo[kcud1]" '^[[B' '^[OB'; do paritas-key "$key" down-line-or-beginning-search; done
+for key in '^[[H' '^[OH'; do paritas-key "$key" beginning-of-line; done
+for key in '^[[F' '^[OF'; do paritas-key "$key" end-of-line; done
+paritas-key '^[[1;5C' forward-word
+paritas-key '^[[1;5D' backward-word
+unfunction paritas-key
+unset key
+
+alias ls='ls --color=auto' ll='ls -lh' la='ls -lhA'
+alias grep='grep --color=auto'
+
+# root@tower /mnt/user #, with the last command's status when it failed.
+PROMPT='%(?..%F{red}%?%f )%B%F{green}%n@%m%f %F{blue}%~%f%b %# '
