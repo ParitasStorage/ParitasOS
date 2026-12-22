@@ -27,8 +27,11 @@ out comes first: every later update starts from it.
 **On the day**, in this order: a scan of the whole history of each
 repository for personal information; make them public; turn on what only
 public ones have (*Releases can be protected only once the repositories are
-public*); a release candidate installed the way a user would, from the
-installer's list and then the web page's, over the internet (*Releases
+public*); the branding GitHub takes only then: each repository's social
+preview (its `social.png`, uploaded in *Settings › General*), and the
+organisation's page (`brand/org-profile.md`, as `profile/README.md` of a
+public repository named `.github`); a release candidate installed the way a
+user would, from the installer's list and then the web page's, over the internet (*Releases
 cannot be read while the repository is private*); then 1.0.0.
 
 **Soon after:** *Docker and QEMU are in every image* (as packages, they

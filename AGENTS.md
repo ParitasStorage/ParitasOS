@@ -16,6 +16,8 @@ when working in `runtime/`, follow `runtime/AGENTS.md` too.
 - `tools/release/`: publishing a release (`.github/workflows/release.yml`
   builds, signs and publishes one from a version tag); `tools/deps/`: the dependency
   list.
+- `brand/`: the logos and pictures of all the project's repositories, drawn
+  by `brand/make.py`; never change one by hand.
 - `docs/os.md` (the OS guide), `docs/adr/`, `docs/improvements.md`.
 - `runtime/`: the submodule.
 
