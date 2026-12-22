@@ -286,11 +286,14 @@ settings if they were given (`config/hostname`, `config/timezone`,
 
 A **recovery drive** has the settings of a server whose stick was lost.
 Made with a backup file, it holds them already. Otherwise it has only a file
-`config/recover`: at the first start, once the array's disks are mounted,
-`paritas serve` restores the newest backup it finds on them
+`config/recover`: at the first start, before it starts the array,
+`paritas serve` mounts the array's data disks for reading only (nothing on
+them is written or replayed), restores the newest backup it finds
 (`.paritas/stick-backups/`; an older one if the newest is damaged) and
-restarts the system. It removes the file before anything else, so this is
-tried once; if there is no backup it says so in a notification. If any
+restarts the system. So it works with an array disk missing too, when the
+array is held back until someone starts it. If that finds nothing, it looks
+once more when the array has started, and says so in a notification if
+there is no backup. If any
 setting was made meanwhile, such as the web password, it does nothing.
 
 ### `paritas-usb`

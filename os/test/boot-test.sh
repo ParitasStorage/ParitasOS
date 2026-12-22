@@ -465,13 +465,31 @@ shutdown
 echo "== a recovery drive"
 # As Paritas Installer writes one: no settings, and a file asking for
 # them. It restores the newest backup and restarts, with nobody there.
-for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
-mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
-: > $work/recover
-mcopy -i $work/stick.img@@1M $work/recover ::/config/recover
+as_recovery_drive() {
+  for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
+  mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
+  : > $work/recover
+  mcopy -i $work/stick.img@@1M $work/recover ::/config/recover
+}
+restored() {
+  for i in $(seq 1 100); do
+    on 'grep -q tower /etc/hostname && test ! -e /boot/config/recover' 2> /dev/null && break
+    sleep 5
+  done
+  on 'test "$(hostname)" = tower && id tuser > /dev/null'
+}
+as_recovery_drive
 boot 3
-check "it restores the settings from the array and restarts by itself" eval 'for i in $(seq 1 60); do on "grep -q tower /etc/hostname && test ! -e /boot/config/recover" 2> /dev/null && break; sleep 5; done; on "test \$(hostname) = tower && id tuser > /dev/null"'
+check "it restores the settings from the array and restarts by itself" restored
 check "once" on 'sleep 30; test "$(cut -d. -f1 /proc/uptime)" -gt 30 && test -s /boot/config/paritas/shares.json'
+shutdown
+# The server may have lost a disk with its stick: the array is then held
+# back for someone to start it, but the settings come back all the same.
+as_recovery_drive
+boot 1 3
+check "with an array disk missing too, the settings are restored" restored
+check "and the array waits for someone to start it" on 'for i in $(seq 1 60); do paritas status 2> /dev/null | grep -q "^held" && exit 0; sleep 4; done; paritas status; exit 1'
+check "nothing of the search is left mounted" on '! mount | grep -q /run/paritas/recover'
 shutdown
 
 echo "== seventh boot: updates"
@@ -479,6 +497,7 @@ served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "s
 boot 3
 check "the array is served" served
 check "the version running is shown" on 'paritas system update | grep -q "^running "'
+check "the disks' self-tests are scheduled" on 'paritas smart schedule --every 60 | grep -q "every 60 days" && ! paritas smart schedule --every 3 2> /dev/null && grep -q 60 /var/lib/paritas/self-tests.json'
 # A release list served here, as GitHub would serve it: a newer version,
 # and a test release newer still.
 cat > $work/list.sh << 'LIST'

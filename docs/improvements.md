@@ -22,9 +22,7 @@ out comes first: every later update starts from it.
    and one leaked means anyone's can.
 2. *The organisation does not require two-factor authentication*.
 3. Paritas Installer on a real drive ([its list](https://github.com/ParitasStorage/Paritas-Installer/blob/main/docs/improvements.md)).
-4. *A recovery drive needs the array to start by itself*: the server that
-   needs one may have lost a disk too.
-5. The runtime's (its list, 2).
+4. The runtime's (its list, 2).
 
 **On the day**, in this order: a scan of the whole history of each
 repository for personal information; make them public; turn on what only
@@ -131,10 +129,6 @@ boot, no arm64*.
   new sticks on every system, but replacing the system on one while keeping
   its settings, for a server that no longer starts, is only in
   `paritas-usb update`. A recovery drive covers most of that need.
-- **A recovery drive needs the array to start by itself.** With an array
-  disk missing the server waits for someone to start the array, and only
-  then are the settings restored. It could look for backups on the disks
-  before the array starts.
 - **The build is not reproducible.** Package versions and file times
   depend on the day it runs. Pinning a Debian snapshot and setting
   `SOURCE_DATE_EPOCH` would make the same commit produce the same image.
