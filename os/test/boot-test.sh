@@ -630,5 +630,20 @@ until on true 2> /dev/null; do
 done
 check "and it starts again" on 'test "$(cut -d. -f1 /proc/uptime)" -lt 600'
 check "the array is served" served
+
+echo "== disks are taken out of the array"
+# Disk 2 has been missing since the fourth boot: what is written to it now
+# is held by parity alone.
+check "files on a disk that is missing" on 'mkdir -p /mnt/disk2/media/only && head -c 30M /dev/urandom > /mnt/disk2/media/only/parity.bin && sync && cd /mnt/user/media && find . -type f | sort | xargs -d "\n" sha256sum > /tmp/media.sum && grep -q only/parity.bin /tmp/media.sum'
+check "a disk that was not emptied stays" on '! paritas remove disk2 --yes > /tmp/out 2>&1 && grep -q "was not emptied" /tmp/out && findmnt /mnt/disk2 > /dev/null || { cat /tmp/out; false; }'
+check "the missing disk is emptied from parity" on 'paritas empty plan disk2 && paritas empty start && for i in $(seq 1 90); do paritas empty show | grep -q "^Disk 2 is empty" && exit 0; sleep 1; done; paritas empty show; exit 1'
+check "its files are on another disk, the same" on 'test -f /mnt/disk1/media/only/parity.bin && cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum'
+gone='for i in $(seq 1 120); do paritas status | grep -q "disk $n" || exit 0; sleep 2; done; paritas status; exit 1'
+check "it is taken out" on 'n=2; paritas remove disk2 --yes | grep -q "being taken out" && ! findmnt /mnt/disk2 > /dev/null && '"$gone"
+check "and told" on 'for i in $(seq 1 30); do paritas notify list | grep -q "Disk 2 was taken out of the array" && exit 0; sleep 1; done; paritas notify list; exit 1'
+check "a disk that is there is taken out too, holding nothing" on 'n=3; paritas remove disk3 --yes | grep -q "being taken out" && '"$gone"
+check "the last one stays" on '! paritas remove disk1 --with-files --yes > /tmp/out 2>&1 && grep -q "only data disk" /tmp/out && findmnt /mnt/disk1 > /dev/null || { cat /tmp/out; false; }'
+check "parity agrees" on 'before=$(paritas status | grep "^check"); paritas check > /dev/null; for i in $(seq 1 120); do now=$(paritas status | grep "^check  *last") && [ "$now" != "$before" ] && break; sleep 2; done; echo "$now" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
+check "the array starts with what is left" on 'systemctl reset-failed paritas; paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "served by process" && break; sleep 2; done; ! paritas status | grep -qE "disk [23]|missing" && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && break; sleep 1; done; cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum || { paritas status; false; }'
 shutdown
 echo "all passed"
