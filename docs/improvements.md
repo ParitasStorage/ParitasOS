@@ -132,6 +132,14 @@ boot, no arm64*.
   new sticks on every system, but replacing the system on one while keeping
   its settings, for a server that no longer starts, is only in
   `paritas-usb update`. A recovery drive covers most of that need.
+- **The boot test's machine froze twice while its kernel started** (seen
+  2026-12-22), both times at the fifth start, before init, with one emulated
+  processor no longer woken by its timer; the runs between and after passed.
+  Not explained. The test machine is emulated in software (there is no KVM
+  where it runs). Ruled out: chance alone in the kernel and emulator, as 300
+  starts of the kernel and 60 of the whole stick, with the same hardware,
+  had none. The test now saves what the processors and timers do when a
+  start fails. Not seen on real hardware.
 - **The build is not reproducible.** Package versions and file times
   depend on the day it runs. Pinning a Debian snapshot and setting
   `SOURCE_DATE_EPOCH` would make the same commit produce the same image.

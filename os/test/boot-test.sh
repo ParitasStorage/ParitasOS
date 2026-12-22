@@ -92,15 +92,36 @@ boot() {
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
     -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
     -device i6300esb -action watchdog=reset \
+    -monitor unix:$work/monitor,server,nowait \
     -display none -serial file:$work/serial.log \
     -daemonize -pidfile $work/qemu.pid
   qemu=$(cat $work/qemu.pid)
   local started=$SECONDS
   until on true 2> /dev/null; do
-    [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after ${boot_timeout}s"
+    [ $((SECONDS - started)) -lt $boot_timeout ] || { stuck; fail "no SSH after ${boot_timeout}s"; }
     sleep 5
   done
   echo "booted in $((SECONDS - started))s"
+}
+# What the machine's processors and timers are doing, when it does not start:
+# its kernel was seen to freeze before init, for no reason found yet.
+stuck() {
+  echo "--- the machine"
+  python3 - $work/monitor <<'END' | tr -d '\r' | grep -E "^==|^\*? *CPU|RIP|HLT|LVT|timer|IRR|ISR|hpet|irq" | cut -c1-160 | head -120 || true
+import socket, sys, time
+m = socket.socket(socket.AF_UNIX)
+m.connect(sys.argv[1])
+m.settimeout(2)
+for round in range(2):
+    for c in ["info status", "info cpus", "info registers -a"] + [f"info lapic {n}" for n in range(4)]:
+        m.sendall(c.encode() + b"\n")
+        time.sleep(1)
+        print("==", c)
+        print(m.recv(1 << 20).decode(errors="replace"))
+    time.sleep(5)
+END
+  echo "--- how it began"
+  tr -d '\033' < $work/serial.log | cut -c1-160 | head -60
 }
 # Runs a command on the system, in bash whatever root's shell is.
 on() {
@@ -421,6 +442,21 @@ check "its settings are backed up to the array" on 'paritas system backup | grep
 check "on every data disk" on 'ls /mnt/disk2/.paritas/stick-backups/stick-*.tar > /dev/null && paritas system stick | grep -q "and 1 copy(ies) on other disks"'
 check "but not again while they are the same" on 'paritas system backup | grep -q "not changed"'
 check "the backups are root's only" on 'test "$(stat -c %a /mnt/disk1/.paritas/stick-backups)" = 700'
+echo "== a disk is emptied"
+# Files of many kinds on disk 2: small, nested, linked, and a virtual
+# machine's disk that is mostly holes.
+check "make files on disk 2" on 'set -e; paritas share set moving > /dev/null; d=/mnt/disk2/moving; mkdir -p $d/a/b; for i in $(seq 1 40); do head -c 200K /dev/urandom > $d/a/b/$i; done; chmod 640 $d/a/b/2; ln $d/a/b/1 $d/a/hard; ln -s b/1 $d/a/soft; truncate -s 300M $d/vm.img; head -c 1M /dev/urandom | dd of=$d/vm.img bs=1M seek=100 conv=notrunc status=none; cd $d; find . -type f | sort | xargs sha256sum > /tmp/moving.sum; test $(wc -l < /tmp/moving.sum) = 42'
+check "the disk Docker is on is refused, saying so" on '! paritas empty plan disk1 > /tmp/plan1 2>&1 && grep -q "Docker keeps its data on disk 1" /tmp/plan1 && ! paritas empty start 2> /dev/null || { cat /tmp/plan1; false; }'
+check "disk 2 is planned, and nothing moved" on 'paritas empty plan disk2 > /tmp/plan2 && grep -q "moving: 43 file(s).* to disk 1" /tmp/plan2 && test -f /mnt/disk2/moving/a/b/1 && ! test -e /mnt/disk1/moving/a/b/1 || { cat /tmp/plan2; false; }'
+check "a file in use stays, the others move" on 'setsid sleep 900 < /mnt/disk2/moving/a/b/3 > /dev/null 2>&1 & sleep 1; paritas empty start > /dev/null; for i in $(seq 1 60); do paritas empty show | grep -q "^waiting: files in use" && break; sleep 1; done; test "$(cd /mnt/disk2/moving && find . -type f)" = ./a/b/3 || { paritas empty show; find /mnt/disk2/moving; false; }'
+check "every file reads the same through the share" on 'cd /mnt/user/moving && sha256sum -c --quiet /tmp/moving.sum'
+check "a new file goes to another disk" on 'echo new > /mnt/user/moving/a/b/new && test -f /mnt/disk1/moving/a/b/new && ! test -e /mnt/disk2/moving/a/b/new'
+check "it goes on by itself after a restart" on 'pkill -f "^sleep 900"; systemctl reset-failed paritas; systemctl restart paritas; for i in $(seq 1 90); do paritas empty show 2> /dev/null | grep -q "^Disk 2 is empty" && exit 0; sleep 1; done; paritas empty show; exit 1'
+check "nothing is left on disk 2, and it is told" on '! test -e /mnt/disk2/moving && ! test -e /mnt/disk2/.paritas-mover && paritas notify list | grep -q "Disk 2 is empty"'
+check "links, modes and holes are as they were" on 'd=/mnt/disk1/moving; cd /mnt/user/moving && sha256sum -c --quiet /tmp/moving.sum && test $(stat -c %i $d/a/b/1) = $(stat -c %i $d/a/hard) && test "$(readlink $d/a/soft)" = b/1 && test $(stat -c %a $d/a/b/2) = 640 && test $(du -k $d/vm.img | cut -f1) -lt 4096 || { ls -lsi $d $d/a; false; }'
+check "and parity agrees with every disk" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep "^check  *last" && break; sleep 2; done; paritas status | grep "^check  *last" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
+check "the disk is used again when asked" on 'paritas empty stop | grep -q "takes new files again" && paritas empty show | grep -q "no disk" && paritas share remove moving --delete-files > /dev/null && ! test -e /mnt/disk1/moving'
+
 check "the web page lists the logs kept" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > /dev/null && web /api/logs -b $work/cookies | grep -q 'warnings.log' && web /api/logs/current -b $work/cookies -o $work/current.log && grep -q paritas $work/current.log"
 check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login3.json && web /api/stick/archive -b $work/cookies -o $work/settings.tar && { tar -tf $work/settings.tar | grep -x config/hostname > /dev/null || { cat $work/login3.json; head -c 400 $work/settings.tar; false; }; }"
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
