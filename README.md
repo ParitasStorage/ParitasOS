@@ -11,6 +11,25 @@ the server, the command line and the web interface) is in
 
 > *Paritas*: Latin for "equality", and a nod to the parity protection at the heart of the project.
 
+## Getting Started
+
+1. **Download [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer/releases)**
+   for Windows, macOS or Linux. It downloads Paritas OS and writes it to a
+   USB drive of 16 GB or more, which your server starts from.
+2. Choose **Fresh Install** and the drive, plug the drive into the server
+   (64-bit Intel or AMD, with UEFI), and start from it.
+3. Open `https://paritas.local` on a computer in the same network, and set
+   the server up on its web page.
+
+If a server's USB drive is lost or failing, choose **Recovery Drive**
+instead: the new drive takes the server's settings back from the backups on
+its array, by itself. The files on the array are not on the USB drive, and
+are not touched.
+
+Later versions are installed from the web page (*Settings › Update*). This
+repository's own releases are what the installer and the update page
+download.
+
 ## Goals
 
 - **Mixed-drive parity array**: combine disks of different sizes and add them one at a time, protected by one or two parity drives.
@@ -28,7 +47,7 @@ the server, the command line and the web interface) is in
 - **Chassis layout view**: arrange drive bays in a front or top-down view of the server in the web UI, matching the physical chassis, so admins can see exactly where each drive is (for example, which bay holds a failed disk).
 - **Phased disk spin-up**: an option in the web UI to start disks in stages, so many drives don't draw peak power at once.
 - **Minimal, appliance-style OS**: a Debian base stripped to the essentials (no compilers, desktop or unneeded services), for less attack surface, a small USB image and fast boot, with a read-only system image and configuration kept separately on the USB stick.
-- **USB boot media tool**: a media creation tool that writes Paritas (a stripped-down Debian) to a USB stick, which the server boots from.
+- **USB boot media tool**: [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer) writes Paritas to a USB stick, which the server boots from, on Windows, macOS and Linux.
 - **Plugins**: extend the system without forking it.
 
 ## Status

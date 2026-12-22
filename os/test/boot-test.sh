@@ -266,10 +266,45 @@ check "a network is made from the web page, with its subnet" eval "webpost /api/
 check "and removed" eval "webpost /api/docker/network/remove '{\"name\":\"testnet\"}' | grep -q removed && on '! docker network inspect testnet > /dev/null 2>&1'"
 check "Docker's own networks stay" eval "webpost /api/docker/network/remove '{\"name\":\"bridge\"}' | grep -q 'it stays'"
 check "a volume is made and removed from the web page" eval "webpost /api/docker/volume '{\"name\":\"testvol\"}' | grep -q made && on 'docker volume inspect testvol > /dev/null' && webpost /api/docker/volume/remove '{\"name\":\"testvol\"}' | grep -q removed && on '! docker volume inspect testvol > /dev/null 2>&1'"
+echo "== packages"
+check "iperf3 is offered, and not in the image" on 'paritas package list | grep -q "^iperf3 .*not installed" && ! command -v iperf3 > /dev/null'
+check "it is installed, without a download" on 'paritas package install iperf3 | grep -q "is installed" && iperf3 --version | grep -q "^iperf 3"'
+check "it works" on 'iperf3 -s -1 -D && sleep 1 && iperf3 -c 127.0.0.1 -t 1 | grep -q receiver'
+check "the rest of the system still does" on 'paritas status > /dev/null && docker info > /dev/null && test -x /usr/local/sbin/paritas && systemctl is-active -q smbd paritas-web'
+check "the web page shows it installed" eval "web /api/packages -b $work/cookies | grep -q '\"installed\":true.*\"name\":\"iperf3\"'"
+check "it is removed, and back again" on 'paritas package remove iperf3 > /dev/null && ! test -e /usr/bin/iperf3 && paritas package install iperf3 > /dev/null && test -x /usr/bin/iperf3'
+check "a package there is not is refused" on '! paritas package install nmap 2> /dev/null'
+check "what is installed is on the stick" on 'grep -q iperf3 /boot/config/paritas/packages.json'
+
+echo "== virtual machines"
+check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
+check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
+check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"network\":\"private\",\"autostart\":true}}' | grep -q 'is made'"
+check "its disk takes no space yet" on 'f=/mnt/disk1/vms/probe/disk.qcow2; qemu-img info $f | grep -q "virtual size: 8 GiB" && test $(du -k $f | cut -f1) -lt 2048'
+check "it starts, in a unit of its own" on 'paritas vm start probe && systemctl is-active -q paritas-vm-probe.service && ! systemctl status paritas.service | grep -q qemu-system'
+check "with next to nothing of the system" on 'p=$(systemctl show -P MainPID paritas-vm-probe.service) && grep -q "^CapEff:.*0000000000000002$" /proc/$p/status && ! nsenter -t $p -m sh -c "touch /etc/probe" 2> /dev/null'
+# Its BIOS finds nothing on the disk and starts from the network: that is
+# enough of a guest to ask for an address.
+check "it gets an address on the private network, which the server knows" on 'for i in $(seq 1 90); do paritas vm list | grep -qE "^probe: running.* at 192\.168\.122\.[0-9]+" && exit 0; sleep 2; done; paritas vm list; ip neigh; networkctl status pvm0 --no-pager; exit 1'
+check "the private network's traffic is let through beside Docker" on 'iptables -S FORWARD | grep -q -- "-i pvm0 -j ACCEPT"'
+check "the server's own network is as it was" on 'paritas system show | grep -q enp0s3 && ! paritas system show | grep -q pvm && networkctl is-online 2> /dev/null; ip -4 route show default | grep -q enp0s3'
+screen=$(webpost /api/vms/screen '{"name":"probe"}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
+web "/api/console/output?id=$screen&from=0" -b $work/cookies --max-time 3 > $work/screen.bin || true
+check "its screen opens on the web page" eval "head -c 11 $work/screen.bin | grep -q 'RFB 003.008'"
+check "it is paused and goes on" on 'paritas vm pause probe && paritas vm list | grep -q "^probe: paused" && paritas vm resume probe && paritas vm list | grep -q "^probe: running"'
+check "it cannot be changed or removed while it runs" on '! paritas vm set probe --cpus 1 2> /dev/null && ! paritas vm remove probe 2> /dev/null'
+check "its power is cut" on 'paritas vm force-off probe && ! systemctl is-active -q paritas-vm-probe.service && ! ip -br link | grep -q "^pvmt"'
+check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
+check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
+check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
+
 check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
+check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
+check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
 check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
 # A stick written from the image file has a partition of the image's
 # size, too small for Docker's image: refused, and Docker stays where it
 # was. One written by paritas-usb (usb-tool-test.sh) fills a 16 GB stick:
@@ -427,6 +462,18 @@ check "the web password" eval "web /api/login -H 'Origin: https://localhost' -H 
 check "root's password" on 'paritas system show | grep -q "password set"'
 shutdown
 
+echo "== a recovery drive"
+# As Paritas Installer writes one: no settings, and a file asking for
+# them. It restores the newest backup and restarts, with nobody there.
+for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
+mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
+: > $work/recover
+mcopy -i $work/stick.img@@1M $work/recover ::/config/recover
+boot 3
+check "it restores the settings from the array and restarts by itself" eval 'for i in $(seq 1 60); do on "grep -q tower /etc/hostname && test ! -e /boot/config/recover" 2> /dev/null && break; sleep 5; done; on "test \$(hostname) = tower && id tuser > /dev/null"'
+check "once" on 'sleep 30; test "$(cut -d. -f1 /proc/uptime)" -gt 30 && test -s /boot/config/paritas/shares.json'
+shutdown
+
 echo "== seventh boot: updates"
 served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && return 0; sleep 3; done; return 1; }
 boot 3
@@ -458,6 +505,7 @@ check "the upload is gone from memory" on 'test ! -e /var/cache/paritas-web/uplo
 check "the boot menu is the release's" on 'cmp /boot/EFI/debian/grub.cfg /boot/paritas/EFI/debian/grub.cfg'
 shutdown
 boot 3
+check "the installed package is there after the update" on 'iperf3 --version | grep -q "^iperf 3" && paritas package list | grep "^iperf3 " | grep -qv "not "'
 check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
 check "the watchdog was armed for its try, and stopped once it was up" on 'journalctl -b -u paritas-trial-watchdog | grep -q "watchdog armed" && journalctl -b -u paritas-trial-watchdog | grep -q "watchdog stopped"'
 check "and it does not fire afterwards" on 'sleep 45; test "$(cut -d. -f1 /proc/uptime)" -gt 45'

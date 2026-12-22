@@ -2,8 +2,9 @@
 # the stick.
 [Match]
 Type=ether
-# Not Docker's: its containers' links and bridges are its own.
-Name=!veth* docker* br-*
+# Not Docker's, nor the virtual machines' (pvm*): their links and bridges
+# are their own.
+Name=!veth* docker* br-* pvm*
 
 [Network]
 DHCP=yes

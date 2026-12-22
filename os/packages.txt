@@ -72,3 +72,12 @@ ca-certificates
 docker.io
 docker-cli
 docker-compose
+
+# Virtual machines, run by paritas serve while the array is started, their
+# disks on a data disk: QEMU, its disk tool, and the machines' firmware
+# (UEFI, BIOS, starting from the network). About 28 MB in the image.
+qemu-system-x86
+qemu-utils
+ovmf
+seabios
+ipxe-qemu

@@ -78,15 +78,18 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
   --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
+  --customize-hook="bash '$here/build-packages.sh' \"\$1\" '$stick/paritas/packages' '$work/packages.tsv'" \
   "$suite" "$root" "$mirror"
 
 echo "== package list"
 # Every Debian package in the image, with its version and source package,
 # for tracking vulnerabilities (tools/deps/update-deps.py puts it in
-# DEPENDENCIES.md).
-dpkg-query --admindir="$root/var/lib/dpkg" -W \
-  -f '${Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
-  | sort > "$out/packages-$version.tsv"
+# DEPENDENCIES.md), and those of the optional packages (os/packages/).
+{
+  dpkg-query --admindir="$root/var/lib/dpkg" -W \
+    -f '${Package}\t${Version}\t${source:Package}\t${source:Version}\n'
+  cat "$work/packages.tsv"
+} | sort -u > "$out/packages-$version.tsv"
 echo "$(wc -l < "$out/packages-$version.tsv") packages: $out/packages-$version.tsv"
 
 echo "== hardware support"
@@ -113,16 +116,26 @@ echo "$version" > "$stick/paritas/version"
 # files (copied above), in the image. Nor does the running system need
 # what is left out below (see docs/os.md, "What the image leaves out"):
 # GRUB's modules and tools; and containerd's debugging client (ctr) and
-# old shims (Docker 26 uses runc-v2's).
+# old shims (Docker 26 uses runc-v2's); and QEMU's other emulators and
+# helpers, its firmware for other processors, and UEFI firmware variants
+# that paritas serve does not use (it uses OVMF_CODE_4M and OVMF_VARS_4M).
 rm -f "$root"/boot/vmlinuz-* "$root"/boot/initrd.img-*
 leave_out=(
   usr/lib/grub usr/share/grub usr/lib/shim
   usr/bin/ctr usr/bin/containerd-shim usr/bin/containerd-shim-runc-v1
+  usr/bin/qemu-system-i386 usr/bin/qemu-system-x86_64-microvm
+  usr/bin/qemu-storage-daemon usr/bin/qemu-nbd usr/bin/qemu-io
+  usr/bin/qemu-pr-helper usr/bin/qemu-vmsr-helper usr/lib/qemu/qemu-bridge-helper
+  usr/share/ovmf/OVMF.fd usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+  usr/share/OVMF/OVMF_CODE_4M.secboot.strictnx.fd
+  usr/share/qemu/skiboot.lid usr/share/qemu/slof.bin usr/share/qemu/trace-events-all
 )
 for p in "${leave_out[@]}"; do
   test -e "$root/$p" || { echo "nothing to leave out at /$p: update build.sh" >&2; exit 1; }
 done
-for p in "$root"/usr/bin/grub-* "$root"/usr/sbin/grub-*; do
+for p in "$root"/usr/bin/grub-* "$root"/usr/sbin/grub-* \
+  "$root"/usr/share/qemu/{openbios,u-boot,hppa-firmware,palcode}* \
+  "$root"/usr/share/OVMF/OVMF_VARS_4M.*.fd; do
   leave_out+=("${p#"$root"/}")
 done
 leave_out+=(boot/grub var/cache/apt var/lib/apt/lists)

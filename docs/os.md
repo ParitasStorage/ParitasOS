@@ -16,6 +16,7 @@ disk), readable from any computer:
 | `paritas/vmlinuz`, `initrd.img` | Debian's kernel, and an initramfs with `live-boot`. |
 | `paritas/filesystem.squashfs` | The whole system, compressed and read-only (about 230 MB). |
 | `paritas/version` | The release. |
+| `paritas/packages/` | The optional packages (see [Packages](#packages)). |
 | `paritas/SHA256SUMS`, `SHA256SUMS.minisig` | Every system file's SHA-256, and the release key's signature over that list (see [Updates](#updates)). |
 | `paritas.previous/` | The version that ran before the last update, kept to start instead. |
 | `EFI/paritas/grubenv` | GRUB's environment block: counts a new version's first start. |
@@ -157,6 +158,48 @@ the Compose files are with the settings on the stick, in
 `config/paritas/compose/`. The wired network's DHCP leaves Docker's
 interfaces (`docker*`, `br-*`, `veth*`) alone.
 
+## Virtual machines
+
+The image has Debian's QEMU (`qemu-system-x86`, `qemu-utils`), with UEFI
+(`ovmf`) and BIOS (`seabios`) firmware for the machines. As with Docker,
+`paritas serve` starts those set to once the array is started, and shuts
+them down before stopping it; they are made and run from the web page or
+`paritas vm` (see [the CLI guide](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)).
+Their settings are with the others on the stick, in `config/paritas/vms/`,
+and their disks on a data disk, in its `vms` folder.
+
+Each runs in a transient unit, `paritas-vm-<name>.service`
+(`journalctl -u` has what QEMU said), with a read-only system, only its own
+folder to write to, and one capability, to read disc images whoever owns
+them. The links made for them have names starting with `pvm`, which the
+wired network's DHCP leaves alone: `pvm0` is the private network's bridge,
+made with the first machine on it by files in `/run/systemd/network`
+(systemd-networkd gives out its addresses); `pvmt…` a machine's link on it, `pvml…` one on the local network
+(macvtap). `iptables` rules share the server's address with the bridge, and let its
+traffic through, which Docker drops while it runs.
+
+## Packages
+
+Optional tools the web page's **Packages** page (or `paritas package`)
+installs. Each is described by a file in `os/packages/` naming the Debian
+packages it takes. `os/build-packages.sh`, run by the image's build, puts
+those the image lacks in a small squashfs, `paritas/packages/<name>.raw`
+beside the system on the stick, and lists every package with its SHA-256
+in the image (`/usr/share/paritas/packages.json`). So the release's
+signature covers them, and nothing is downloaded to install one.
+
+Installed ones are named in `config/paritas/packages.json`. When it
+starts, `paritas serve` copies their images to `/var/lib/extensions`, in
+memory, if they match the running system's list, and `systemd-sysext`
+lays them over `/usr`. An update brings the images built for it, and the
+older system keeps its own, so packages follow updates and rollbacks.
+
+To add one: a file such as `os/packages/iperf3.conf` with `title`,
+`category`, `summary`, `usage`, `homepage` and `debs`; the build refuses
+one that would change the image's own packages or cover its files. Units
+are left out for now, so tools that are services do not run by themselves.
+Try it in the boot test.
+
 ## Building
 
 On Debian 13 (trixie), as root, from the repository:
@@ -205,7 +248,8 @@ stick and of memory alike:
 - In the system image (`build.sh`): GRUB's modules and tools and the
   shim's files (the signed boot loaders are copied to the stick's `EFI/`
   first); containerd's debugging client `ctr` and its old shims (Docker
-  uses `containerd-shim-runc-v2`); the package lists and caches. Python
+  uses `containerd-shim-runc-v2`); QEMU's 32-bit and other emulators,
+  helpers and firmware for other processors; the package lists and caches. Python
   stays (about 10 MB): `xfsprogs` depends on it, and the stress tests run
   on test hardware (`runtime/tools/hw-tests/workload.py`) use it. The build
   fails if one of these is no longer there to leave out, so the list
@@ -229,7 +273,25 @@ need it for power saving and video encoding, and some to start at all.
 Docker, containerd and Compose are the other large part (about 260 MB of
 files).
 
-## Writing a stick: `paritas-usb`
+## Writing a stick
+
+[Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer)
+writes a stick on Windows, macOS and Linux, with a window. It lays out what
+`paritas-usb write` does: a GPT disk with one FAT32 partition over all of
+it, labelled `PARITAS`, holding the release's `EFI/`, `paritas/` and
+`config/`, and a few settings if they were given (`config/hostname`,
+`config/timezone`, `config/ssh/authorized_keys`).
+
+A **recovery drive** has the settings of a server whose stick was lost.
+Made with a backup file, it holds them already. Otherwise it has only a file
+`config/recover`: at the first start, once the array's disks are mounted,
+`paritas serve` restores the newest backup it finds on them
+(`.paritas/stick-backups/`; an older one if the newest is damaged) and
+restarts the system. It removes the file before anything else, so this is
+tried once; if there is no backup it says so in a notification. If any
+setting was made meanwhile, such as the web password, it does nothing.
+
+### `paritas-usb`
 
 `paritas-usb` (in `target/release/` after `cargo build --release`) writes
 a release to a USB stick. Linux only for now, as root; on other systems,

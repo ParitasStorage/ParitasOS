@@ -10,31 +10,39 @@ interface, system settings) is in
 
 ## Priorities
 
-Reranked 2026-12-17, with the runtime's list: what cannot be put right
+Reranked 2026-12-21, with the runtime's list: what cannot be put right
 once a release is out comes first, as the first release is what every
 later update starts from.
 
-**Before a first release:**
+**Before a first release**, in this order:
 
-1. *The release key lives on the dev VM.* Move it into the release
-   workflow's secret and an offline backup before it signs anything
-   public: a key lost means no update can ever be signed again, and one
-   leaked means anyone's can.
-2. *The watchdog and firmware are tried in QEMU only*: the watchdog of
-   an update that hangs on the test board, and a server NIC or HBA that
-   needs firmware, once one is at hand (the watchdog and firmware for
-   common NICs and HBAs were added 2026-12-17).
-3. *Releases cannot be read while the repository is private.* Last: make
-   the repositories public (the owner's decision), then publish 0.1.0.
+1. *The release key lives on the dev VM* too: with an offline backup made,
+   delete that copy. A key lost means no update can ever be signed again,
+   and one leaked means anyone's can.
+2. *The organisation does not require two-factor authentication*.
+3. *Releases cannot be read while the repository is private*: make the
+   repositories public (the owner's decision), then turn on what only
+   public ones have (*Releases can be protected only once the repositories
+   are public*).
+4. A second test release, installed the way a user would: Paritas Installer
+   on a real drive ([its list](https://github.com/ParitasStorage/Paritas-Installer/blob/main/docs/improvements.md)),
+   then an update from the web page, over the internet.
+5. *The watchdog and firmware are tried in QEMU only*: an update that hangs
+   on the test board.
+6. The runtime's (its list, 2): sessions, announcing releases, a real hard
+   disk. Then 0.1.0.
 
-**Soon after:** *`paritas-usb` is Linux only* (most first sticks are
-written on Windows), *The IPv4 link-local address changes at every boot*,
-*Hardware support is checked by PCI ID only, at build time*, *The build
-is not reproducible*.
+**Soon after:** *Docker and QEMU are in every image* (as packages, they
+would spare 110 MB of memory where unused, and three times that on the
+stick), *A recovery drive needs the array to start by itself*, *The IPv4
+link-local address changes at every boot*, *The build is not
+reproducible*, *Hardware support is checked at build time, for listed
+IDs*.
 
-**Roadmap:** *Packages cannot be installed* (a curated **Packages** page);
-*Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and
-bay numbers*; *No legacy BIOS boot, no arm64*.
+**Roadmap:** *Packages are a first version*: services and their settings,
+with Tailscale first (a safe way in from outside); then *Wi-Fi cannot be
+used*; *UGREEN front-panel LEDs, fans and bay numbers*; *No legacy BIOS
+boot, no arm64*.
 
 ## OS image and USB stick
 
@@ -63,35 +71,17 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   them on the Dashboard; and naming disks by bay ("bay 3") would help
   replace the right one. Needs a unit to test, as does whether the BIOS
   watchdog must be turned off.
-- **Packages cannot be installed.** The system is an image in memory:
-  `apt install` works until the next restart, then is gone. Wanted: a
-  **Packages** page (and `paritas package`) listing the tools Paritas
-  supports, each installed, updated and removed with a click, which stay
-  installed across restarts *and OS updates*, without losing their
-  settings or data. The plan:
-  - *A curated list*, kept in this repository: name, description, size,
-    Debian packages, what to start, and where its settings and data are.
-    Not all of Debian: only what was tried with each release.
-  - *Each package an image of its own* (a squashfs of its files under
-    `/usr`), built by the release workflow for each OS version against
-    the same Debian packages, signed with the release key and checked
-    before use, as releases are. `systemd-sysext` lays such images over
-    `/usr` at boot and takes them off again; whether it works over
-    live-boot's overlay, and with units and users a package brings, is the
-    first thing to try.
-  - *What is installed is a setting on the stick* (so it is in the
-    settings' backups), with the images beside it, or on Docker's disk
-    for large ones, as the stick is small and each takes memory.
-  - *Data and settings stay outside the images*: settings in
-    `config/packages/<name>/` on the stick, data in the `appdata` share.
-    Removing a package asks whether to keep them.
-  - *Updating the OS* fetches the images for the new version first and
-    refuses, or says which packages will be missing, if one is not
-    there; the previous version keeps its own, so rolling back works.
-  - *First `iperf3`*, small (one program, two libraries, no data),
-    installed on the page, run from the web page's Console, and still
-    there after an update and a rollback in the boot test. Then one with
-    a service and settings (Tailscale), which tries the rest.
+- **Packages are a first version** (added 2026-12-21, with `iperf3`). Each
+  is a small image of files under `/usr`, inside the release. Not yet:
+  - Services and settings: a package's units are left out, and nothing
+    keeps its settings on the stick. The next one to try is one that needs
+    both (Tailscale).
+  - Large ones: every package takes room three times on the stick,
+    installed or not. Past a few MB they should be files of the release
+    downloaded when wanted, and fetched for the new version before an
+    update.
+  - Programs using a library a removed package had go on with the old one
+    until they end.
 - **Wi-Fi cannot be used.** The image has Wi-Fi drivers and firmware
   (Realtek RTL8852BE and others) and the regulatory database, but nothing
   to join a network: no wpa_supplicant or iwd, no country setting, and no
@@ -136,12 +126,14 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   DHCP server on the server for such direct links (as some appliances
   offer), or announcing the IPv4 link-local address over mDNS only, would
   help.
-- **`paritas-usb` is Linux only.** Most people write their first stick
-  on Windows or macOS, where only the raw image works, through Rufus,
-  Etcher or `dd`, which cannot keep settings when updating. A Windows (and
-  macOS) build, ideally with a simple window, matters most here. It should
-  also offer the releases published on GitHub (downloading and checking
-  the chosen one), besides a zip or folder already downloaded.
+- **A stick is updated in place on Linux only.** Paritas Installer makes
+  new sticks on every system, but replacing the system on one while keeping
+  its settings, for a server that no longer starts, is only in
+  `paritas-usb update`. A recovery drive covers most of that need.
+- **A recovery drive needs the array to start by itself.** With an array
+  disk missing the server waits for someone to start the array, and only
+  then are the settings restored. It could look for backups on the disks
+  before the array starts.
 - **The build is not reproducible.** Package versions and file times
   depend on the day it runs. Pinning a Debian snapshot and setting
   `SOURCE_DATE_EPOCH` would make the same commit produce the same image.
@@ -153,19 +145,17 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   the release workflow), but the updater reads GitHub's release list
   without a token, which a private repository refuses: until it is
   public, updates are installed from a zip.
-- **Docker is in every image.** Docker, containerd and Compose add about
-  80 MB to the system, which is copied into RAM at boot and kept three
-  times on the stick (running, new, previous), whether Docker is used or
-  not. Making it an add-on (a second squashfs, loaded only when Docker is
-  on) would spare small boards and sticks. Its version is Debian's, and
-  changes only with an OS update.
+- **Docker and QEMU are in every image.** Docker, containerd and Compose
+  add about 80 MB to the system, and QEMU with its firmware about 30 more,
+  copied into RAM at boot and kept three times on the stick (running, new,
+  previous), whether they are used or not. Making them add-ons, as the
+  optional packages are, would spare small boards and sticks. Their
+  versions are Debian's, and change only with an OS update.
 - **The release key lives on the dev VM.** It was made there
-  (`~/.paritas-release/paritas.key`, no password, so builds can sign by
-  themselves). The release workflow (`.github/workflows/release.yml`,
-  added 2026-12-20) signs in GitHub Actions instead, once the key is its
-  `release` environment's secret (docs/os.md, "Releasing from GitHub
-  Actions"); then the copy on the VM should go, with an offline backup
-  kept.
+  (`~/.paritas-release/paritas.key`, without a password). The release
+  workflow signs with its own copy, the `release` environment's secret
+  (v0.1.0-rc.1 was signed so), so the VM's is no longer needed: it should
+  go once an offline backup is kept.
 - **Releases can be protected only once the repositories are public**
   (added 2026-12-21). The organisation is on GitHub's Free plan, where
   environment secrets, required reviewers and tag rulesets work in public
@@ -193,7 +183,8 @@ bay numbers*; *No legacy BIOS boot, no arm64*.
   remove the risk.
 - **The watchdog and firmware are tried in QEMU only.** An update's first
   boot arms the hardware watchdog until the server is up (10 minutes),
-  tried with QEMU's i6300esb; a board whose watchdog driver does not load,
+  tried with QEMU's i6300esb (on the test board it was armed and stopped
+  by an update on 2026-12-21, but no hang was tried); a board whose watchdog driver does not load,
   or one without a watchdog, still waits for someone to restart it. The
   firmware for server NICs and HBAs (Intel E810, Broadcom NetXtreme II,
   QLogic) is checked by the build only, not on the hardware.
