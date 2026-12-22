@@ -16,10 +16,10 @@ the server, the command line and the web interface) is in
 1. **Download [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer/releases)**
    for Windows, macOS or Linux. It downloads Paritas OS and writes it to a
    USB drive of 16 GB or more, which your server starts from.
-2. Choose **Fresh Install** and the drive, plug the drive into the server
+2. Choose **Fresh Install**, the drive and a password, plug the drive into the server
    (64-bit Intel or AMD, with UEFI), and start from it.
-3. Open `https://paritas.local` on a computer in the same network, and set
-   the server up on its web page.
+3. Open `https://paritas.local` on a computer in the same network, log in
+   with that password, and set the server up on its web page.
 
 If a server's USB drive is lost or failing, choose **Recovery Drive**
 instead: the new drive takes the server's settings back from the backups on

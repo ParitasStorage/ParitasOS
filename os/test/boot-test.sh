@@ -493,12 +493,16 @@ printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.j
 systemctl daemon-reload
 systemctl restart paritas
 LIST
+# Asked to stop while it is starting Docker, the server does not hold the
+# stop up (systemd starts nothing ordered after it meanwhile).
+check "stopping right after a start is quick" on 't=$(date +%s); systemctl restart paritas; sleep 3; systemctl restart paritas; sleep 1; systemctl restart paritas; t=$(($(date +%s) - t)); echo "$t s"; test $t -lt 100'
 on 'cat > /tmp/list.sh && bash /tmp/list.sh' < $work/list.sh
 told='paritas notify list | grep -c "Paritas 9.9.9 is available"'
 check "a new release is told of, a test release not" on "for i in \$(seq 1 30); do test \$($told) = 1 && break; sleep 2; done; test \$($told) = 1 && ! paritas notify list | grep -q '10.0.0-rc.1'"
-on 'systemctl restart paritas'
+# (More starts than systemd allows a service that keeps failing.)
+on 'systemctl reset-failed paritas; systemctl restart paritas'
 check "once" on "sleep 20; test \$($told) = 1"
-on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl restart paritas'
+on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl reset-failed paritas; systemctl restart paritas'
 check "the array is served again" served
 on 'cat > /root/release.zip' < "$zip"
 # A release with a file changed is refused, before the stick changes. It

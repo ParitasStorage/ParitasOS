@@ -279,8 +279,10 @@ files).
 writes a stick on Windows, macOS and Linux, with a window. It lays out what
 `paritas-usb write` does: a GPT disk with one FAT32 partition over all of
 it, labelled `PARITAS`, holding the release's `EFI/`, `paritas/` and
-`config/`, and a few settings if they were given (`config/hostname`,
-`config/timezone`, `config/ssh/authorized_keys`).
+`config/`, the server's password as its hashes (`config/paritas/web-password`
+for the web page, `config/users/root` for root on the console), and a few
+settings if they were given (`config/hostname`, `config/timezone`,
+`config/ssh/authorized_keys`).
 
 A **recovery drive** has the settings of a server whose stick was lost.
 Made with a backup file, it holds them already. Otherwise it has only a file
