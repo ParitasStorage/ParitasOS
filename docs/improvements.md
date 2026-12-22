@@ -10,31 +10,32 @@ interface, system settings) is in
 
 ## Priorities
 
-Reranked 2026-12-21, with the runtime's list: what cannot be put right
-once a release is out comes first, as the first release is what every
-later update starts from.
+Reranked 2026-12-21, with the runtime's list. The repositories become
+public with **1.0.0**, the first version others run; the versions before it
+(0.x) are private test releases. So what cannot be put right once 1.0.0 is
+out comes first: every later update starts from it.
 
-**Before a first release**, in this order:
+**Before 1.0.0:**
 
 1. *The release key lives on the dev VM* too: with an offline backup made,
    delete that copy. A key lost means no update can ever be signed again,
    and one leaked means anyone's can.
 2. *The organisation does not require two-factor authentication*.
-3. *Releases cannot be read while the repository is private*: make the
-   repositories public (the owner's decision), then turn on what only
-   public ones have (*Releases can be protected only once the repositories
-   are public*).
-4. A second test release, installed the way a user would: Paritas Installer
-   on a real drive ([its list](https://github.com/ParitasStorage/Paritas-Installer/blob/main/docs/improvements.md)),
-   then an update from the web page, over the internet.
-5. *The watchdog and firmware are tried in QEMU only*: an update that hangs
-   on the test board.
-6. The runtime's (its list, 2): sessions, announcing releases, a real hard
-   disk. Then 0.1.0.
+3. Paritas Installer on a real drive ([its list](https://github.com/ParitasStorage/Paritas-Installer/blob/main/docs/improvements.md)).
+4. *A recovery drive needs the array to start by itself*: the server that
+   needs one may have lost a disk too.
+5. The runtime's (its list, 2).
+
+**On the day**, in this order: a scan of the whole history of each
+repository for personal information; make them public; turn on what only
+public ones have (*Releases can be protected only once the repositories are
+public*); a release candidate installed the way a user would, from the
+installer's list and then the web page's, over the internet (*Releases
+cannot be read while the repository is private*); then 1.0.0.
 
 **Soon after:** *Docker and QEMU are in every image* (as packages, they
 would spare 110 MB of memory where unused, and three times that on the
-stick), *A recovery drive needs the array to start by itself*, *The IPv4
+stick), *The IPv4
 link-local address changes at every boot*, *The build is not
 reproducible*, *Hardware support is checked at build time, for listed
 IDs*.
@@ -164,7 +165,7 @@ boot, no arm64*.
 - **The organisation does not require two-factor authentication**
   (added 2026-12-21). Whoever can push a `v*` tag or change the workflow
   is one approval from a signed release: require 2FA for members
-  (Settings › Authentication security) before the first release.
+  (Settings › Authentication security) before 1.0.0.
 - **The release workflow's builds are not reproducible.** It ran for
   v0.1.0-rc.1 (the deploy key, the `release` environment and publishing
   with the workflow's token worked; the environment has no required
@@ -181,13 +182,13 @@ boot, no arm64*.
   unable to start. They change rarely; Debian's shim and GRUB updates
   (Secure Boot revocations) will. A second copy of the boot loader would
   remove the risk.
-- **The watchdog and firmware are tried in QEMU only.** An update's first
-  boot arms the hardware watchdog until the server is up (10 minutes),
-  tried with QEMU's i6300esb (on the test board it was armed and stopped
-  by an update on 2026-12-21, but no hang was tried); a board whose watchdog driver does not load,
-  or one without a watchdog, still waits for someone to restart it. The
-  firmware for server NICs and HBAs (Intel E810, Broadcom NetXtreme II,
-  QLogic) is checked by the build only, not on the hardware.
+- **Firmware for server cards is tried by the build only.** The firmware
+  for server NICs and HBAs (Intel E810, Broadcom NetXtreme II, QLogic) is
+  checked to be there, not on the hardware. And a board without a watchdog,
+  or whose driver does not load, still waits for someone to restart it when
+  an update hangs. (With one it works: on 2026-12-21 the test board was
+  given a version whose server never came up; ten minutes later its
+  watchdog had restarted it into the version before.)
 - **Settings on FAT have no permissions.** Every file in `config/` is
   root-only by mount options, so no service other than root can own a file
   there. Fine for now; a service running as another user would need its own

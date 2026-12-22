@@ -479,6 +479,27 @@ served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "s
 boot 3
 check "the array is served" served
 check "the version running is shown" on 'paritas system update | grep -q "^running "'
+# A release list served here, as GitHub would serve it: a newer version,
+# and a test release newer still.
+cat > $work/list.sh << 'LIST'
+mkdir -p /tmp/rel /run/systemd/system/paritas.service.d
+entry() {
+  printf '{"tag_name":"v%s","prerelease":%s,"assets":[{"name":"paritas-%s.zip","browser_download_url":"https://example.com/z","size":1}]}' $1 $2 $1
+}
+echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
+systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
+printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
+  > /run/systemd/system/paritas.service.d/test.conf
+systemctl daemon-reload
+systemctl restart paritas
+LIST
+on 'cat > /tmp/list.sh && bash /tmp/list.sh' < $work/list.sh
+told='paritas notify list | grep -c "Paritas 9.9.9 is available"'
+check "a new release is told of, a test release not" on "for i in \$(seq 1 30); do test \$($told) = 1 && break; sleep 2; done; test \$($told) = 1 && ! paritas notify list | grep -q '10.0.0-rc.1'"
+on 'systemctl restart paritas'
+check "once" on "sleep 20; test \$($told) = 1"
+on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl restart paritas'
+check "the array is served again" served
 on 'cat > /root/release.zip' < "$zip"
 # A release with a file changed is refused, before the stick changes. It
 # is made here: the image has no Python.
@@ -497,6 +518,10 @@ check "a changed release is refused" on 'paritas system update install --file /r
 check "and nothing on the stick changed" on 'rm /root/bad.zip; test ! -e /boot/paritas.new && test ! -e /boot/paritas.previous'
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+web /api/login -c $work/other -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > /dev/null
+webpost /api/password '{"current":"web test pass","new":"another test pass"}' > $work/changed.json
+check "changing the web password on the page ends other logins, not this one" eval "grep -q 'every other login ended' $work/changed.json && web /api/status -b $work/other | grep -q 'log in first' && web /api/status -b $work/cookies | grep -q running"
+webpost /api/password '{"current":"another test pass","new":"web test pass"}' > /dev/null
 web /api/update/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $csrf" -H 'Content-Type: application/zip' --data-binary @$zip > $work/upload.json || true
 check "a release uploaded on the web page is taken" eval "grep -q installing $work/upload.json || { cat $work/upload.json; false; }"
 check "and installed" on 'for i in $(seq 1 150); do paritas system update | grep -q "^last .* done" && exit 0; sleep 2; done; paritas system update; exit 1'

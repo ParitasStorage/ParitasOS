@@ -449,7 +449,7 @@ RELEASE_SIGNING_KEY", and the build's artifact can be signed by hand
 (`PARITAS_SIGNING_KEY=KEY os/pack.sh VERSION`, after unpacking it into
 `out/`) and tried on a board. Set up the environment and the ruleset once
 the repositories are public, then publish a test release from a new tag
-before the first release.
+before 1.0.0.
 
 ### Test builds
 
