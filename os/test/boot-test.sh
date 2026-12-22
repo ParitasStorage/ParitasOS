@@ -262,7 +262,7 @@ echo "== Docker"
 check "Docker is off at first, not started at boot" on '! systemctl is-active -q docker.service && paritas docker show | grep -q "^docker     off"'
 check "turn it on, its data on disk 1" on 'paritas docker enable --disk disk1 | grep -q started && systemctl is-active -q docker.service && test -d /mnt/disk1/.paritas/docker && grep -q /mnt/disk1/.paritas/docker /etc/docker/daemon.json'
 # An image from the system's own programs: the test has no internet.
-check "make a small image" on 'r=/tmp/img && rm -rf $r && mkdir $r && for f in /usr/bin/bash /usr/bin/sleep /usr/bin/cat; do cp --parents $f $r && for l in $(ldd $f | grep -o "/[^ ]*"); do cp --parents -L $l $r; done; done && tar -C $r -c . | docker import - paritas-test:1 > /dev/null'
+check "make a small image" on 'r=/tmp/img && rm -rf $r && mkdir $r && for f in /usr/bin/bash /usr/bin/sleep /usr/bin/cat; do cp --parents $f $r && for l in $(ldd $f | grep -o "/[^ ]*"); do cp --parents -L $l $r; done; done && ln -s bash $r/usr/bin/sh && tar -C $r -c . | docker import - paritas-test:1 > /dev/null'
 cat > $work/compose.yaml <<'EOF'
 services:
   sleeper:
@@ -287,6 +287,22 @@ check "a network is made from the web page, with its subnet" eval "webpost /api/
 check "and removed" eval "webpost /api/docker/network/remove '{\"name\":\"testnet\"}' | grep -q removed && on '! docker network inspect testnet > /dev/null 2>&1'"
 check "Docker's own networks stay" eval "webpost /api/docker/network/remove '{\"name\":\"bridge\"}' | grep -q 'it stays'"
 check "a volume is made and removed from the web page" eval "webpost /api/docker/volume '{\"name\":\"testvol\"}' | grep -q made && on 'docker volume inspect testvol > /dev/null' && webpost /api/docker/volume/remove '{\"name\":\"testvol\"}' | grep -q removed && on '! docker volume inspect testvol > /dev/null 2>&1'"
+# Images: one in use, one without a name (as an update leaves), one unused.
+check "make images nothing uses" on 'mkdir -p /tmp/two && for i in 1 2; do head -c 2M /dev/urandom > /tmp/two/data; tar -C /tmp/two -c . | docker import - paritas-old:1 > /dev/null || exit 1; done; test $(docker image ls -q --filter dangling=true | wc -l) = 1'
+check "the Images page lists them, with who uses them" eval "web /api/docker/images -b $work/cookies > $work/images.json && grep -o '{[^{}]*\"tags\":\[\"paritas-test:1\"\][^{}]*}' $work/images.json | grep -q '\"containers\":\[\"sleeper-sleeper-1\"\]' && grep -qE '\"unused_bytes\":[1-9]' $work/images.json || { head -c 1500 $work/images.json; false; }"
+check "one in use is not removed" eval "id=\$(grep -o '{[^{}]*paritas-test:1[^{}]*}' $work/images.json | sed -n 's/.*\"id\":\"\([0-9a-f]*\)\".*/\1/p'); test -n \"\$id\" && webpost /api/docker/image/remove \"{\\\"id\\\":\\\"\$id\\\"}\" | grep -q 'is used by sleeper-sleeper-1'"
+check "what updates leave is cleaned up, and nothing else" on 'paritas docker prune | grep -q "given back" && test $(docker image ls -q --filter dangling=true | wc -l) = 0 && docker image inspect paritas-old:1 > /dev/null'
+check "every unused one is, when asked" on '! paritas docker prune --all < /dev/null 2> /dev/null && paritas docker prune --all --yes | grep -q "given back" && ! docker image inspect paritas-old:1 > /dev/null 2>&1 && docker image inspect paritas-test:1 > /dev/null && paritas docker images | grep -q "^paritas-test:1: .*used by sleeper-sleeper-1"'
+inside=$(webpost /api/console/open '{"cols":100,"rows":30,"container":"sleeper-sleeper-1"}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
+webpost /api/console/input "{\"id\":\"$inside\",\"data\":\"/usr/bin/cat /data/hello; echo b=\$BASH_VERSION; /usr/bin/sleep 777\\r\"}" > /dev/null
+sleep 4
+web "/api/console/output?id=$inside&from=0" -b $work/cookies --max-time 3 > $work/inside.txt || true
+check "a container has a console" eval "tr -d '\r' < $work/inside.txt | grep -q '^started' && grep -q 'b=5' $work/inside.txt || { cat -v $work/inside.txt; false; }"
+check "with its programs in the container" on 'p=$(pgrep -f "^/usr/bin/sleep 777") && grep -q docker /proc/$p/cgroup'
+webpost /api/console/close "{\"id\":\"$inside\"}" > /dev/null
+check "closing it ends them, and the container goes on" on 'for i in $(seq 1 20); do pgrep -f "^/usr/bin/sleep 777" > /dev/null || break; sleep 1; done; ! pgrep -f "^/usr/bin/sleep 777" && ! grep -lz "^PARITAS_CONSOLE=[0-9a-f-]*$" /proc/[0-9]*/environ 2> /dev/null | grep -q . && docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx running'
+check "a container that does not run has none" eval "webpost /api/console/open '{\"cols\":80,\"rows\":24,\"container\":\"nobody\"}' | grep -q error"
+
 echo "== packages"
 check "iperf3 is offered, and not in the image" on 'paritas package list | grep -q "^iperf3 .*not installed" && ! command -v iperf3 > /dev/null'
 check "it is installed, without a download" on 'paritas package install iperf3 | grep -q "is installed" && iperf3 --version | grep -q "^iperf 3"'
