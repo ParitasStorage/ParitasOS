@@ -47,7 +47,7 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/users/root` | root's password hash, in `/etc/shadow` | set at boot (`chpasswd -e`) |
 | `config/ssh/ssh_host_*` | `/etc/ssh/` | copied in; made and saved at first boot |
 | `config/ssh/authorized_keys` | `/root/.ssh/authorized_keys` | copied in |
-| `config/network/*.network` | `/etc/systemd/network/` | copied in, over the default; the web page writes `10-paritas.network` |
+| `config/network/*.network`, `*.netdev` | `/etc/systemd/network/` | copied in, over the default; the web page writes `10-paritas.network`, and for VLANs `11-paritas-…` and `12-paritas-…` |
 | `config/hostname` | the host name | read at boot (default `paritas`) |
 | `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
 | `config/logs/` | each boot's warnings and errors, and its whole log (see below) | written by `paritas-logs.service` |
@@ -175,7 +175,10 @@ them. The links made for them have names starting with `pvm`, which the
 wired network's DHCP leaves alone: `pvm0` is the private network's bridge,
 made with the first machine on it by files in `/run/systemd/network`
 (systemd-networkd gives out its addresses); `pvmt…` a machine's link on it, `pvml…` one on the local network
-(macvtap). `iptables` rules share the server's address with the bridge, and let its
+(macvtap), over a VLAN's interface (`enp2s0.20`) for one on a VLAN.
+PCI devices given to a machine are bound to `vfio-pci` while it runs, and to their
+own driver again within seconds of its end; Debian's kernel has the IOMMU on where
+the BIOS does. `iptables` rules share the server's address with the bridge, and let its
 traffic through, which Docker drops while it runs.
 
 ## Packages

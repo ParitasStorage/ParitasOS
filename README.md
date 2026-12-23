@@ -35,6 +35,82 @@ Later versions are installed from the web page (*Settings › Update*). This
 repository's own releases are what the installer and the update page
 download.
 
+## Recommendations to Minimize Data Loss Chances
+
+Paritas is in early development: whatever you store on it, keep a copy
+elsewhere. The rest makes losing data less likely, the most important first.
+
+### For Any NAS
+
+- **Parity is not a backup.** It covers disks that fail, and nothing else:
+  not a deleted or overwritten file, ransomware, theft, fire or a mistake.
+  Follow 3-2-1: three copies of what matters, on two kinds of storage, one of
+  them somewhere else.
+- **Try restoring** from your backup now and then. One never restored from is
+  a hope.
+- **Use a UPS**, and have clean power. Power cuts are what storage survives
+  worst: they interrupt writes, and wear on disks.
+- **Do not wait to replace a disk.** Reallocated, pending or unreadable
+  sectors that grow in number mean that it is failing. A cable costs less than
+  a disk: errors on the link (CRC) usually come from it or its connector.
+- **Keep a spare disk**, as large as your largest parity disk, so that a
+  rebuild starts the same day. While a disk is missing, the next one to fail
+  counts.
+- **Mix the disks**: of different batches or makers, bought at different
+  times, so that they do not wear out together.
+- **Test a disk before you trust it**, new ones too: many that fail do so in
+  their first weeks.
+- **Keep disks cool and still**: hard disks below about 45 °C (113 °F), with
+  air moving over them, and mounted firmly.
+- **Prefer SATA, SAS or NVMe to USB** for disks that stay. USB cables,
+  adapters and hubs drop out, and several disks at once with them. Avoid USB
+  sticks and SMR hard disks as parity: every write to the array goes there.
+- **Use ECC memory** if the board takes it. Bad memory damages files before
+  any parity or checksum sees them.
+- **Give each person and device only what it needs.** What a computer can
+  write to, ransomware on it can encrypt. Do not open the server to the
+  internet; reach it through a VPN.
+
+### For Paritas
+
+- **Use two parity disks** from about five data disks on, or if the disks are
+  large. With two, any two disks may fail at once, or one may show an
+  unreadable sector while another is being rebuilt.
+- **Turn on notifications** (*Settings › Notifications*), by email or to your
+  phone, and send a test. A failing disk that nobody hears of is how arrays
+  are lost.
+- **Leave the scheduled parity check on** (every 30 days at first) and the
+  disks' extended self-tests (every 90 days): they find sectors that went bad
+  in files nobody opens, while parity can still mend them. A scheduled check
+  only reports. If it finds that parity disagrees with the data, look for the
+  cause first (memory, a cable, a disk) and repair parity after that.
+- **Remember what waits on the cache.** The cache is one disk, not protected
+  by parity: new files on it have no second copy until the mover has run, and
+  shares kept on the cache never do. Do not use the cache for what you cannot
+  lose, or run the mover often.
+- **Do not write to an array disk outside Paritas.** Mounting one for writing
+  in another system changes it without its parity. Mount it read-only: each
+  data disk has an ordinary filesystem (XFS, ext4 or Btrfs), readable on any
+  Linux computer, so even with more disks lost than parity covers, the files
+  on the others are still there.
+- **Choose Btrfs for files that must not change unnoticed.** It keeps
+  checksums, and refuses to hand out a damaged file. Parity knows that
+  something differs, not which file is wrong.
+- **Rebuild onto another disk, not the one that failed.** Use one you have
+  tested, and keep the old one as it is until the rebuild is done and a parity
+  check has passed: most of it can often still be read.
+- **Look twice before erasing.** Where you choose a disk, the page names it by
+  its model and serial number: compare them with its label.
+- **Shut down from the web page**, not by the power switch. Paritas recovers
+  from a power cut, and then checks what was being written; but a disk can
+  lose what it said it had stored. It does not talk to a UPS yet, so shut it
+  down yourself when the power stays away.
+- **Keep the settings, too.** They are on the USB stick, with backups on every
+  data disk. Download one now and then (*Settings › Boot Disk*) and keep it
+  elsewhere, with a note of which disk is in which place.
+- **Install updates when the array is well**: all disks there, and no rebuild
+  or check running. The version before is kept, and can be started again.
+
 ## Goals
 
 - **Mixed-drive parity array**: combine disks of different sizes and add them one at a time, protected by one or two parity drives.

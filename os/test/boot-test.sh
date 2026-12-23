@@ -81,7 +81,12 @@ boot() {
   disks+=(-drive if=none,id=d6,format=raw,file=$work/disk6.img
     -device usb-uas,id=uas6,bus=xhci.0,port=7
     -device scsi-hd,bus=uas6.0,scsi-id=0,lun=0,drive=d6,serial=DISK6)
-  qemu-system-x86_64 "${kvm[@]}" -machine q35 -m 3072 -smp 4 \
+  # With an IOMMU, as most servers have, and a USB controller alone in its
+  # group, to be given to a virtual machine; out of the way, as the network
+  # interfaces are named by their place.
+  qemu-system-x86_64 "${kvm[@]}" -machine q35,kernel-irqchip=split -m 3072 -smp 4 \
+    -device intel-iommu,intremap=on \
+    -device pcie-root-port,id=spare,chassis=9,slot=9,addr=0x10 -device qemu-xhci,id=spareusb,bus=spare \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file=$work/vars.fd \
     -device qemu-xhci,id=xhci,p2=8,p3=8 \
@@ -298,6 +303,8 @@ check "and started again" eval "webpost /api/docker/container/action '{\"name\":
 check "a name that is an option is refused" eval "webpost /api/docker/container/action '{\"name\":\"--all\",\"action\":\"stop\"}' | grep -q 'not a name'"
 check "a network is made from the web page, with its subnet" eval "webpost /api/docker/network '{\"name\":\"testnet\",\"subnet\":\"192.0.2.0/24\"}' | grep -q made && on 'docker network inspect -f \"{{range .IPAM.Config}}{{.Subnet}}{{end}}\" testnet | grep -qx 192.0.2.0/24'"
 check "and removed" eval "webpost /api/docker/network/remove '{\"name\":\"testnet\"}' | grep -q removed && on '! docker network inspect testnet > /dev/null 2>&1'"
+check "one is made on a VLAN, whose interface Docker makes" eval "webpost /api/docker/network '{\"name\":\"tagged\",\"driver\":\"macvlan\",\"parent\":\"enp0s3\",\"vlan\":44,\"subnet\":\"198.51.100.0/24\"}' | grep -q made && on 'ip -d link show enp0s3.44 | grep -q \"vlan protocol 802.1Q id 44\"'"
+check "and goes with it" eval "webpost /api/docker/network/remove '{\"name\":\"tagged\"}' | grep -q removed && on '! ip link show enp0s3.44 > /dev/null 2>&1'"
 check "Docker's own networks stay" eval "webpost /api/docker/network/remove '{\"name\":\"bridge\"}' | grep -q 'it stays'"
 check "a volume is made and removed from the web page" eval "webpost /api/docker/volume '{\"name\":\"testvol\"}' | grep -q made && on 'docker volume inspect testvol > /dev/null' && webpost /api/docker/volume/remove '{\"name\":\"testvol\"}' | grep -q removed && on '! docker volume inspect testvol > /dev/null 2>&1'"
 # Images: one in use, one without a name (as an update leaves), one unused.
@@ -329,7 +336,7 @@ check "what is installed is on the stick" on 'grep -q iperf3 /boot/config/parita
 echo "== virtual machines"
 check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
 check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
-check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"network\":\"private\",\"autostart\":true}}' | grep -q 'is made'"
+check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"nics\":[{\"network\":\"private\"}],\"autostart\":true}}' | grep -q 'is made'"
 check "its disk takes no space yet" on 'f=/mnt/disk1/vms/probe/disk.qcow2; qemu-img info $f | grep -q "virtual size: 8 GiB" && test $(du -k $f | cut -f1) -lt 2048'
 check "it starts, in a unit of its own" on 'paritas vm start probe && systemctl is-active -q paritas-vm-probe.service && ! systemctl status paritas.service | grep -q qemu-system'
 check "with next to nothing of the system" on 'p=$(systemctl show -P MainPID paritas-vm-probe.service) && grep -q "^CapEff:.*0000000000000002$" /proc/$p/status && ! nsenter -t $p -m sh -c "touch /etc/probe" 2> /dev/null'
@@ -359,7 +366,21 @@ check "plugged in again, it has it again, by its new node" on "for i in \$(seq 1
 check "the server has it back once the machine is off" on "paritas vm force-off probe > /dev/null && for i in \$(seq 1 20); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
 check "it is taken from it" on 'paritas vm set probe --usb none > /dev/null && ! grep -q ZIG1 /boot/config/paritas/vms/probe.json'
 check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
+check "one has several network cards: on a VLAN, a trunk, and private" on 'paritas vm create cards --bios --disk 1 --memory 64 --cpus 1 --network lan,vlan=30 --network lan,trunk,model=intel --network private > /dev/null && paritas vm start cards && ip -d link show enp0s3.30 | grep -q "vlan protocol 802.1Q id 30" && [ $(ip -br link | grep -cE "^pvml.*@enp0s3(\.30)?@?") = 2 ] && ip -br link | grep -q "^pvml.*@enp0s3.30" && ip -br link | grep -q "^pvmt.*2 " && ip -d link show enp0s3 | grep -q PROMISC && paritas vm list | grep -A3 "^cards" | grep -q "now through enp0s3.30"'
+check "and its links go with it" on 'paritas vm force-off cards && paritas vm remove cards --delete-disk > /dev/null; ip -br link; ! ip -br link | grep -q "^pvml"'
 check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
+# The disc for Windows is 837 MiB, and the test has no internet: a small
+# file in its place.
+on 'd=/mnt/disk1/vms/.guest-tools; mkdir -p $d && head -c 1M /dev/zero > $d/virtio-win-0.1.302.iso; paritas vm create win --os windows --disk 1 --memory 128 --cpus 1 --network none' > /dev/null
+check "the guest tools' disc goes in a running Windows machine's CD drive" on '! paritas vm tools win 2> /dev/null && paritas vm start win && paritas vm tools win && paritas vm list | grep -A3 "^win: running" | grep -q "disc is in its CD drive"'
+check "and out again" on 'paritas vm tools win --eject && ! paritas vm list | grep -q "disc is in its CD drive"; r=$?; paritas vm force-off win > /dev/null; paritas vm remove win --delete-disk > /dev/null; rm -r /mnt/disk1/vms/.guest-tools; exit $r'
+check "for Linux, the commands are given" on 'paritas vm tools probe | grep -q "apt-get install -y qemu-guest-agent"'
+spare='s=$(paritas vm pci | sed -n "s/^\(0000:[0-9a-f:.]*\)  .*(1b36:000d)$/\1/p" | while read -r x; do paritas vm pci | grep -A3 "^$x" | sed 1d | sed "/^0000/,\$d" | grep -q "stays with" || echo "$x"; done)'
+check "PCI devices to give are listed: not the disks' controller, nor the only way onto the network" on "$spare; test \$(echo \"\$s\" | grep -c 0000) = 1 && paritas vm pci | grep -q 'disks are behind it' && paritas vm pci | grep -q 'only way onto the network' || { paritas vm pci; ip -br address; false; }"
+check "the array's disks cannot be given by hand" on 'x=$(paritas vm pci | grep -B3 "disks are behind it" | grep -o "^0000:[0-9a-f:.]*" | head -1); ! paritas vm set probe --pci "$x" 2> /dev/null'
+check "a PCI device is given to a machine" on "$spare; paritas vm set probe --pci \$s > /dev/null && paritas vm start probe && basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q vfio-pci && paritas vm list | grep -q '^probe: running'"
+check "in a sandbox that opens that one alone" on 'a=$(systemctl show -P DeviceAllow paritas-vm-probe.service); test "$(echo "$a" | grep -oE "/dev/vfio/[0-9]+" | sort -u | wc -l)" = 1 && test "$(echo "$a" | grep -oE "/dev/vfio/[^ ;]+" | sort -u | wc -l)" = 2 || { echo "$a"; false; }'
+check "and the server has it back once the machine is off" on "$spare; paritas vm force-off probe; for i in \$(seq 1 20); do basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && break; sleep 1; done; basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && paritas vm set probe --pci none > /dev/null"
 check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
 
 check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
@@ -424,6 +445,7 @@ on 'paritas system set --address 10.0.2.15/24 --interface '"$iface"' --gateway 1
 sleep 10
 check "and one undone at once" on 'grep -q "went back" /tmp/revert.out && grep -q 10.0.2.3 /etc/systemd/network/10-paritas.network'
 check "the settings' format is stamped" on 'grep -q "\"format\": 1" /boot/config/format.json'
+check "a VLAN with an address waits to be confirmed as well" on 'paritas system set --vlan '"$iface"'.20=198.51.100.7/24 --vlan '"$iface"'.21 > /dev/null; sleep 5; ip -4 -o address show dev '"$iface"'.20 | grep -q 198.51.100.7/24 && ip -d link show '"$iface"'.21 | grep -q "id 21" && ! ls /boot/config/network | grep -q 12-paritas && paritas system confirm-network > /dev/null && ls /boot/config/network | grep -c "12-paritas-" | grep -q 4 && ip -4 -o address show dev '"$iface"' | grep -q 10.0.2.15'
 check "add an SSH key" on 'cp /root/.ssh/authorized_keys /tmp/keys && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExtraKeyForTheBootTest0000 extra@test" >> /tmp/keys && paritas system set --ssh-keys /tmp/keys > /dev/null'
 check "the system settings are on the stick" on 'grep -q tower /boot/config/hostname && grep -q Europe/London /boot/config/timezone && grep -q 10.0.2.15 /boot/config/network/10-paritas.network && test -s /boot/config/users/root && grep -q extra@test /boot/config/ssh/authorized_keys'
 check "a bad setting is refused" eval "! on 'paritas system set --hostname \"no good\"' 2> /dev/null"
@@ -458,7 +480,8 @@ check "the SSH keys were kept" on 'grep -q extra@test /root/.ssh/authorized_keys
 d2dev=$(on "readlink -f $d2")
 check "at boot, the array disks' partitions are made read-only" on "test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev}1)\" = 1 && udevadm info ${d2dev}2 | grep -q UDISKS_IGNORE=1"
 check "early boot mounted no array disk directly" on 'c=$(findmnt -no SOURCE /mnt/cache | sed "s#^/dev/##"); ! journalctl -k -b | grep -E "(XFS|EXT4-fs) \(sd" | grep -v "(${c:-none})"'
-check "back to DHCP" on 'paritas system set --dhcp > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! test -e /boot/config/network/10-paritas.network'
+check "the VLANs are there after the restart, with their address" on 'ip -4 -o address show dev '"$iface"'.20 | grep -q 198.51.100.7/24 && paritas system show | grep -q "^VLAN 21 .*no address"'
+check "back to DHCP, with no VLANs" on 'paritas system set --dhcp --vlan none > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! ls /boot/config/network | grep -q paritas && ! ip link show '"$iface"'.20 > /dev/null 2>&1'
 check "SSH answers over DHCP" on true
 check "a warning is kept on the stick as it comes" on 'logger -p user.warning "boot test: before the crash"; for i in $(seq 1 45); do grep -qs "before the crash" /boot/config/logs/*-warnings.log && exit 0; sleep 1; done; exit 1'
 check "write a file, then crash without syncing" on 'echo crashed > /mnt/user/media/crash.txt; echo 1 > /proc/sys/kernel/sysrq; (sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'
