@@ -27,13 +27,11 @@ The beta of 1.0.0, and the first version that others run: **the repositories bec
 it**. It has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
 rest of the hardware is what the beta is for (see the README, *Beta Testers Wanted*).
 
-What it has is there. What is left:
+What it has is there. Every format on the disks and the stick has its version, and the boot test
+updates a server from each release since 0.2.0, and takes it back (`BOOT_TEST_FROM`, see
+[os.md](os.md)): the image of each new release is to be added.
 
-| What | Size |
-| --- | --- |
-| Every format on the disks and the stick has its version, and an update from 0.2.0 on is tested | S |
-
-And for the day itself:
+What is left is for the day itself:
 
 1. OS: *The release key lives on the dev VM* (an offline copy, then that one deleted), and *The
    organisation does not require two-factor authentication*.

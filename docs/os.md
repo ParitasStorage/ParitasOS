@@ -628,7 +628,10 @@ On the dev VM (Debian 13), as root:
   damages a file behind the array's back, changes disks for larger ones, and
   has a UPS run empty; *machines* runs virtual machines. They run side by side,
   as most of the time is spent waiting, or one after another with less than
-  16 GB of memory free (`BOOT_TEST_TOGETHER=yes` or `no` says which). The image must
+  16 GB of memory free (`BOOT_TEST_TOGETHER=yes` or `no` says which). With
+  `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
+  releases, a server is set up with each, updated to this image, and taken back, with its
+  files, shares, users, settings and parity checked each time. The image must
   be signed, with its zip beside it. Needs
   `qemu-system-x86 ovmf mtools curl smbclient`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on

@@ -27,6 +27,9 @@
 # Needs: qemu-system-x86 ovmf mtools openssh-client curl smbclient.
 # Works on copies in a temporary folder; the image is not changed.
 #
+# With BOOT_TEST_FROM="a.img.xz b.img.xz", the images of earlier releases, a
+# server set up with each is updated to this one, and back.
+#
 # With HEADSCALE=/path/to/headscale (github.com/juanfont/headscale, a
 # coordination server for Tailscale), the server also joins a Tailscale
 # network of the test's own, whose other device reaches it.
@@ -72,11 +75,18 @@ fail() {
 }
 
 export MTOOLS_SKIP_CHECK=1
-if [ -n "$part" ]; then
+if [ "$part" = older ]; then
+  # An earlier release, and new disks.
+  xz -dc "$BOOT_TEST_OLD" > $work/old.img
+  base=$work/old.img
+else
+  base=$img
+fi
+if [ -n "$part" ] && [ "$part" != older ]; then
   # The disks as the first part left them.
   cp --sparse=always --reflink=auto "$BOOT_TEST_BASE"/{stick.img,disk[1-6].img,vars.fd,key,key.pub} $work/
 else
-cp "$img" $work/stick.img
+cp "$base" $work/stick.img
 truncate -s +2G $work/stick.img   # a real stick is larger than the image: it grows to fill it
 for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
 truncate -s 2G $work/disk5.img   # the cache needs over 1 GiB
@@ -266,6 +276,19 @@ boot 1 3
 check "with an array disk missing too, the settings are restored" restored
 check "and the array waits for someone to start it" on 'for i in $(seq 1 60); do paritas status 2> /dev/null | grep -q "^held" && exit 0; sleep 4; done; paritas status; exit 1'
 check "nothing of the search is left mounted" on '! mount | grep -q /run/paritas/recover'
+shutdown
+
+echo "== a replaced disk turns up again"
+boot 3
+served || fail "the array is not served"
+check "the missing disk is replaced" on 'paritas replace disk2 /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_*-7-0:0 --force > /dev/null || { ls /dev/disk/by-id; exit 1; }; for i in $(seq 1 60); do paritas status | grep -qE "^ *disk 2 .* active" && exit 0; sleep 2; done; paritas status; exit 1'
+shutdown
+boot
+served || fail "the array is not served with the old disk there again"
+weblogin || fail "log in to the web page"
+check "its old disk, back again, is not taken for it" on 'paritas status | grep -E "^ *disk 2 .* active" && paritas status | grep -q "^health *Protected" && for i in $(seq 1 20); do test "$(cat /mnt/user/media/file.txt 2> /dev/null)" = kept && exit 0; sleep 1; done; paritas status; exit 1'
+check "and says that it was replaced" on 'paritas scan > /tmp/scan; test $(grep -c "disk 2 .*replaced since" /tmp/scan) = 1 && test $(grep -c "replaced since" /tmp/scan) = 1 || { cat /tmp/scan; false; }'
+check "on the web page too" eval "web /api/disks -b $work/cookies > $work/disks.json; grep -q '\"kind\":\"replaced\"' $work/disks.json || { cat $work/disks.json; false; }"
 shutdown
 }
 
@@ -478,6 +501,7 @@ check "a smaller disk is refused, and one that is not blank" on '! paritas swap 
 check "parity is changed for a larger disk, protected all the while" on 'paritas swap P '${big}7-0:0' | grep -q "being copied" && bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 3\.0 GiB  active"'
 check "a data disk too" on 'n=$(paritas status | sed -n "s/^ *disk \([0-9]\) .* active.*/\1/p" | head -1); echo $n > /run/changed-disk; paritas swap disk$n '${big}8-0:0' > /dev/null && bash /run/changed "Disk $n" && paritas status | grep -E "^ *disk $n .* [23]\.[0-9] GiB  active"'
 check "its room is there once the array was started again" on 'rm /run/writing; sleep 1; n=$(cat /run/changed-disk); paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n || break; sleep 1; done; paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n && mountpoint -q /mnt/user/media && break; sleep 1; done; df -h /mnt/disk$n; test $(df --output=size -B1M /mnt/disk$n | tail -1) -gt 2000'
+check "the disks they replaced are not called members any more" on 'paritas scan > /tmp/scan; test $(grep -c " array " /tmp/scan) = $(paritas status | grep -cE "^ +(disk|parity) .* active") && ! grep -q "replaced since" /tmp/scan || { cat /tmp/scan; paritas status; false; }'
 check "the files are as they were" on 'sha256sum --quiet -c /run/before.sums'
 check "and parity agrees with all of it" on 'paritas check > /dev/null; for i in $(seq 1 240); do paritas status | grep -q "^check  *last finished just now: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
 
@@ -583,6 +607,54 @@ check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on
 check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
 
+shutdown
+}
+
+# A server of an earlier release (BOOT_TEST_OLD), updated to this image and
+# back.
+part_older() {
+echo "== from $(basename "$BOOT_TEST_OLD")"
+boot
+on 'echo "web test pass" | paritas web-password --stdin > /dev/null'
+weblogin || fail "log in to the web page"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+by=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
+# Not at once: at first the server still looks for an array.
+for i in $(seq 1 30); do
+  webpost /api/create "{\"parity\":[\"${by}1-0:0\"],\"data\":[\"${by}2-0:0\",\"${by}3-0:0\"]}" > $work/created.json || true
+  grep -q "is starting" $work/created.json || break
+  sleep 2
+done
+served || { cat $work/created.json; fail "make an array with it"; }
+check "a server of the earlier release is set up" on 'set -e; for d in 1 2; do paritas format disk$d --yes > /dev/null; done; paritas share set media --smb public > /dev/null;
+  echo "user pass" | paritas user add tuser --stdin > /dev/null; paritas share set papers --smb private --smb-write tuser > /dev/null; paritas system set --hostname tower --timezone Europe/London > /dev/null; paritas check --every 60 > /dev/null
+  mkdir -p /mnt/disk2/media/deep/er; for n in $(seq 1 60); do head -c 300K /dev/urandom > /mnt/disk$((n % 2 + 1))/media/$n.bin; done; head -c 20M /dev/urandom > /mnt/disk2/media/deep/er/big.bin; echo secret > /mnt/user/papers/a.txt
+  cd /mnt/user/media; find . -type f | sort | xargs sha256sum > /boot/config/before.sum; sync'
+check "its parity is built" on 'for i in $(seq 1 120); do paritas status | grep -q "^health .*survive 1 more" && exit 0; sleep 2; done; paritas status; exit 1'
+was=$(on 'sed -n "s/^PARITAS_VERSION=//p" /etc/paritas-release')
+on 'cat > /root/release.zip' < "$zip"
+# A test build is signed with a key of its own, which a release does not know.
+check "$was installs this version" on 'paritas system update install --file /root/release.zip --allow-unsigned > /tmp/out 2>&1; grep -q "is on the stick" /tmp/out || { cat /tmp/out; false; }'
+shutdown
+boot
+mounted || fail "the array is not served after the update"
+as_before() {
+  on 'cd /mnt/user/media && sha256sum -c --quiet /boot/config/before.sum && test "$(cat /mnt/user/papers/a.txt)" = secret' \
+    && on 'test "$(hostname)" = tower && test "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/London && id tuser > /dev/null' \
+    && smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/papers -c 'get a.txt /dev/null' 2> /dev/null \
+    && weblogin
+}
+check "it starts this version" on "test \"\$(sed -n 's/^PARITAS_VERSION=//p' /etc/paritas-release)\" != $was && paritas notify list | grep -q 'was updated to'"
+check "with its files, shares, user, name and passwords" as_before
+check "and its settings" on 'paritas status | grep -q "next in [56][0-9] day" || { paritas status | grep ^check; false; }'
+check "parity agrees with the data" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
+check "written to with this version" on 'echo new > /mnt/user/media/new.txt && cd /mnt/user/media && sha256sum new.txt >> /boot/config/before.sum && paritas share set later --smb public > /dev/null && sync'
+check "back to $was" on 'paritas system update rollback > /dev/null'
+shutdown
+boot
+mounted || fail "the array is not served by $was again"
+check "it starts $was, with what was written since" eval "on 'grep -qx PARITAS_VERSION=$was /etc/paritas-release && test -d /mnt/user/later' && as_before"
+check "and parity still agrees" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
 shutdown
 }
 
@@ -1029,12 +1101,19 @@ if [ -n "${BOOT_TEST_SAVE:-}" ]; then
 fi
 n=0
 declare -A runs
-for p in "${parts[@]}"; do
+# side NAME PART [IMAGE OF AN EARLIER RELEASE]
+side() {
   n=$((n + 100))
-  BOOT_TEST_PART=$p BOOT_TEST_BASE=$work BOOT_TEST_PORTS=$n TIMES=${TIMES:+$TIMES.$p} \
-    "$0" "$img" > "${TMPDIR:-/var/tmp}/boot-test-$p.log" 2>&1 &
-  runs[$p]=$!
-  [ "$together" = yes ] || wait ${runs[$p]} || true
+  BOOT_TEST_PART=$2 BOOT_TEST_OLD=${3:-} BOOT_TEST_BASE=$work BOOT_TEST_PORTS=$n TIMES=${TIMES:+$TIMES.$1} \
+    "$0" "$img" > "${TMPDIR:-/var/tmp}/boot-test-$1.log" 2>&1 &
+  runs[$1]=$!
+  [ "$together" = yes ] || wait ${runs[$1]} || true
+}
+for p in "${parts[@]}"; do side $p $p; done
+for old in ${BOOT_TEST_FROM:-}; do
+  p=from-$(basename "$old" .img.xz)
+  parts+=("$p")
+  side "$p" older "$(realpath "$old")"
 done
 bad=
 for p in "${parts[@]}"; do
