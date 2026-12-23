@@ -1,0 +1,16 @@
+# Notifications
+
+The bell shows what happened. **Settings › Notification Delivery** sends it to you:
+
+- **Email**, through your mail provider's server. Many providers want an *app
+  password* made for this, not your own.
+- **Push services**: ntfy, Gotify, Pushover, Telegram, Discord, Slack, or a webhook.
+
+Choose **Send a test**. If you never set this up, you learn of a failed disk when the
+second one fails.
+
+| Level | Examples | What to do |
+| --- | --- | --- |
+| Alert | A disk failed; the array is unprotected; the power is out | Act today. |
+| Warning | A disk's health got worse; a disk fills up | Look at it this week. |
+| Info | A rebuild or check finished; an update is there | Nothing. |

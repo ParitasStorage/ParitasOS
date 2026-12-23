@@ -1,0 +1,50 @@
+# Paritas
+
+Paritas is a free, open source operating system for a home or small office
+server that keeps files safe: a NAS. You start an ordinary PC from a USB
+drive, give it disks of any size, and manage everything from a web page.
+
+- **Disks of different sizes** work together, protected by one or two parity
+  disks. When a disk fails, its files stay available, and are rebuilt onto a
+  new one.
+- **Every disk keeps its own filesystem**, so its files can be read on any
+  Linux computer, one disk at a time.
+- **Shares** for Windows, macOS and Linux, a **cache**, **Docker** and
+  **virtual machines**.
+
+> **Early days.** Until version 1.0.0, versions are for testing: do not keep
+> anything on Paritas that you have no other copy of. After that, still keep
+> a backup of what you cannot replace. Parity is not a backup.
+
+## Start here
+
+1. [Installation](Installation.md): what you need, and making the USB drive.
+2. [First Setup](First-Setup.md): from the first start to a shared folder.
+3. [How Parity Works](How-Parity-Works.md): five minutes that make everything
+   else clear.
+
+## Everyday tasks
+
+| I want to… | Page |
+| --- | --- |
+| make the array larger | [Add a Disk](Add-a-Disk.md) |
+| deal with a disk that failed, or is about to | [Replace a Failing Disk](Replace-a-Failing-Disk.md) |
+| swap a small disk for a larger one | [Move to Larger Disks](Move-to-Larger-Disks.md) |
+| take a disk out for good | [Remove a Disk](Remove-a-Disk.md) |
+| check that all is well | [Parity Checks and Disk Health](Parity-Checks-and-Disk-Health.md) |
+| share a folder with my family | [Shares and Users](Shares-and-Users.md) |
+| copy files from my old NAS | [Files and File Transfer](Files-and-File-Transfer.md) |
+| reach my files from away | [Remote Access](Remote-Access.md) |
+| survive a power cut | [UPS and Power](UPS-and-Power.md) |
+| replace the USB drive | [The Boot Drive](The-Boot-Drive.md) |
+| find out what is wrong | [Troubleshooting](Troubleshooting.md) |
+
+## The three projects
+
+| Repository | What it is |
+| --- | --- |
+| [ParitasOS](https://github.com/ParitasStorage/ParitasOS) | The operating system, its releases, and this wiki. **Start here.** |
+| [Paritas-Installer](https://github.com/ParitasStorage/Paritas-Installer) | The program for Windows, macOS and Linux that makes the USB drive. |
+| [Paritas](https://github.com/ParitasStorage/Paritas) | What runs inside: the array, the web page and the `paritas` command. |
+
+More on how they fit together: [For Developers](For-Developers.md).

@@ -1,0 +1,62 @@
+# Parity Checks and Disk Health
+
+## Parity checks
+
+A check reads every disk and compares parity with the data. It finds trouble
+while it is still small, and makes sure that a rebuild would work.
+
+One runs by itself every 30 days. Change that, or start one, on **Storage › Parity
+Check**. The shares stay available: the check slows down while they are used, can
+be paused, and goes on after a restart.
+
+**If it finds mismatches:** a few after a hard power cut are parity that was not
+written in time. Otherwise, find the cause first: look at every disk's health, the
+cables, and test the memory. Then run a check that repairs. A check that only
+reports changes nothing.
+
+The check names the files where it found something. With two parity disks it can tell
+which disk is wrong. With one it cannot: it names the files at that place on every disk,
+and one of them may be damaged. That is where checksums help.
+
+## File checksums
+
+A disk says when it cannot read something. Rarely, a disk, a cable or bad memory changes
+a file *without a word*. Only looking finds that.
+
+On **Storage › Parity Check**, under *File Checksums*, choose **Every 90 days**, or
+**Compare Now**. The first time takes a checksum of every file. Each time after, every
+file is read and compared. It takes hours, gives way to everything else, and wakes the
+disks, so once in a season is enough.
+
+**If a file is damaged**, you are told its name:
+
+1. Put it back from your backup.
+2. Look for the cause: the disk's page, its cable, and the memory (memtest86+ from a USB
+   drive, overnight).
+3. If you open the file and it is right after all, choose **It Is Right**.
+
+## Disk health
+
+Each disk's page (**Storage › Array**, then the disk) shows what the disk says of
+itself. What matters:
+
+| Value | Meaning |
+| --- | --- |
+| Reallocated | Bad places the disk replaced from its spares. A few that stay the same are no alarm; a number that grows is. |
+| Pending | Places it could not read, and waits to rewrite. |
+| Uncorrectable | Places it could not read at all. |
+| Link errors | Trouble between disk and server: nearly always the cable. |
+| Temperature | Below about 45 °C (113 °F) is good for a hard disk. |
+
+You are told when one of them gets worse. **Acknowledge** says that you know: you
+hear of it again only if it gets worse still.
+
+**Self-tests.** Under **Storage › Parity Check**, disks can test themselves in
+turns, every 90 days for example. An extended test reads the whole disk and finds
+failing places before a rebuild needs them.
+
+## Spin down
+
+Disks nobody uses can stop, to save power and noise: **Storage › Spin Down**. Half
+an hour is a fair start. Each start wears a disk a little, so do not choose a very
+short time.

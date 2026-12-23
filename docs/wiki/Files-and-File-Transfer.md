@@ -1,0 +1,51 @@
+# Files and File Transfer
+
+## Files
+
+**Files** shows your shares and disks in the browser. You can upload (also by
+dragging files into the page), download, make folders, rename, copy, move and
+look at pictures, videos and text. Large copies go on in the background, also
+when you close the page.
+
+- **Nothing is overwritten**: when a name is taken, you choose to keep both or to
+  skip.
+- **Delete** can be undone for 10 minutes, under *Transfers*.
+- **Upload ▾** also downloads a file from an address on the internet straight to
+  the server.
+
+## File Transfer
+
+**File Transfer** copies between this server and another computer: an old NAS, a
+Linux server, a Windows PC.
+
+1. Choose how to talk to it:
+
+| Protocol | When |
+| --- | --- |
+| SFTP | The best choice when the other has SSH: encrypted, and shows folders. |
+| Samba / Windows share | Windows computers, and most NAS systems. |
+| FTP | Old devices. Choose TLS if they offer it, as passwords are readable otherwise. |
+| SCP | Only when nothing else works: it cannot show folders. |
+
+2. Give its name or address, your user there and the password, and **Connect**. The
+   first time, an SSH computer shows its *fingerprint*: compare it, and trust it.
+3. Open the folders on both sides, tick what you want, and copy.
+
+Files that are there already stay, unless you choose otherwise. Nothing is ever
+deleted on either side. A saved connection does not keep the password; for
+copying often, let this server **Make a Key** and add it on the other computer.
+
+## Move from an old NAS
+
+1. Create the array and shares here. Leave the old NAS as it is.
+2. Copy share by share with **File Transfer**. For many terabytes, connect both by
+   cable to the same switch, and expect a day for each 8 TB or so on an ordinary
+   network.
+3. Run the same copy again: it copies only what is missing or changed.
+4. Compare some folders, and open some files.
+5. Run a [parity check](Parity-Checks-and-Disk-Health.md).
+6. Keep the old NAS untouched for some weeks.
+
+A single disk with files can also be read directly: connect it, and choose **Mount
+to browse** on **Storage › Unassigned Disks** (XFS, ext4, Btrfs, NTFS, exFAT and
+FAT).

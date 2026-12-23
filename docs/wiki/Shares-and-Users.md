@@ -1,0 +1,44 @@
+# Shares and Users
+
+## Shares
+
+A share is a folder of the same name on every data disk, shown as one. Windows,
+macOS and Linux computers open it over the network. On the server it is at
+`/mnt/user/<share>`.
+
+**New share…** on the **Shares** page asks for:
+
+- **New files go to:** the disk with the most free space is a good choice.
+  *Fill up one disk at a time* keeps more disks asleep.
+- **Keep folders together:** a film and its subtitles, or an album, stay on one
+  disk.
+- **Leave free on each disk:** set it a little above your largest file.
+- **May use:** all disks, or only some.
+- **Network:** SMB for Windows, macOS and Linux; NFS mostly for other Linux
+  servers.
+
+Deleting a share can keep its files or delete them too. Deleted files cannot be
+got back: parity does not help.
+
+## Who may use it
+
+| Choice | Reads | Writes |
+| --- | --- | --- |
+| Public | anyone | anyone |
+| Secure | anyone | chosen users |
+| Private | chosen users | those you allow |
+
+Add people on **Users**. They sign in to the shares with their name and password,
+and to nothing else: not to the web page, and not to the server itself.
+
+**A share for each user** gives everyone a private folder under their own name.
+
+## Tips
+
+- *Windows says that access is denied, though the password is right:* Windows
+  keeps one login for each server. Sign out of Windows and in again, or run
+  `net use * /delete` in a terminal.
+- *A public share asks for a password:* Windows blocks access without a login on
+  many systems. Add a user, and sign in as them.
+- Give everyone their own user rather than one for all: you can then take one
+  away.

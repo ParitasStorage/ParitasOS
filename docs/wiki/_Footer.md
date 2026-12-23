@@ -1,0 +1,1 @@
+Paritas is free software under the [GPL-3.0](https://github.com/ParitasStorage/ParitasOS/blob/main/LICENSE). Something wrong on this page? Change it in [docs/wiki](https://github.com/ParitasStorage/ParitasOS/tree/main/docs/wiki).

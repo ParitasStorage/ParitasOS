@@ -49,7 +49,8 @@ elsewhere. The rest makes losing data less likely, the most important first.
 - **Try restoring** from your backup now and then. One never restored from is
   a hope.
 - **Use a UPS**, and have clean power. Power cuts are what storage survives
-  worst: they interrupt writes, and wear on disks.
+  worst: they interrupt writes, and wear on disks. Connect its data cable too,
+  so that the server can shut down before the battery is empty.
 - **Do not wait to replace a disk.** Reallocated, pending or unreadable
   sectors that grow in number mean that it is failing. A cable costs less than
   a disk: errors on the link (CRC) usually come from it or its connector.
@@ -103,8 +104,8 @@ elsewhere. The rest makes losing data less likely, the most important first.
   its model and serial number: compare them with its label.
 - **Shut down from the web page**, not by the power switch. Paritas recovers
   from a power cut, and then checks what was being written; but a disk can
-  lose what it said it had stored. It does not talk to a UPS yet, so shut it
-  down yourself when the power stays away.
+  lose what it said it had stored. With a UPS set up on *Settings › UPS*, it
+  shuts down by itself when the power stays away.
 - **Keep the settings, too.** They are on the USB stick, with backups on every
   data disk. Download one now and then (*Settings › Boot Disk*) and keep it
   elsewhere, with a note of which disk is in which place.
@@ -130,6 +131,25 @@ elsewhere. The rest makes losing data less likely, the most important first.
 - **Minimal, appliance-style OS**: a Debian base stripped to the essentials (no compilers, desktop or unneeded services), for less attack surface, a small USB image and fast boot, with a read-only system image and configuration kept separately on the USB stick.
 - **USB boot media tool**: [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer) writes Paritas to a USB stick, which the server boots from, on Windows, macOS and Linux.
 - **Plugins**: extend the system without forking it.
+
+## Roadmap
+
+The larger things to come, those that keep files safe first. The whole plan,
+release by release, is in [docs/roadmap.md](docs/roadmap.md).
+
+- **Larger parity disks**: exchange a parity disk for a larger one, so that
+  larger data disks can follow.
+- **Share Snapshots**: a share as it was an hour, a day or a week ago, taken
+  by itself as often as you choose, and as many kept as you choose.
+- **Mirror Backup**: shares copied by themselves to another Paritas server,
+  your own at another place or a friend's, encrypted so that the friend cannot
+  read them. Copying by hand is there already (*File Transfer*), as is a
+  private network between two homes (*Remote Access*); Mirror Backup adds the
+  pairing, the schedule, the encryption and the versions.
+- **A second cache disk**, so that files waiting for the array have a copy.
+- **Encrypted array**: disks that give nothing away when sent back or stolen.
+- **Encrypted shares**: single shares with a passphrase of their own, locked
+  until someone unlocks them.
 
 ## Status
 

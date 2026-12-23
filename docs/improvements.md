@@ -15,14 +15,11 @@ public with **1.0.0**, the first version others run; the versions before it
 (0.x) are private test releases. So what cannot be put right once 1.0.0 is
 out comes first: every later update starts from it.
 
-**Before 1.0.0:**
-
-1. *The release key lives on the dev VM* too: with an offline backup made,
-   delete that copy. A key lost means no update can ever be signed again,
-   and one leaked means anyone's can.
-2. *The organisation does not require two-factor authentication*.
-3. Paritas Installer on a real drive ([its list](https://github.com/ParitasStorage/Paritas-Installer/blob/main/docs/improvements.md)).
-4. The runtime's (its list, 2).
+What is worked on in which order is in [the roadmap](roadmap.md). For the image,
+**before 1.0.0:** *The release key lives on the dev VM* too (with an offline backup
+made, delete that copy: a key lost means no update can ever be signed again, and
+one leaked means anyone's can), and *The organisation does not require two-factor
+authentication*.
 
 **On the day**, in this order: a scan of the whole history of each
 repository for personal information; make them public; turn on what only
@@ -33,16 +30,6 @@ organisation's page (`brand/org-profile.md`, as `profile/README.md` of a
 public repository named `.github`); a release candidate installed the way a
 user would, from the installer's list and then the web page's, over the internet (*Releases
 cannot be read while the repository is private*); then 1.0.0.
-
-**Soon after:** *Docker and QEMU are in every image* (as packages, they
-would spare 110 MB of memory where unused, and three times that on the
-stick), *The IPv4
-link-local address changes at every boot*, *The build is not
-reproducible*, *Hardware support is checked at build time, for listed
-IDs*.
-
-**Roadmap:** *Packages are a first version*; *Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and bay numbers*; *No legacy BIOS
-boot, no arm64*.
 
 ## OS image and USB stick
 
@@ -86,6 +73,9 @@ boot, no arm64*.
   - Tailscale's updates come with a release of Paritas only, also those that
     close a hole: `os/packages/tailscale.conf` fixes its version. Watch its
     security bulletins, and release for one that matters.
+  - Tools for other jobs (a list to grow): asked for and added 2026-12-23
+    are ncdu, tmux, GNU ddrescue, TestDisk, fio and nvme-cli. restic or
+    BorgBackup would need a page of their own to be of use to most.
   - Large ones: every package takes room three times on the stick,
     installed or not (Tailscale about 30 MB each). They should be files of the release
     downloaded when wanted, and fetched for the new version before an
@@ -206,7 +196,8 @@ boot, no arm64*.
   root-only by mount options, so no service other than root can own a file
   there. Fine for now; a service running as another user would need its own
   place.
-- **Software emulation only in tests.** The dev VM has no nested
-  virtualization, so the boot test runs QEMU without KVM (still under a
-  minute per boot). Boot problems specific to real firmware (USB hubs,
-  slow sticks, Secure Boot with enrolled keys) need the hardware tests.
+- **The boot test takes 35 minutes** (measured 2026-12-23, with KVM), and the
+  machine is idle for most of it: starts (about 30 seconds each), shutdowns, and
+  waits that are the point (a machine that ignores its power button, a watchdog, a
+  network change undone after two minutes). Parts that need nothing of each other
+  could run beside each other, each on a server of its own.

@@ -214,6 +214,15 @@ network. It sends no logs to Tailscale, and does not lock its key to the
 board's TPM, so the stick works in another board. systemd-networkd leaves the
 routes and rules of others alone (`networkd.conf.d/paritas.conf`).
 
+NUT (`os/packages/nut.conf`) reads a UPS, set up on *Settings › UPS* (or
+`paritas ups`). For one on USB, `paritas serve` starts its driver and NUT's
+server in two units it makes (`paritas-ups-driver`, `paritas-ups`), which
+listen on this server only; NUT's own units and its `upsmon` are not used, as
+`paritas serve` decides when to shut down.
+
+rclone (`os/packages/rclone.conf`) does the copying for *File Transfer*, and
+is installed the first time that is used.
+
 To add one: a file such as `os/packages/iperf3.conf` with `title`,
 `category`, `summary`, `usage`, `homepage` and `debs`; the build refuses
 one that would change the image's own packages or cover its files. Units

@@ -1,0 +1,69 @@
+# Troubleshooting
+
+## The web page does not open
+
+1. Use `https://`, and wait two minutes after the start.
+2. Try the address shown on the server's own screen instead of the name.
+3. Is the network cable's light on? Is your computer in the same network, not in the
+   guest Wi-Fi?
+4. On the server's screen, log in as `root` and run `paritas system show`.
+
+## The server does not start from the USB drive
+
+- Is the drive first in the BIOS, as a *UEFI* device? Turn *Legacy* or *CSM* off.
+- Try another port: a USB 2 one, straight on the board.
+- Make the drive again, or use another one.
+- The boot menu's last entry shows messages while it starts: photograph where it stops.
+
+## The array does not start
+
+**Storage › Array** says why.
+
+| It says | Do |
+| --- | --- |
+| A disk was not found | Check its cable and power, then **Start array**. If it is not there, you are asked whether to start without it. |
+| More disks missing than parity covers | Find what they share: a cable, a hub, the power supply. See [Replace a Failing Disk](Replace-a-Failing-Disk.md). |
+| Out of date | A disk was away while others were written. Read before you choose **Accept as it is…** |
+
+## The disks on a SAS card are not found
+
+**Hardware › SAS Cards** shows the card and its disks. It should have *IT* firmware: with
+*IR* (RAID) firmware the disks can be hidden behind the card. The same page updates its
+firmware, with Broadcom's program that you download. Changing IR to IT has to be done
+from a UEFI shell, with Broadcom's UEFI program.
+
+## The array does not stop
+
+Something uses it: a console in a folder there, a file open on a computer. The message
+names it. Containers and virtual machines are stopped by themselves.
+
+## A disk drops out again and again
+
+The cable, the port or the power, more often than the disk. USB hubs and enclosures with
+several disks are frequent causes: all their disks go at once.
+
+## Copying is slow
+
+- Every write to the array also writes parity: a third to a half of a single disk's speed is
+  normal. A [cache](Cache.md) helps.
+- Is a check or rebuild running?
+- **Hardware › USB Devices**: a disk at 480 Mbit/s is on a USB 2 port.
+- Test the network alone with iPerf3 from [Packages](Packages.md).
+
+## I forgot the web page's password
+
+On the server's own screen, or over SSH, run `paritas web-password`.
+
+## A file is gone
+
+Deleted on the **Files** page less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
+the network: from a backup. If there is none, stop writing to that disk at once, and read
+about PhotoRec in [Packages](Packages.md).
+
+## Ask for help
+
+**Settings › Diagnostics** makes a report. It leaves out passwords and keys, and says what it
+holds: read it before you share it. Open an issue at
+[ParitasOS](https://github.com/ParitasStorage/ParitasOS/issues) with the report, what you did,
+and what happened. For a security problem, follow `SECURITY.md` there instead of an open
+issue.

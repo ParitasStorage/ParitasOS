@@ -1,0 +1,34 @@
+# Virtual Machines
+
+A whole computer inside the server, with Linux or Windows. The server's processor
+must support it, and that must be on in the BIOS (*Intel VT-x* or *AMD-V/SVM*):
+**VMs › Settings** says whether it is.
+
+## Make one
+
+1. Put the installer's `.iso` file into a share.
+2. Turn virtual machines on in **VMs › Settings**, and choose the disk they lie on.
+3. **VMs › Virtual Machines › Add VM…**: a name, processors, memory, the size of
+   its disk, and the `.iso` in its CD drive. The disk takes only the room that is
+   used.
+4. Start it, and open its **Screen** on its page.
+
+**Windows** does not see the disk while it is being installed? Choose *Windows* as
+what it runs when you make the machine. Windows 11 also asks for a TPM, which
+machines do not have yet.
+
+**Guest tools** make shutting down cleanly work, and show the machine's address:
+its page helps you to install them.
+
+## Give it hardware
+
+- **USB devices**, such as a Zigbee stick for Home Assistant: choose them in its
+  settings. It has them while it runs.
+- **PCI cards**, such as a graphics card: the board needs an IOMMU (*Intel VT-d* or
+  *AMD IOMMU*), on in the BIOS.
+
+## Its network
+
+On the *local network* a machine gets its own address from your router, like any
+computer. It and the server itself cannot reach each other that way: add a second
+network card on the *private network* for that.

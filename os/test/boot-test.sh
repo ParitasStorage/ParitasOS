@@ -43,7 +43,13 @@ trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; [ ${#others[@]} -eq 0 ] || kill
 ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080 hs_port=18090 socks_port=18091
 boot_timeout=${BOOT_TIMEOUT:-1200}
 
-pass() { echo "PASS: $1"; }
+last=0
+pass() {
+  echo "PASS: $1"
+  # What takes the time, if asked: each check's seconds, in the file named.
+  [ -z "${TIMES:-}" ] || echo "$((SECONDS - last)) $1" >> "$TIMES"
+  last=$SECONDS
+}
 fail() {
   echo "FAIL: $1"
   if on true 2> /dev/null; then
@@ -51,6 +57,8 @@ fail() {
     on 'systemctl --no-pager --failed; journalctl -b --no-pager -u paritas-flash -u paritas -u paritas-web | tail -60'
     echo "--- network"
     on 'ip -o address; ls -l /etc/systemd/network /boot/config/network; networkctl --no-pager list; journalctl -b --no-pager -u systemd-networkd | tail -20'
+    echo "--- Tailscale"
+    on '! command -v tailscale > /dev/null || { systemctl --no-pager status paritas-tailscale | head -12; tailscale status; ls -l /var/lib/tailscale /boot/config/paritas/tailscale*; journalctl -b --no-pager -u paritas-tailscale | grep -v "magicsock\|netcheck" | tail -60 | cut -c1-220; }'
   else
     echo "--- serial console (last 40 lines)"
     tail -40 "$work/serial.log"
@@ -207,6 +215,8 @@ check "the page asks for the first password" eval "web /api/session | grep -q '\
 # then the array.
 check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
 check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
+# Logs in to the web page: a login does not last over a restart.
+weblogin() { web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > $work/login.json && grep -q csrf $work/login.json; }
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 check "no array yet: the web page says so" eval "web /api/status -b $work/cookies | grep -q '\"running\":false'"
@@ -248,6 +258,8 @@ check "it starts by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/n
 check "and a second array is refused" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\"]}' | grep -q 'one array'"
 check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk1 | grep -q xfs'
 check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
+# Damaged at the end, below the array (see "silent damage").
+on 'head -c 64K /dev/zero | tr "\0" S > /mnt/user/media/silent.bin'
 check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
@@ -337,6 +349,15 @@ check "it works" on 'iperf3 -s -1 -D && sleep 1 && iperf3 -c 127.0.0.1 -t 1 | gr
 check "the rest of the system still does" on 'paritas status > /dev/null && docker info > /dev/null && test -x /usr/local/sbin/paritas && systemctl is-active -q smbd paritas-web'
 check "the web page shows it installed" eval "web /api/packages -b $work/cookies | grep -q '\"installed\":true.*\"name\":\"iperf3\"'"
 check "it is removed, and back again" on 'paritas package remove iperf3 > /dev/null && ! test -e /usr/bin/iperf3 && paritas package install iperf3 > /dev/null && test -x /usr/bin/iperf3'
+check "the other tools install, side by side" on 'for p in ncdu tmux ddrescue testdisk fio nvme-cli; do paritas package install $p > /dev/null || exit 1; done'
+check "ncdu counts a folder" on 'ncdu -o - /etc/paritas | grep -q shares.json'
+check "tmux keeps a command running" on 'export TERM=xterm-256color; tmux new -d -s kept "sleep 60" && tmux ls | grep -q "^kept:" && tmux kill-server'
+check "ddrescue copies" on 'ddrescue -q /usr/bin/ncdu /run/rescued && cmp /usr/bin/ncdu /run/rescued && rm /run/rescued'
+check "TestDisk lists the disks, and PhotoRec is there" on 'cd /run && testdisk /list | grep -q "^Disk /dev/sd" && command -v photorec > /dev/null; r=$?; rm -f /run/testdisk.log; exit $r'
+check "fio measures a share" on 'mkdir -p /mnt/user/media/fio && fio --name=test --directory=/mnt/user/media/fio --rw=read --size=16M --unlink=1 | grep -q "READ: bw=" && rmdir /mnt/user/media/fio'
+# There is no NVMe drive here for it to list, which it calls an error.
+check "nvme runs" on 'nvme version | grep -q "^nvme version"'
+check "and they are removed, leaving nothing" on 'for p in ncdu tmux ddrescue testdisk fio nvme-cli; do paritas package remove $p > /dev/null || exit 1; done; for c in ncdu tmux ddrescue testdisk fio nvme; do ! command -v $c > /dev/null || exit 1; done; iperf3 --version > /dev/null'
 check "a package there is not is refused" on '! paritas package install nmap 2> /dev/null'
 check "what is installed is on the stick" on 'grep -q iperf3 /boot/config/paritas/packages.json'
 
@@ -850,5 +871,53 @@ boot 3
 check "with an older boot drive plugged in too, the system comes from the stick it started from" on 'test $(blkid -t LABEL=PARITAS -o device | wc -l) = 2 && ! test -e /decoy && grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && test "$(lsblk -no SERIAL /dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /boot)))" = PARITASSTICK'
 check "what the stick refuses to answer was never taken for I/O errors" on '! paritas notify list | grep -q "I/O error"'
 check "and nothing is told of another" on '! paritas notify list | grep -q "came from another drive"'
+
+echo "== silent damage"
+# One byte of a file is changed on its disk, below the array: nobody wrote
+# to the file, so nothing but a check can know.
+check "the checksums of the files are taken" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*new or changed, 0 damaged" && break; sleep 2; done; paritas checksums show; f=$(ls /mnt/disk*/media/silent.bin | head -1); grep -q " media/silent.bin$" "${f%/media/silent.bin}/.paritas/checksums"'
+# damage BYTE: writes BYTE at a place in the file, with the array stopped.
+damage() {
+  on 'if ! [ -e /run/silent-at ]; then
+      f=$(ls /mnt/disk*/media/silent.bin | head -1); echo "$f" > /run/silent-file
+      n=$(echo "$f" | grep -o "[0-9]*" | head -1); paritas status | grep "^ *disk $n " | grep -o "/dev/sd[a-z]*" | head -1 > /run/silent-disk
+      echo $(($(xfs_io -r -c fiemap "$f" | sed -n "s/.*: \([0-9]*\)\.\.[0-9]*$/\1/p" | head -1) * 512)) > /run/silent-at
+    fi
+    paritas stop > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/disk1 || break; sleep 1; done
+    p=$(cat /run/silent-disk)2; echo "one byte at $(cat /run/silent-at) of $p, for $(cat /run/silent-file)"
+    blockdev --setrw $p; printf '"$1"' | dd of=$p bs=1 seek=$(cat /run/silent-at) conv=notrunc status=none; sync; blockdev --setro $p; paritas start > /dev/null'
+}
+damage X
+check "a parity check names the file" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && paritas status | grep -q "damaged: " && break; sleep 2; done; paritas status | grep -A3 "^check"; paritas status | grep -qF "may be damaged: $(cat /run/silent-file)" && ! paritas status | grep -q "not known on"'
+check "and its notification does" on 'for i in $(seq 1 10); do paritas notify list | grep -qF "$(cat /run/silent-file)" && break; sleep 1; done; paritas notify list | grep -qF "$(cat /run/silent-file)"'
+check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
+check "the web page shows both" eval "weblogin && web /api/checksums -b $work/cookies | grep -q 'silent.bin' && web /api/status -b $work/cookies | grep -q 'silent.bin'"
+damage S
+check "put right, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
+check "and parity agrees again" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; exit 1'
+
+echo "== a UPS"
+# There is none on USB here: NUT's own simulated one stands in, first on
+# "another computer" (another NUT server, here), then for the one on USB.
+check "without a UPS, turning it on says so, and stays off" on 'paritas ups on 2>&1 | grep -q "no UPS was found on USB" && paritas ups show | grep -q "^ups  *off" && ! test -s /boot/config/paritas/ups.json'
+on 'mkdir -p /run/xups/conf && cd /run/xups/conf && printf "[rack]\ndriver = dummy-ups\nport = rack.dev\n" > ups.conf && echo "LISTEN 127.0.0.1 3500" > upsd.conf && echo "#" > upsd.users
+  printf "ups.mfr: Test\nups.model: Dummy 900\nups.status: OL\nbattery.charge: 100\nbattery.runtime: 1800\nups.load: 21\n" > rack.dev
+  for c in "dummy-ups -a rack" upsd; do systemd-run -q --setenv=NUT_CONFPATH=/run/xups/conf --setenv=NUT_STATEPATH=/run/xups /usr/lib/nut/$c -F -u root; sleep 2; done'
+check "one on another computer is watched" on 'paritas ups on --from rack@127.0.0.1:3500 | grep -q "Test Dummy 900 is watched" && paritas ups show | grep -q "the power is on"'
+check "one there is not is told, and the other stays" on 'paritas ups on --from none@127.0.0.1:3500 2>&1 | grep -q "no UPS named none" && paritas ups show | grep -q "the power is on"'
+check "the web page shows it" eval "weblogin && web /api/ups -b $work/cookies | grep -q '\"model\":\"Test Dummy 900\"'"
+check "a power cut is told, and does not stop the server" on 'sed -i "s/OL/OB/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "on battery" && paritas notify list | grep -q "The power is out"'
+check "and its end" on 'sed -i "s/OB/OL/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "the power is on" && paritas notify list | grep -q "The power is back"'
+check "the programs for one on USB run, answering here only" on 'paritas ups off > /dev/null && systemctl stop paritas && sed -i "s/\"enabled\": false/\"enabled\": true, \"found\": {\"driver\":\"dummy-ups\",\"vendor\":\"\",\"product\":\"\"}/; s/\"source\": \"network\"/\"source\": \"usb\"/" /boot/config/paritas/ups.json && rm -f /boot/config/paritas/ups.json.tmp && mkdir -p /run/paritas/ups && cp /run/xups/conf/rack.dev /run/paritas/ups/auto && systemctl start paritas && sleep 14 && paritas ups show | grep -q "the power is on" && ss -ltn | grep -q "127.0.0.1:3493" && ! ss -ltn | grep -qE "(0.0.0.0|\*|\[::\]):3493"'
+check "in a sandbox" on 'systemctl show -p CapabilityBoundingSet --value paritas-ups-driver | grep -qx "cap_setgid cap_setuid" && systemctl show -p DevicePolicy --value paritas-ups-driver | grep -qx closed'
+check "its package stays while it is watched" on '! paritas package remove nut 2> /dev/null'
+check "with the array started" on 'paritas status | grep -q "^health"'
+# The battery nears its end: the server stops the array and turns off.
+on 'sed -i "s/OL/OB LB/" /run/paritas/ups/auto'
+for i in $(seq 1 90); do kill -0 $qemu 2> /dev/null || { qemu=; break; }; sleep 2; done
+check "with its battery nearly empty, the server turns itself off" test -z "$qemu"
+boot 3
+check "having told why, and stopped the array cleanly" on 'paritas notify list | grep -q "shutting down: the power is out" && ! journalctl -b -u paritas | grep -qi "not stopped cleanly"'
+check "it is watched again after the start" on 'systemctl is-active -q paritas-ups-driver paritas-ups || systemctl is-active -q paritas-ups; paritas ups show | grep -q "shuts down at 40% charge"'
 shutdown
 echo "all passed"
