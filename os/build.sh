@@ -5,6 +5,7 @@
 #   out/paritas-<version>.zip     the same, zipped (for the media tool)
 #   out/paritas-<version>.img     a raw disk image of a stick (for dd, Rufus, Etcher)
 #   out/packages-<version>.tsv    the Debian packages in it (for DEPENDENCIES.md)
+#   out/sources-<version>.tsv     the source packages of those (for tools/release/sources.py)
 #
 # Run as root on Debian 13 (trixie), from the repository, after building
 # the runtime (the submodule runtime/, github.com/ParitasStorage/Paritas):
@@ -78,7 +79,7 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
   --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
-  --customize-hook="bash '$here/build-packages.sh' \"\$1\" '$stick/paritas/packages' '$work/packages.tsv'" \
+  --customize-hook="bash '$here/build-packages.sh' \"\$1\" '$stick/paritas/packages' '$work/packages.tsv' '$work/built-using.txt'" \
   "$suite" "$root" "$mirror"
 
 echo "== package list"
@@ -91,6 +92,14 @@ echo "== package list"
   cat "$work/packages.tsv"
 } | sort -u > "$out/packages-$version.tsv"
 echo "$(wc -l < "$out/packages-$version.tsv") packages: $out/packages-$version.tsv"
+# Their source packages, and those that programs have parts of: a list such as
+# "linux (= 6.12.117-1), golang-1.24 (= 1.24.4-1)". A release comes with them.
+dpkg-query --admindir="$root/var/lib/dpkg" -W -f '${Built-Using}\n${Static-Built-Using}\n' >> "$work/built-using.txt"
+{
+  cut -f3,4 "$out/packages-$version.tsv"
+  tr ',' '\n' < "$work/built-using.txt" | sed -n 's/^ *\([^ ]*\) (= \([^)]*\)).*/\1\t\2/p'
+} | sort -u > "$out/sources-$version.tsv"
+echo "$(wc -l < "$out/sources-$version.tsv") source packages: $out/sources-$version.tsv"
 
 echo "== hardware support"
 # Every device listed in hardware.txt finds its driver and firmware.

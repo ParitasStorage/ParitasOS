@@ -7,9 +7,13 @@
 #
 # The release gets the zip (what the updater and paritas-usb install), the
 # raw stick image compressed (for Rufus, Etcher or dd), and SHA256SUMS over
-# both with its minisign signature, for checking a download by hand:
+# all with its minisign signature, for checking a download by hand:
 #
 #   minisign -Vm SHA256SUMS -p release-key.pub && sha256sum -c SHA256SUMS
+#
+# It also gets the source code of the Debian packages in the image, as their
+# licenses ask (tools/release/sources.py, run first into out/sources-VERSION/),
+# in files that stay below GitHub's 2 GiB, and it is not published without.
 #
 # A version with a '-' (0.2.0-rc.1) is published as a test release, which
 # the updater does not offer by default. Without NOTES.md, GitHub writes
@@ -42,8 +46,31 @@ minisign -V -q -p "$repo/runtime/crates/paritasd/release-key.pub" \
 echo "== compressing the image"
 xz -T0 -k -f "$img"
 
+echo "== sources"
+src=$out/sources-$version
+[ -d "$src" ] || { echo "no $src: tools/release/sources.py out/sources-$version.tsv $src" >&2; exit 1; }
+rm -f "$out/paritas-$version-sources-"*.tar
+cp "$out/sources-$version.tsv" "$src/SOURCES.tsv"
+# Whole files in each part, so that each opens by itself.
+part=1 bytes=0
+: > "$tmp/part-1"
+while IFS=$'\t' read -r size file; do
+  if [ $((bytes + size)) -gt 1800000000 ] && [ "$bytes" -gt 0 ]; then
+    part=$((part + 1)) bytes=0
+    : > "$tmp/part-$part"
+  fi
+  printf '%s\n' "$file" >> "$tmp/part-$part"
+  bytes=$((bytes + size + 1024))
+done < <(find "$src" -maxdepth 1 -type f -printf '%s\t%f\n' | sort -t $'\t' -k2)
+sources=()
+for i in $(seq 1 $part); do
+  file=paritas-$version-sources-$i.tar
+  tar -C "$src" --owner=0 --group=0 --numeric-owner -cf "$out/$file" -T "$tmp/part-$i"
+  sources+=("$file")
+done
+
 echo "== checksums"
-(cd "$out" && sha256sum "paritas-$version.zip" "paritas-$version.img.xz" > SHA256SUMS)
+(cd "$out" && sha256sum "paritas-$version.zip" "paritas-$version.img.xz" "${sources[@]}" > SHA256SUMS)
 minisign -S -l -s "$key" -m "$out/SHA256SUMS" -x "$out/SHA256SUMS.minisig" \
   -t "paritas $version release files" > /dev/null
 cat "$out/SHA256SUMS"
@@ -53,5 +80,5 @@ args=(--repo ParitasStorage/ParitasOS --title "Paritas $version")
 case $version in *-*) args+=(--prerelease) ;; esac
 if [ -n "$notes" ]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
 gh release create "v$version" "${args[@]}" \
-  "$zip" "$img.xz" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig"
+  "$zip" "$img.xz" "$out/SHA256SUMS" "$out/SHA256SUMS.minisig" "${sources[@]/#/$out/}"
 echo "== done"

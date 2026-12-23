@@ -61,7 +61,7 @@ jobs:
             bash tools/release/ci-build.sh "$VERSION"
           sudo chown -R "$(id -u):$(id -g)" out
           tar -C out -cf "paritas-$VERSION.tar" "paritas-$VERSION" \
-            "packages-$VERSION.tsv" "hardware-$VERSION.txt"
+            "packages-$VERSION.tsv" "sources-$VERSION.tsv" "hardware-$VERSION.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paritas-${{ steps.version.outputs.version }}
@@ -73,7 +73,7 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: write
@@ -102,6 +102,14 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends minisign dosfstools mtools fdisk zip unzip xz-utils
+      # Before the key is there: it only downloads and checks.
+      - name: Source code of what the image has
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir -p out
+          tar -C out -xf "paritas-$VERSION.tar" "sources-$VERSION.tsv"
+          python3 tools/release/sources.py "out/sources-$VERSION.tsv" "out/sources-$VERSION"
       - name: Sign and publish
         env:
           VERSION: ${{ needs.build.outputs.version }}

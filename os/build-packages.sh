@@ -2,7 +2,7 @@
 # Builds the optional packages (os/packages/*.conf) that the Packages page
 # installs: run by os/build.sh inside the image's build, as
 #
-#   os/build-packages.sh ROOT OUT LIST
+#   os/build-packages.sh ROOT OUT LIST SOURCES
 #
 # with ROOT the image's file system, complete but not yet packed. For each
 # package, the Debian packages it needs that the image does not have are
@@ -11,16 +11,17 @@
 # with each file's SHA-256, goes in ROOT/usr/share/paritas/packages.json,
 # which the release's signature covers as part of the image, and in
 # OUT/packages.json, for the updater. LIST gets the Debian packages used,
-# for DEPENDENCIES.md.
+# for DEPENDENCIES.md, and SOURCES the source packages they have parts of.
 #
 # A package Debian does not have (os/packages/tailscale.conf) names its .deb
 # by `url`, fixed by its `version` and `sha256`; its license is beside it in
 # <name>.copyright, and `advisories` says where its vulnerabilities are
 # published. DEPENDENCIES.md lists those by the .conf.
 set -euo pipefail
-root=${1:?usage: $0 ROOT OUT LIST}
-out=${2:?usage: $0 ROOT OUT LIST}
-list=${3:?usage: $0 ROOT OUT LIST}
+root=${1:?usage: $0 ROOT OUT LIST SOURCES}
+out=${2:?usage: $0 ROOT OUT LIST SOURCES}
+list=${3:?usage: $0 ROOT OUT LIST SOURCES}
+sources=${4:?usage: $0 ROOT OUT LIST SOURCES}
 here=$(cd "$(dirname "$0")" && pwd)
 # mmdebstrap's settings for its apt: the image's packages and sources.
 export APT_CONFIG=${MMDEBSTRAP_APT_CONFIG:?run by mmdebstrap (see os/build.sh)}
@@ -28,6 +29,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$root/usr/share/paritas"
 : > "$list"
+: > "$sources"
 
 entries=
 for conf in "$here"/packages/*.conf; do
@@ -87,6 +89,7 @@ for conf in "$here"/packages/*.conf; do
     sv=$(sed -n 's/.*(\(.*\)).*/\1/p' <<< "$source")
     source=${source%% *}
     printf '%s\t%s\t%s\t%s\n' "$p" "$v" "${source:-$p}" "${sv:-$v}" >> "$list"
+    { dpkg-deb -f "$deb" Built-Using; dpkg-deb -f "$deb" Static-Built-Using; } >> "$sources"
     [ "$p" != "${debs%% *}" ] || version=$v
   done
   [ -n "$version" ] || { echo "$name: no version of ${debs%% *}" >&2; exit 1; }

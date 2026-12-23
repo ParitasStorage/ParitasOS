@@ -15,13 +15,13 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `fb45ae971990765caee1cf84ec32a1f124fda85c`. Its crates are listed in
+at commit `2bf293d7b80a382a6d7ca9182df355e39dfe81fa`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
 ## Rust crates (paritas-usb)
 
-41 packages from `Cargo.lock`. *Shipped*: *yes* if it is built
+57 packages from `Cargo.lock`. *Shipped*: *yes* if it is built
 into the program that ships (x86_64-unknown-linux-gnu); *build* if it only
 runs while building it (build scripts, code generators); *no* if it
 is for tests or other platforms only.
@@ -33,39 +33,55 @@ is for tests or other platforms only.
 | anstyle-parse | 1.0.1 | crates.io | MIT OR Apache-2.0 | anstream | normal | all | yes |
 | anstyle-query | 1.1.6 | crates.io | MIT OR Apache-2.0 | anstream | normal | all | yes |
 | anstyle-wincon | 3.0.12 | crates.io | MIT OR Apache-2.0 | anstream | normal | Windows | no |
-| bumpalo | 3.20.4 | crates.io | MIT OR Apache-2.0 | zopfli | normal | all | yes |
-| cfg-if | 1.0.5 | crates.io | MIT OR Apache-2.0 | crc32fast | normal | all | yes |
+| bitflags | 2.13.2 | crates.io | MIT OR Apache-2.0 | nix | normal | all | yes |
+| bumpalo | 3.20.4 | crates.io | MIT OR Apache-2.0 | wasm-bindgen-macro-support, zopfli | normal | all | yes |
+| cfg-if | 1.0.5 | crates.io | MIT OR Apache-2.0 | crc32fast, getrandom, js-sys, nix, wasm-bindgen | normal | all | yes |
+| cfg_aliases | 0.2.2 | crates.io | MIT | nix | build | all | build |
 | clap | 4.6.10 | crates.io | MIT OR Apache-2.0 | paritas-usb | normal | all | yes |
 | clap_builder | 4.6.10 | crates.io | MIT OR Apache-2.0 | clap | normal | all | yes |
 | clap_derive | 4.6.9 | crates.io | MIT OR Apache-2.0 | clap | normal | all | yes |
 | clap_lex | 1.1.2 | crates.io | MIT OR Apache-2.0 | clap_builder | normal | all | yes |
 | colorchoice | 1.0.6 | crates.io | MIT OR Apache-2.0 | anstream | normal | all | yes |
+| constant_time_eq | 0.6.2 | crates.io | CC0-1.0 OR MIT-0 OR Apache-2.0 | zip | normal | all | yes |
 | crc32fast | 1.5.6 | crates.io | MIT OR Apache-2.0 | zip, zopfli | normal | all | yes |
 | equivalent | 1.0.3 | crates.io | Apache-2.0 OR MIT | indexmap | normal | all | yes |
 | flate2 | 1.1.11 | crates.io | MIT OR Apache-2.0 | zip | normal | all | yes |
+| getrandom | 0.4.4 | crates.io | MIT OR Apache-2.0 | zip | normal | cfg(not(target_arch = "wasm32")), cfg(target_arch = "wasm32") | yes |
 | hashbrown | 0.17.2 | crates.io | MIT OR Apache-2.0 | indexmap | normal | all | yes |
 | heck | 0.5.0 | crates.io | MIT OR Apache-2.0 | clap_derive | normal | all | yes |
 | indexmap | 2.15.0 | crates.io | Apache-2.0 OR MIT | zip | normal | all | yes |
 | is_terminal_polyfill | 1.70.2 | crates.io | MIT OR Apache-2.0 | anstream | normal | all | yes |
 | itoa | 1.0.19 | crates.io | MIT OR Apache-2.0 | serde_json | normal | all | yes |
+| js-sys | 0.3.107 | crates.io | MIT OR Apache-2.0 | getrandom | normal | cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"), target_feature = "atomics")) | yes |
+| libc | 0.2.192 | crates.io | MIT OR Apache-2.0 | getrandom, nix, zip | normal | Unix, all, cfg(all(any(target_os = "linux", target_os = "android"), not(any(all(target_os = "linux", target_env = ""), getrandom_backend = "custom", getrandom_backend = "linux_raw", getrandom_backend = "rdrand", getrandom_backend = "rndr")))), cfg(any(target_os = "dragonfly", target_os = "freebsd", target_os = "hurd", target_os = "illumos", target_os = "cygwin", target_os = "nuttx", all(target_os = "horizon", target_arch = "arm"))), cfg(any(target_os = "haiku", target_os = "nto", target_os = "aix", target_os = "qnx")), cfg(any(target_os = "macos", target_os = "ios", target_os = "visionos", target_os = "watchos", target_os = "tvos")), cfg(any(target_os = "openbsd", target_os = "vita", target_os = "emscripten")), cfg(target_os = "netbsd"), cfg(target_os = "redox"), cfg(target_os = "solaris"), cfg(target_os = "vxworks") | yes |
 | log | 0.4.35 | crates.io | MIT OR Apache-2.0 | zopfli | normal | all | yes |
 | memchr | 2.8.4 | crates.io | Unlicense OR MIT | serde_json, zip | normal | all | yes |
+| nix | 0.32.0 | crates.io | MIT | zip | normal | cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly")) | yes |
 | once_cell_polyfill | 1.70.2 | crates.io | MIT OR Apache-2.0 | anstyle-wincon | normal | Windows | no |
-| proc-macro2 | 1.0.107 | crates.io | MIT OR Apache-2.0 | clap_derive, quote, serde_derive, syn | normal | all | yes |
-| quote | 1.0.47 | crates.io | MIT OR Apache-2.0 | clap_derive, serde_derive, syn | normal | all | yes |
+| proc-macro2 | 1.0.107 | crates.io | MIT OR Apache-2.0 | clap_derive, quote, serde_derive, syn, wasm-bindgen-macro-support, zeroize_derive | normal | all | yes |
+| quote | 1.0.47 | crates.io | MIT OR Apache-2.0 | clap_derive, serde_derive, syn, wasm-bindgen-macro, wasm-bindgen-macro-support, zeroize_derive | normal | all | yes |
+| r-efi | 7.2.0 | crates.io | MIT OR Apache-2.0 OR LGPL-2.1-or-later | getrandom | normal | cfg(all(target_os = "uefi", getrandom_backend = "efi_rng")) | yes |
+| rustversion | 1.0.23 | crates.io | MIT OR Apache-2.0 | constant_time_eq, wasm-bindgen | build | all | build |
 | serde | 1.0.230 | crates.io | MIT OR Apache-2.0 | serde_json | normal | cfg(any()) | yes |
 | serde_core | 1.0.230 | crates.io | MIT OR Apache-2.0 | serde, serde_json | normal | all | yes |
 | serde_derive | 1.0.230 | crates.io | MIT OR Apache-2.0 | serde_core | normal | cfg(any()) | yes |
 | serde_json | 1.0.157 | crates.io | MIT OR Apache-2.0 | paritas-usb | normal | all | yes |
 | simd-adler32 | 0.3.10 | crates.io | MIT | zopfli | normal | all | yes |
 | strsim | 0.11.1 | crates.io | MIT | clap_builder | normal | all | yes |
-| syn | 3.0.10 | crates.io | MIT OR Apache-2.0 | clap_derive, serde_derive | normal | all | yes |
-| typed-path | 0.12.4 | crates.io | MIT OR Apache-2.0 | zip | normal | all | yes |
-| unicode-ident | 1.0.27 | crates.io | (MIT OR Apache-2.0) AND Unicode-3.0 | proc-macro2, syn | normal | all | yes |
+| syn | 2.0.119 | crates.io | MIT OR Apache-2.0 | zeroize_derive | normal | all | yes |
+| syn | 3.0.10 | crates.io | MIT OR Apache-2.0 | clap_derive, serde_derive, wasm-bindgen-macro-support | normal | all | yes |
+| typed-path | 0.13.0 | crates.io | MIT OR Apache-2.0 | zip | normal | all | yes |
+| unicode-ident | 1.0.27 | crates.io | (MIT OR Apache-2.0) AND Unicode-3.0 | proc-macro2, syn, wasm-bindgen-shared | normal | all | yes |
 | utf8parse | 0.2.2 | crates.io | Apache-2.0 OR MIT | anstream, anstyle-parse | normal | all | yes |
+| wasm-bindgen | 0.2.130 | crates.io | MIT OR Apache-2.0 | getrandom, js-sys | normal | all, cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))) | yes |
+| wasm-bindgen-macro | 0.2.130 | crates.io | MIT OR Apache-2.0 | wasm-bindgen | normal | all | yes |
+| wasm-bindgen-macro-support | 0.2.130 | crates.io | MIT OR Apache-2.0 | wasm-bindgen-macro | normal | all | yes |
+| wasm-bindgen-shared | 0.2.130 | crates.io | MIT OR Apache-2.0 | wasm-bindgen, wasm-bindgen-macro-support | normal | all | yes |
 | windows-link | 0.101.0 | crates.io | MIT OR Apache-2.0 | windows-sys | normal | all | no |
-| windows-sys | 0.101.0 | crates.io | MIT OR Apache-2.0 | anstyle-query, anstyle-wincon | normal | Windows | no |
-| zip | 7.3.0 | crates.io | MIT | paritas-usb | normal | all | yes |
+| windows-sys | 0.101.0 | crates.io | MIT OR Apache-2.0 | anstyle-query, anstyle-wincon, zip | normal | Windows | no |
+| zeroize | 1.9.2 | crates.io | Apache-2.0 OR MIT | zip | normal | all | yes |
+| zeroize_derive | 1.5.0 | crates.io | Apache-2.0 OR MIT | zeroize | normal | all | yes |
+| zip | 9.10.1 | crates.io | MIT | paritas-usb | normal | all | yes |
 | zlib-rs | 0.6.10 | crates.io | Zlib | flate2 | normal | all | yes |
 | zmij | 1.0.23 | crates.io | MIT | serde_json | normal | all | yes |
 | zopfli | 0.8.3 | crates.io | Apache-2.0 | zip | normal | all | yes |
@@ -104,16 +120,31 @@ paritas-usb v0.1.0
 |   |-- memchr v2.8.4
 |   |-- serde_core v1.0.230
 |   `-- zmij v1.0.23
-`-- zip v7.3.0
+`-- zip v9.10.1
+    |-- constant_time_eq v0.6.2
+    |   [build-dependencies]
+    |   `-- rustversion v1.0.23 (proc-macro)
     |-- crc32fast v1.5.6
     |   `-- cfg-if v1.0.5
     |-- flate2 v1.1.11
     |   `-- zlib-rs v0.6.10
+    |-- getrandom v0.4.4
+    |   |-- cfg-if v1.0.5
+    |   `-- libc v0.2.192
     |-- indexmap v2.15.0
     |   |-- equivalent v1.0.3
     |   `-- hashbrown v0.17.2
+    |-- libc v0.2.192
     |-- memchr v2.8.4
-    |-- typed-path v0.12.4
+    |-- typed-path v0.13.0
+    |-- zeroize v1.9.2
+    |   `-- zeroize_derive v1.5.0 (proc-macro)
+    |       |-- proc-macro2 v1.0.107 (*)
+    |       |-- quote v1.0.47 (*)
+    |       `-- syn v2.0.119
+    |           |-- proc-macro2 v1.0.107 (*)
+    |           |-- quote v1.0.47 (*)
+    |           `-- unicode-ident v1.0.27
     `-- zopfli v0.8.3
         |-- bumpalo v3.20.4
         |-- crc32fast v1.5.6 (*)

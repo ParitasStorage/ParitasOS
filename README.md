@@ -253,7 +253,7 @@ nothing new in it, but what the beta shows to be wrong put right. After that:
 To build it yourself, clone with `git clone --recurse-submodules` and read [the OS
 guide](docs/os.md). How the array works on the disks is in the
 [design](https://github.com/ParitasStorage/Paritas/blob/main/docs/design/parity-array.md).
-Working on it: [AGENTS.md](AGENTS.md); what it is built from, for tracking
+Working on it: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md); what it is built from, for tracking
 vulnerabilities: [DEPENDENCIES.md](DEPENDENCIES.md); in short, for language models:
 [llms.txt](llms.txt).
 
@@ -262,5 +262,11 @@ vulnerabilities: [DEPENDENCIES.md](DEPENDENCIES.md); in short, for language mode
 ## License
 
 [GPL-3.0](LICENSE)
+
+The image also has Debian packages under licenses of their own. Each is in the image, at
+`/usr/share/doc/<package>/copyright`. **Their source code comes with every release**, in the
+`paritas-<version>-sources-*.tar` files beside it. The source code of Paritas itself is these repositories, at the
+release's tag. Firmware for network, graphics and storage hardware comes from its makers without
+source code, as Debian distributes it.
 
 Paritas is an independent project and is not affiliated with or endorsed by Lime Technology, Inc. "Unraid" is a trademark of its respective owner.

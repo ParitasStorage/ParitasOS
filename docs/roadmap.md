@@ -44,6 +44,18 @@ What it has is there. Every format on the disks and the stick has its version, a
 updates a server from each release since 0.2.0, and takes it back (`BOOT_TEST_FROM`, see
 [os.md](os.md)): the image of each new release is to be added.
 
+Before strangers have it:
+
+| What | State |
+| --- | --- |
+| The source code of the Debian packages comes with each release, as their licenses ask | Built, in test |
+| Known vulnerabilities in the crates: none left (`zip` and `time` raised), looked up at every change and weekly | Built, in test |
+| A security review of what the network reaches: logging in, uploads, files, the console, names given to programs | Done 2026-12-23; its four findings fixed, in test. **A second person should do it again** |
+| Made-up and damaged input for what reads disks, backups, release lists and hardware reports | Built, in test |
+| Guides for contributors | Written |
+| The Installer's release workflow has run once | To do |
+| The name searched for: trademarks, and products called Paritas | To do, by the maintainer |
+
 What is left is for the day itself:
 
 1. OS: *The release key lives on the dev VM* (an offline copy, then that one deleted), and *The

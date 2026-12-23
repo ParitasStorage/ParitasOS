@@ -7,7 +7,7 @@ exclude = ["runtime"]
 [workspace.package]
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [profile.test]
 opt-level = 1

@@ -422,12 +422,24 @@ one that starts, by hand.
 
 Releases are published on the project's GitHub page by
 `tools/release/publish.sh`, after a signed build: the zip, the stick image
-compressed (`paritas-<version>.img.xz`), and `SHA256SUMS` over both with
+compressed (`paritas-<version>.img.xz`), the source code of the Debian packages
+in it (`paritas-<version>-sources-1.tar` and on), and `SHA256SUMS` over all of these with
 its signature, to check a download by hand:
 
 ```sh
 minisign -Vm SHA256SUMS -p runtime/crates/paritasd/release-key.pub && sha256sum -c SHA256SUMS
 ```
+
+The sources are there because the GPL and other licenses ask for them.
+`os/build.sh` lists the source packages (`out/sources-<version>.tsv`), with those that
+programs have parts of (*Built-Using*), and
+
+```sh
+python3 tools/release/sources.py out/sources-<version>.tsv out/sources-<version>
+```
+
+downloads and checks them (about 2 GB). Nothing is published if one is missing.
+Paritas's own source is the repository at the tag, and its submodule.
 
 A version with a `-` (`0.2.0-rc.1`) is a test release: listed, but not
 installed by `paritas system update install` without its version.

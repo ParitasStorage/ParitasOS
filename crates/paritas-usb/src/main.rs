@@ -330,7 +330,7 @@ mod sys {
                 .map_err(|e| err(&e))?;
             let has_system = zip
                 .file_names()
-                .filter_map(stick_path)
+                .filter_map(|name| stick_path(&name.ok()?))
                 .any(|p| p == Path::new("paritas/filesystem.squashfs"));
             if !has_system {
                 return Err(err(
@@ -347,7 +347,8 @@ mod sys {
                 Release::Zip(zip) => {
                     for i in 0..zip.len() {
                         let mut file = zip.by_index(i).map_err(|e| e.to_string())?;
-                        let Some(rel) = stick_path(file.name()) else {
+                        let name = file.name().map_err(|e| e.to_string())?.into_owned();
+                        let Some(rel) = stick_path(&name) else {
                             continue;
                         };
                         if !keep(&rel) {
