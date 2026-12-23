@@ -48,12 +48,12 @@ Before strangers have it:
 
 | What | State |
 | --- | --- |
-| The source code of the Debian packages comes with each release, as their licenses ask | Built, in test |
-| Known vulnerabilities in the crates: none left (`zip` and `time` raised), looked up at every change and weekly | Built, in test |
-| A security review of what the network reaches: logging in, uploads, files, the console, names given to programs | Done 2026-12-23; its four findings fixed, in test. **A second person should do it again** |
-| Made-up and damaged input for what reads disks, backups, release lists and hardware reports | Built, in test |
-| Guides for contributors | Written |
-| The Installer's release workflow has run once | To do |
+| The source code of the Debian packages comes with each release, as their licenses ask | Done |
+| Known vulnerabilities in the crates: none left (`zip` and `time` raised), looked up at every change and weekly | Done |
+| A security review of what the network reaches: logging in, uploads, files, the console, names given to programs | Done 2026-12-23; its four findings fixed. **A second person should do it again** |
+| Made-up and damaged input for what reads disks, backups, release lists and hardware reports | Done |
+| Guides for contributors | Done |
+| The Installer's release workflow has run once | Done 2026-12-23: v0.1.0-rc.1, private |
 | The name searched for: trademarks, and products called Paritas | To do, by the maintainer |
 
 What is left is for the day itself:
