@@ -40,19 +40,22 @@ meanwhile.
 
 ## If it still works, but is getting worse
 
-This is the best time to act. Choose one:
+This is the best time to act, as nothing has to be unprotected for it.
 
-**A. Rebuild it from parity** (when you have no free slot). Shut down, change the
-disk, and start. The array waits, as a disk is not found: on **Storage › Array**
-choose **Start array**, confirm that it starts without that disk, then
-**Replace…** as above. While it is rebuilt, one failure less is
-covered.
+**If you can connect the new disk beside the old one** (a USB 3 enclosure will do):
 
-**B. Empty it first** (safer, when the other disks have room for its files or you
-can connect one more). The files are moved while the disk still protects them:
+1. Open **Storage › Assign Disks**, and choose **Change…** beside the disk.
+2. Choose the new disk, and **Change disk 2**.
 
-1. If you need the room, [add the new disk](Add-a-Disk.md).
-2. Then empty and take out the old one: [Remove a Disk](Remove-a-Disk.md).
+The old disk is copied while it goes on working. What it cannot read is made from the others.
+Only when everything is on the new disk does that take over.
+
+**If there is no connector free**, shut down, change the disk, and start. The array waits, as a
+disk is not found: on **Storage › Array** choose **Start array**, confirm that it starts without
+that disk, then **Replace…** as above. While it is rebuilt, one failure less is covered.
+
+**If you do not want to replace it**, and the other disks have room for its files:
+[Remove a Disk](Remove-a-Disk.md).
 
 ## If the new disk is refused
 

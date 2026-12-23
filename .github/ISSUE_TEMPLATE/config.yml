@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/ParitasStorage/ParitasOS/security/advisories/new
+    about: Please report it privately, not as an issue.
+  - name: User guide
+    url: https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Home.md
+    about: How to do things, and what to do when something does not work.

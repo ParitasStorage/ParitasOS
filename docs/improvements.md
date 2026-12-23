@@ -11,12 +11,12 @@ interface, system settings) is in
 ## Priorities
 
 Reranked 2026-12-21, with the runtime's list. The repositories become
-public with **1.0.0**, the first version others run; the versions before it
-(0.x) are private test releases. So what cannot be put right once 1.0.0 is
+public with **0.9.9**, the beta of 1.0.0 and the first version others run; the
+versions before it are private test releases. So what cannot be put right once 0.9.9 is
 out comes first: every later update starts from it.
 
 What is worked on in which order is in [the roadmap](roadmap.md). For the image,
-**before 1.0.0:** *The release key lives on the dev VM* too (with an offline backup
+**before 0.9.9:** *The release key lives on the dev VM* too (with an offline backup
 made, delete that copy: a key lost means no update can ever be signed again, and
 one leaked means anyone's can), and *The organisation does not require two-factor
 authentication*.
@@ -29,7 +29,7 @@ preview (its `social.png`, uploaded in *Settings › General*), and the
 organisation's page (`brand/org-profile.md`, as `profile/README.md` of a
 public repository named `.github`); a release candidate installed the way a
 user would, from the installer's list and then the web page's, over the internet (*Releases
-cannot be read while the repository is private*); then 1.0.0.
+cannot be read while the repository is private*); then 0.9.9, marked as a pre-release.
 
 ## OS image and USB stick
 
@@ -168,7 +168,7 @@ cannot be read while the repository is private*); then 1.0.0.
 - **The organisation does not require two-factor authentication**
   (added 2026-12-21). Whoever can push a `v*` tag or change the workflow
   is one approval from a signed release: require 2FA for members
-  (Settings › Authentication security) before 1.0.0.
+  (Settings › Authentication security) before 0.9.9.
 - **The release workflow's builds are not reproducible.** It ran for
   v0.1.0-rc.1 (the deploy key, the `release` environment and publishing
   with the workflow's token worked; the environment has no required
@@ -196,8 +196,7 @@ cannot be read while the repository is private*); then 1.0.0.
   root-only by mount options, so no service other than root can own a file
   there. Fine for now; a service running as another user would need its own
   place.
-- **The boot test takes 35 minutes** (measured 2026-12-23, with KVM), and the
-  machine is idle for most of it: starts (about 30 seconds each), shutdowns, and
-  waits that are the point (a machine that ignores its power button, a watchdog, a
-  network change undone after two minutes). Parts that need nothing of each other
-  could run beside each other, each on a server of its own.
+- **The boot test's first part is the longest** (split into parts that run side
+  by side on 2026-12-23, as the machine was idle for most of its 35 minutes). What is left of
+  it that needs nothing of the rest, such as Docker, Tailscale and file transfers,
+  could be parts too.

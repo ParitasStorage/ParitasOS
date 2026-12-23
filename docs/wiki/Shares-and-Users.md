@@ -38,7 +38,9 @@ and to nothing else: not to the web page, and not to the server itself.
 - *Windows says that access is denied, though the password is right:* Windows
   keeps one login for each server. Sign out of Windows and in again, or run
   `net use * /delete` in a terminal.
-- *A public share asks for a password:* Windows blocks access without a login on
-  many systems. Add a user, and sign in as them.
+- *A public share asks Windows for a name and password:* Windows 11 does not open shares
+  without a login by default, on any server. Add a user on **Users**, and sign in as them:
+  once, with *Remember my credentials*. Phones, TVs, macOS and Linux open public shares as
+  guests.
 - Give everyone their own user rather than one for all: you can then take one
   away.

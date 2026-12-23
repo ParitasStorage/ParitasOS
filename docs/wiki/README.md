@@ -5,7 +5,7 @@ kept here, so that they are changed and reviewed with what they describe.
 Start reading at [Home.md](Home.md).
 
 **Not published yet:** the wiki goes live when the repository becomes public,
-with 1.0.0. Then, once:
+with 0.9.9. Then, once:
 
 1. In the repository's *Settings › General*, turn on **Wikis**, and keep them
    to collaborators only, as changes are made here.

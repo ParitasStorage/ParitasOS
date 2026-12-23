@@ -1,0 +1,18 @@
+name: An idea
+description: Something Paritas should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "The [roadmap](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/roadmap.md) may have it already."
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want to do?
+      description: The task, rather than the button.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?

@@ -1,0 +1,34 @@
+# Paritas OS
+
+> Paritas OS is a free, open source (GPL-3.0) NAS operating system for x86-64 PCs. It combines disks of different sizes into one array protected by one or two dedicated parity disks, like Unraid, starts from a USB drive, and is managed from a web page. It runs Docker containers and KVM virtual machines. Current state: beta, before version 1.0.0; not for data without another copy.
+
+Key facts:
+
+- Not RAID and not ZFS: every file lies whole on one data disk, and each data disk has its own XFS, Btrfs or ext4 filesystem, readable on any Linux computer. If more disks fail than parity covers, only the files on those disks are lost.
+- A parity disk must be at least as large as the largest data disk. Disks can be added, replaced, taken out and changed for larger ones while the array stays protected.
+- Needs a 64-bit Intel or AMD processor with UEFI, 4 GB of memory, a USB drive of 16 GB or more, and two or more disks. ARM is not supported.
+- Shares over SMB and NFS; an SSD cache; Tailscale for remote access; notifications by email and push; UPS support through NUT; file checksums against silent damage.
+- Installed with Paritas Installer, a program for Windows, macOS and Linux that writes the USB drive.
+- Independent project, not affiliated with Lime Technology (Unraid).
+
+## User guide
+
+- [Overview](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Home.md): all pages, by task
+- [Installation](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Installation.md): requirements and making the USB drive
+- [How parity works](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/How-Parity-Works.md): what one and two parity disks cover
+- [Replace a failing disk](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Replace-a-Failing-Disk.md)
+- [Move to larger disks](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Move-to-Larger-Disks.md)
+- [Troubleshooting](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/wiki/Troubleshooting.md)
+
+## Reference
+
+- [Command line](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md): every `paritas` command and the web interface's API
+- [The operating system](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/os.md): the USB drive, booting, updates, hardware, building
+- [On-disk design](https://github.com/ParitasStorage/Paritas/blob/main/docs/design/parity-array.md): formats, parity mathematics, crash safety
+- [Roadmap](https://github.com/ParitasStorage/ParitasOS/blob/main/docs/roadmap.md)
+
+## Optional
+
+- [Releases](https://github.com/ParitasStorage/ParitasOS/releases)
+- [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer)
+- [Security policy](https://github.com/ParitasStorage/ParitasOS/blob/main/SECURITY.md)

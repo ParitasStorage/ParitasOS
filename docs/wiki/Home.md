@@ -12,7 +12,7 @@ drive, give it disks of any size, and manage everything from a web page.
 - **Shares** for Windows, macOS and Linux, a **cache**, **Docker** and
   **virtual machines**.
 
-> **Early days.** Until version 1.0.0, versions are for testing: do not keep
+> **This is a beta.** Until version 1.0.0, versions are for testing: do not keep
 > anything on Paritas that you have no other copy of. After that, still keep
 > a backup of what you cannot replace. Parity is not a backup.
 

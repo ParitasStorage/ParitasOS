@@ -1,0 +1,49 @@
+name: Beta report
+description: How Paritas runs on your hardware, also when all goes well.
+title: "Beta: <your board or computer>"
+labels: ["beta report"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for testing. Leave out names, addresses and serial numbers.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Settings › Update, or `paritas --version`"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Board or model, processor, memory, how the disks are connected (SATA, SAS card, USB), and how many of which size.
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works
+      description: Installing, the array, shares, spinning down, containers, virtual machines…
+  - type: textarea
+    id: fails
+    attributes:
+      label: What does not
+      description: What you did, what you expected, and what happened instead.
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What you tried
+      options:
+        - label: Pulled out a disk, and put it back or replaced it
+        - label: Cut the power while files were written
+        - label: A parity check, without mismatches
+        - label: Disks spinning down and up again
+        - label: Updated from one version to the next
+        - label: Used it for a week or longer
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostics
+      description: "Settings › Diagnostics. Read it before you add it: it leaves out passwords, serial numbers and addresses, but check."
+      render: text

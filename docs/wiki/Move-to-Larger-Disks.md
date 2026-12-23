@@ -1,33 +1,40 @@
 # Move to Larger Disks
 
-## A larger data disk
+Any disk of the array can be changed for a larger one while the shares are in use, **and
+everything stays protected meanwhile**. The old disk works until the new one has a full copy.
 
-Replacing a disk by a larger one works, but **the extra room stays unused**: the
-new disk takes the old one's place and size. To use all of it, add it as a new
-disk and take the old one out:
+You need one more connector for as long as it takes. A USB 3 enclosure will do.
 
-1. [Add the larger disk](Add-a-Disk.md), and wait until it is folded in.
-2. [Remove the small one](Remove-a-Disk.md): its files are moved to the others,
-   each checked, and the disk is taken out.
+## Larger parity first
 
-The array stays protected the whole time. You need one more connector for as long
-as it takes; a USB 3 enclosure will do.
+No data disk can use more than the smallest parity disk holds. So parity comes first:
 
-A data disk larger than the parity disk is used only as far as parity reaches.
+1. Connect the new disk.
+2. Open **Storage › Assign Disks**. Beside **Parity P**, choose **Change…**.
+3. Choose the new disk. Check its model and serial number: it is erased.
+4. Choose **Change parity P**.
 
-## A larger parity disk
+It takes a few hours for each 4 TB or so. The page shows how far it is, and a notification
+says when it is done. Then the old disk is free: take it out, or use it as a data disk.
 
-**Not possible yet.** A parity disk can be replaced by a larger one, but it keeps
-the size of the old one, and so does the limit for data disks. It is on the
-[roadmap](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md).
+**With two parity disks**, change both, one after the other. Larger data disks can be used
+after the second.
 
-What you can do today:
+## Then larger data disks
 
-- **Plan ahead.** Before you create the array, take a parity disk as large as the
-  largest disk you expect to buy in the next years.
-- **Start over with a new array**, if you have a second copy of everything:
-  copy the files elsewhere, create the array anew with the larger parity disk,
-  and copy them back. **Creating an array erases its disks.**
-- **Use larger data disks anyway**: they work, up to the parity disk's size.
+Either add new ones ([Add a Disk](Add-a-Disk.md)), or change an old one the same way:
+**Change…** beside *Disk 2*, for example. Its files come along, in the same place.
 
-When it is possible, this page will say how.
+The new room is there once the array was **stopped and started** (*Storage › Array*).
+
+The old data disk still has its files, as they were. Keep it on a shelf for a while: it is a
+free backup.
+
+## Good to know
+
+- **A restart or a power cut ends the copy.** Nothing is lost, and the old disk goes on as
+  before, but the copy has to be started again. Choose a time when the server can stay on.
+- The new disk has to be at least as large as the old one. Two disks sold as the same size can
+  differ a little.
+- The same works for a disk of the same size that is **getting worse**:
+  [Replace a Failing Disk](Replace-a-Failing-Disk.md).

@@ -1,0 +1,34 @@
+name: Something does not work
+description: A fault in the system, the web page or the installer.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Settings › Update, or `paritas --version`"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, step by step, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: files
+    attributes:
+      label: Are files lost or damaged?
+      options:
+        - "No"
+        - "Yes, or I fear so"
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostics
+      description: "Settings › Diagnostics. Read it before you add it: it leaves out passwords, serial numbers and addresses, but check."
+      render: text

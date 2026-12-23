@@ -37,13 +37,30 @@ ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 echo UTC > /etc/timezone
 
-# Samba shares only what Paritas defines: Debian's [homes] (a share per
-# account, shown as "nobody" to guests) and printer sections go, and no
-# printers are loaded. Each user's own share is a setting (paritas user
-# shares). Samba reads the share definitions paritas serve writes.
-sed -i '/^\[homes\]/,$d' /etc/samba/smb.conf
-sed -i '/^\[global\]/a\   include = /etc/samba/paritas-shares.conf\n   load printers = no\n   printing = bsd\n   printcap name = /dev/null\n   disable spoolss = yes' /etc/samba/smb.conf
-grep -q '^\[homes\]\|^\[printers\]' /etc/samba/smb.conf && { echo "smb.conf still has default shares" >&2; exit 1; }
+# Samba shares only what Paritas defines, not Debian's defaults: a share per
+# account ([homes], shown as "nobody" to guests), printers, and shares users
+# make. Each user's own share is a setting (paritas user shares). The
+# definitions paritas serve writes come last: what is after them would be
+# taken for a part of the last share, and be ignored.
+# A guest gives no name. One with a name that is not known here is refused,
+# not made a guest: Windows then asks who to sign in as, where it would
+# otherwise say that guests are blocked by its own policy, and give up.
+cat > /etc/samba/smb.conf <<'SMB'
+[global]
+   workgroup = WORKGROUP
+   server string = Paritas
+   server role = standalone server
+   map to guest = Never
+   log file = /var/log/samba/log.%m
+   max log size = 1000
+   logging = file
+   load printers = no
+   printing = bsd
+   printcap name = /dev/null
+   disable spoolss = yes
+   usershare max shares = 0
+   include = /etc/samba/paritas-shares.conf
+SMB
 : > /etc/samba/paritas-shares.conf
 mkdir -p /etc/exports.d /etc/paritas /var/lib/paritas
 

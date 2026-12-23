@@ -39,8 +39,13 @@ work=$(mktemp -d "${TMPDIR:-/var/tmp}/paritas-boot-test.XXXXXX")
 qemu=
 others=()
 decoy=
+# Disks plugged in later on, for the starts after.
+more=()
 trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; [ ${#others[@]} -eq 0 ] || kill "${others[@]}" 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
-ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080 hs_port=18090 socks_port=18091
+# A part (see the end) has ports of its own.
+n=${BOOT_TEST_PORTS:-0}
+ssh_port=$((18022 + n)) https_port=$((18443 + n)) smb_port=$((18445 + n)) http_port=$((18080 + n)) hs_port=$((18090 + n)) socks_port=$((18091 + n))
+part=${BOOT_TEST_PART:-}
 boot_timeout=${BOOT_TIMEOUT:-1200}
 
 last=0
@@ -66,17 +71,22 @@ fail() {
   exit 1
 }
 
+export MTOOLS_SKIP_CHECK=1
+if [ -n "$part" ]; then
+  # The disks as the first part left them.
+  cp --sparse=always --reflink=auto "$BOOT_TEST_BASE"/{stick.img,disk[1-6].img,vars.fd,key,key.pub} $work/
+else
 cp "$img" $work/stick.img
 truncate -s +2G $work/stick.img   # a real stick is larger than the image: it grows to fill it
 for d in 1 2 3 4; do truncate -s 1G $work/disk$d.img; done
 truncate -s 2G $work/disk5.img   # the cache needs over 1 GiB
 truncate -s 1G $work/disk6.img   # on USB Attached SCSI (uas), never used
 ssh-keygen -q -t ed25519 -N '' -f $work/key
-export MTOOLS_SKIP_CHECK=1
 mmd -i $work/stick.img@@1M ::/config/ssh 2> /dev/null || true
 mcopy -o -i $work/stick.img@@1M $work/key.pub ::/config/ssh/authorized_keys
-volume_id=$(minfo -i $work/stick.img@@1M | awk '/serial number/ {print $NF}')
 cp /usr/share/OVMF/OVMF_VARS_4M.fd $work/vars.fd
+fi
+volume_id=$(minfo -i $work/stick.img@@1M | awk '/serial number/ {print $NF}')
 
 # boot [DISK…]: boots with every disk but those named (1 to 5; the stick
 # is on port 5, disk 5 on port 6). Disk 6, on port 7, is an external disk
@@ -113,6 +123,7 @@ boot() {
     -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
     -chardev null,id=adapter -device usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on \
     -device i6300esb -action watchdog=reset \
+    "${more[@]}" \
     ${decoy:+-drive if=none,id=decoy,format=raw,file=$decoy -device ide-hd,drive=decoy,bus=ide.0,serial=DECOY} \
     -monitor unix:$work/monitor,server,nowait \
     -display none -serial file:$work/serial.log \
@@ -177,6 +188,403 @@ web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"
 check() { local what=$1; shift; if "$@"; then pass "$what"; else fail "$what"; fi; }
 disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
 
+# Posts to the web page, logged in.
+webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+# Logs in to the web page: a login does not last over a restart.
+weblogin() { web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > $work/login.json && grep -q csrf $work/login.json; }
+# Waits until the array is served.
+served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && return 0; sleep 3; done; return 1; }
+# The same, with its shares there too.
+mounted() { served && for i in $(seq 1 30); do on 'mountpoint -q /mnt/disk1 && mountpoint -q /mnt/disk2 && mountpoint -q /mnt/user/media' && return 0; sleep 2; done; return 1; }
+
+# The test has a first part, which sets the server up, and four more that go on
+# from there, each with a copy of its disks: side by side, as most of the time
+# is spent waiting, or one after another where there is little memory.
+# A disk missing at boot, a new stick, and a recovery drive.
+part_missing() {
+echo "== fourth boot, without disk 2"
+boot 3
+for i in $(seq 1 60); do on 'paritas status 2> /dev/null | grep -q "^held"' && break; sleep 5; done
+check "a disk missing at boot holds the array stopped" on 'paritas status | grep -q "^held .*Disk 2 was not found at boot"'
+check "and says so" on 'paritas notify list | grep -q "The array was not started"'
+check "started when asked, without it" on 'paritas start --force > /dev/null && paritas status | grep -q "disk 2 .*missing"'
+shutdown
+
+echo "== fifth boot, disk 2 still out"
+boot 3
+check "a disk already missing is neither waited nor held for" on 'for i in $(seq 1 20); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
+check "and the files are there" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+shutdown
+
+echo "== sixth boot: a new stick, its settings restored from the array"
+# As a stick written without settings: everything set is gone (SSH's
+# files stay, so the test can log in; the backup has them too).
+for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
+mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
+boot 3
+check "the new stick has none of the settings" on '! id tuser 2> /dev/null && test "$(hostname)" = paritas'
+check "the array is found and started all the same" on 'for i in $(seq 1 40); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
+check "the backups are found on the array's disks, and a restore offered" on 'sleep 3; paritas system stick | grep -q "no settings of its own yet" || { paritas system stick; find /boot/config -type f; false; }'
+check "the newest is restored" on 'paritas system restore --yes | grep -q "restored from /mnt/disk1/.paritas/stick-backups/stick-"'
+check "the settings are back on the stick" on 'test -s /boot/config/paritas/shares.json && grep -q tower /boot/config/hostname && grep -q ^tuser: /boot/config/users/passwd'
+check "and it is no longer offered" on '! paritas system stick | grep -q "no settings of its own"'
+shutdown
+boot 3
+for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && break; sleep 3; done
+check "after a restart, the host name is back" on 'test "$(hostname)" = tower'
+check "the user is back" on 'id tuser > /dev/null'
+check "the share and its file" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+check "the web password" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
+check "root's password" on 'paritas system show | grep -q "password set"'
+shutdown
+
+echo "== a recovery drive"
+# As Paritas Installer writes one: no settings, and a file asking for
+# them. It restores the newest backup and restarts, with nobody there.
+as_recovery_drive() {
+  for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
+  mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
+  : > $work/recover
+  mcopy -i $work/stick.img@@1M $work/recover ::/config/recover
+}
+restored() {
+  for i in $(seq 1 100); do
+    on 'grep -q tower /etc/hostname && test ! -e /boot/config/recover' 2> /dev/null && break
+    sleep 5
+  done
+  on 'test "$(hostname)" = tower && id tuser > /dev/null'
+}
+as_recovery_drive
+boot 3
+check "it restores the settings from the array and restarts by itself" restored
+check "once" on 'sleep 30; test "$(cut -d. -f1 /proc/uptime)" -gt 30 && test -s /boot/config/paritas/shares.json'
+shutdown
+# The server may have lost a disk with its stick: the array is then held
+# back for someone to start it, but the settings come back all the same.
+as_recovery_drive
+boot 1 3
+check "with an array disk missing too, the settings are restored" restored
+check "and the array waits for someone to start it" on 'for i in $(seq 1 60); do paritas status 2> /dev/null | grep -q "^held" && exit 0; sleep 4; done; paritas status; exit 1'
+check "nothing of the search is left mounted" on '! mount | grep -q /run/paritas/recover'
+shutdown
+}
+
+# Updates, a rollback, and systems that do not start.
+part_updates() {
+echo "== seventh boot: updates"
+boot
+check "the array is served" served
+check "the version running is shown" on 'paritas system update | grep -q "^running "'
+check "the disks' self-tests are scheduled" on 'paritas smart schedule --every 60 | grep -q "every 60 days" && ! paritas smart schedule --every 3 2> /dev/null && grep -q 60 /var/lib/paritas/self-tests.json'
+# A release list served here, as GitHub would serve it: a newer version,
+# and a test release newer still.
+cat > $work/list.sh << 'LIST'
+mkdir -p /tmp/rel /run/systemd/system/paritas.service.d
+entry() {
+  printf '{"tag_name":"v%s","prerelease":%s,"assets":[{"name":"paritas-%s.zip","browser_download_url":"https://example.com/z","size":1}]}' $1 $2 $1
+}
+echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
+systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
+printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
+  > /run/systemd/system/paritas.service.d/test.conf
+systemctl daemon-reload
+systemctl restart paritas
+LIST
+# Asked to stop while it is starting Docker, the server does not hold the
+# stop up (systemd starts nothing ordered after it meanwhile).
+check "stopping right after a start is quick" on 't=$(date +%s); systemctl restart paritas; sleep 3; systemctl restart paritas; sleep 1; systemctl restart paritas; t=$(($(date +%s) - t)); echo "$t s"; test $t -lt 100'
+on 'cat > /tmp/list.sh && bash /tmp/list.sh' < $work/list.sh
+told='paritas notify list | grep -c "Paritas 9.9.9 is available"'
+check "a new release is told of, a test release not" on "for i in \$(seq 1 30); do test \$($told) = 1 && break; sleep 2; done; test \$($told) = 1 && ! paritas notify list | grep -q '10.0.0-rc.1'"
+# (More starts than systemd allows a service that keeps failing.)
+on 'systemctl reset-failed paritas; systemctl restart paritas'
+check "once" on "sleep 20; test \$($told) = 1"
+on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl reset-failed paritas; systemctl restart paritas'
+check "the array is served again" served
+on 'cat > /root/release.zip' < "$zip"
+# A release with a file changed is refused, before the stick changes. It
+# is made here: the image has no Python.
+python3 - "$zip" "$work/bad.zip" << 'PYTHON'
+import sys, zipfile
+src = zipfile.ZipFile(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as dst:
+    for info in src.infolist():
+        data = src.read(info.filename)
+        if info.filename.endswith("/paritas/version"):
+            data = b"6.6.6\n"
+        dst.writestr(info, data)
+PYTHON
+on 'cat > /root/bad.zip' < "$work/bad.zip"
+check "a changed release is refused" on 'paritas system update install --file /root/bad.zip 2>&1 | grep -q "does not match its checksum"'
+check "and nothing on the stick changed" on 'rm /root/bad.zip; test ! -e /boot/paritas.new && test ! -e /boot/paritas.previous'
+check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+web /api/login -c $work/other -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > /dev/null
+webpost /api/password '{"current":"web test pass","new":"another test pass"}' > $work/changed.json
+check "changing the web password on the page ends other logins, not this one" eval "grep -q 'every other login ended' $work/changed.json && web /api/status -b $work/other | grep -q 'log in first' && web /api/status -b $work/cookies | grep -q running"
+webpost /api/password '{"current":"another test pass","new":"web test pass"}' > /dev/null
+web /api/update/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $csrf" -H 'Content-Type: application/zip' --data-binary @$zip > $work/upload.json || true
+check "a release uploaded on the web page is taken" eval "grep -q installing $work/upload.json || { cat $work/upload.json; false; }"
+check "and installed" on 'for i in $(seq 1 150); do paritas system update | grep -q "^last .* done" && exit 0; sleep 2; done; paritas system update; exit 1'
+check "the version running is kept, the new one marked for a try" on 'test -f /boot/paritas.previous/version && test -f /boot/paritas/SHA256SUMS.minisig && grep -q "^paritas_trial=1" /boot/EFI/paritas/grubenv'
+check "the upload is gone from memory" on 'test ! -e /var/cache/paritas-web/upload.zip'
+check "the boot menu is the release's" on 'cmp /boot/EFI/debian/grub.cfg /boot/paritas/EFI/debian/grub.cfg'
+shutdown
+boot
+check "the installed package is there after the update" on 'iperf3 --version | grep -q "^iperf 3" && paritas package list | grep "^iperf3 " | grep -qv "not "'
+check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
+check "the watchdog was armed for its try, and stopped once it was up" on 'for i in $(seq 1 20); do journalctl -b -u paritas-trial-watchdog > /tmp/watchdog; grep -q "watchdog armed" /tmp/watchdog && grep -q "watchdog stopped" /tmp/watchdog && exit 0; sleep 1; done; cat /tmp/watchdog; exit 1'
+check "and it does not fire afterwards" on 'sleep 45; test "$(cut -d. -f1 /proc/uptime)" -gt 45'
+check "it says so" on 'paritas notify list | grep -q "Paritas was updated to"'
+check "the previous version is kept" on 'paritas system update | grep -q "kept on the stick to start instead"'
+check "the array is served" served
+on 'touch /boot/paritas.previous/marker'
+check "a rollback makes the previous version the one that starts" on 'paritas system update rollback | grep -q "starts now" && test -f /boot/paritas/marker && test ! -e /boot/paritas.previous/marker'
+check "and back again" on 'paritas system update rollback > /dev/null && test -f /boot/paritas.previous/marker && rm /boot/paritas.previous/marker'
+
+echo "== a new system that does not start"
+on 'cat > /root/release.zip' < "$zip"
+check "another update is installed" on 'paritas system update install --file /root/release.zip 2>&1 | tail -1 | grep -q "is on the stick"'
+# As a release whose system cannot start: its initramfs cut short, so the
+# kernel panics (and restarts, panic=30).
+on 'truncate -s 4096 /boot/paritas/initrd.img && sync'
+shutdown
+boot
+check "the previous version was started instead, and put back in its place" on 'grep -q "live-media-path=/paritas.previous" /proc/cmdline && test "$(stat -c %s /boot/paritas/initrd.img)" -gt 1000000 && test ! -e /boot/paritas.previous && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
+check "with an alert" on 'paritas notify list | grep -q "did not start"'
+check "the array is served" served
+shutdown
+boot
+check "it starts as before" on 'grep -q "live-media-path=/paritas " /proc/cmdline'
+check "the array is served" served
+check "no watchdog outside a new version's try" on '! journalctl -b -u paritas-trial-watchdog | grep -q armed'
+# A new system that hangs during its try (here, the watchdog's script on a
+# made-up try, with a short limit): the watchdog restarts the board.
+on 'printf "paritas_trial=2\n" > /tmp/trying && systemd-run --unit=hang-test /usr/local/lib/paritas/trial-watchdog /tmp/trying 10' > /dev/null
+gone=no
+for i in $(seq 1 30); do on true 2> /dev/null || { gone=yes; break; }; sleep 3; done
+[ $gone = yes ] && pass "a system that hangs during its try is restarted by the watchdog" \
+  || fail "the watchdog did not restart the system"
+started=$SECONDS
+until on true 2> /dev/null; do
+  [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after the watchdog's restart"
+  sleep 5
+done
+check "and it starts again" on 'test "$(cut -d. -f1 /proc/uptime)" -lt 600'
+check "the array is served" served
+}
+
+# Disks taken out, damaged, changed for larger ones; a UPS.
+part_disks() {
+# Disk 2 is missing from here on: what is written to it is held by parity
+# alone.
+boot 3
+for i in $(seq 1 60); do on 'paritas status 2> /dev/null | grep -q "^held"' && break; sleep 5; done
+on 'paritas start --force > /dev/null'
+mounted || fail "the array is not served without disk 2"
+echo "== disks are taken out of the array"
+check "files on a disk that is missing" on 'mkdir -p /mnt/disk2/media/only && head -c 30M /dev/urandom > /mnt/disk2/media/only/parity.bin && sync && cd /mnt/user/media && find . -type f | sort | xargs -d "\n" sha256sum > /tmp/media.sum && grep -q only/parity.bin /tmp/media.sum'
+check "a disk that was not emptied stays" on '! paritas remove disk2 --yes > /tmp/out 2>&1 && grep -q "was not emptied" /tmp/out && findmnt /mnt/disk2 > /dev/null || { cat /tmp/out; false; }'
+check "the missing disk is emptied from parity" on 'paritas empty plan disk2 && paritas empty start && for i in $(seq 1 90); do paritas empty show | grep -q "^Disk 2 is empty" && exit 0; sleep 1; done; paritas empty show; exit 1'
+check "its files are on another disk, the same" on 'test -f /mnt/disk1/media/only/parity.bin && cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum'
+gone='for i in $(seq 1 120); do paritas status | grep -q "disk $n" || exit 0; sleep 2; done; paritas status; exit 1'
+check "it is taken out" on 'n=2; paritas remove disk2 --yes | grep -q "being taken out" && ! findmnt /mnt/disk2 > /dev/null && '"$gone"
+check "and told" on 'for i in $(seq 1 30); do paritas notify list | grep -q "Disk 2 was taken out of the array" && exit 0; sleep 1; done; paritas notify list; exit 1'
+check "a disk that is there is taken out too, holding nothing" on 'n=3; paritas remove disk3 --yes | grep -q "being taken out" && '"$gone"
+check "the last one stays" on '! paritas remove disk1 --with-files --yes > /tmp/out 2>&1 && grep -q "only data disk" /tmp/out && findmnt /mnt/disk1 > /dev/null || { cat /tmp/out; false; }'
+check "parity agrees" on 'before=$(paritas status | grep "^check"); paritas check > /dev/null; for i in $(seq 1 120); do now=$(paritas status | grep "^check  *last") && [ "$now" != "$before" ] && break; sleep 2; done; echo "$now" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
+check "the array starts with what is left" on 'systemctl reset-failed paritas; paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "served by process" && break; sleep 2; done; ! paritas status | grep -qE "disk [23]|missing" && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && break; sleep 1; done; cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum || { paritas status; false; }'
+# An older boot drive left plugged in, which is found before the stick: a
+# system of its own, that says so.
+mkdir -p $work/decoy/root $work/decoy/fs
+touch $work/decoy/root/decoy
+mcopy -n -i $work/stick.img@@1M ::/paritas/filesystem.squashfs $work/decoy/fs/
+mksquashfs $work/decoy/root $work/decoy/fs/filesystem.squashfs -quiet -no-progress -no-recovery > /dev/null
+shutdown
+decoy=$work/decoy.img
+truncate -s 1G $decoy
+printf 'label: gpt\nstart=2048, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q $decoy
+mkfs.vfat -F 32 -n PARITAS --offset 2048 $decoy $((1022 * 1024)) > /dev/null
+mmd -i $decoy@@1M ::/paritas ::/config
+mcopy -i $decoy@@1M $work/decoy/fs/filesystem.squashfs ::/paritas/
+echo 0.0.9 | mcopy -i $decoy@@1M - ::/paritas/version
+rm -r $work/decoy
+boot 3
+check "with an older boot drive plugged in too, the system comes from the stick it started from" on 'test $(blkid -t LABEL=PARITAS -o device | wc -l) = 2 && ! test -e /decoy && grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && test "$(lsblk -no SERIAL /dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /boot)))" = PARITASSTICK'
+check "what the stick refuses to answer was never taken for I/O errors" on '! paritas notify list | grep -q "I/O error"'
+check "and nothing is told of another" on '! paritas notify list | grep -q "came from another drive"'
+
+echo "== silent damage"
+# One byte of a file is changed on its disk, below the array: nobody wrote
+# to the file, so nothing but a check can know.
+check "the checksums of the files are taken" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*new or changed, 0 damaged" && break; sleep 2; done; paritas checksums show; f=$(ls /mnt/disk*/media/silent.bin | head -1); grep -q " media/silent.bin$" "${f%/media/silent.bin}/.paritas/checksums"'
+# damage BYTE: writes BYTE at a place in the file, with the array stopped.
+damage() {
+  on 'if ! [ -e /run/silent-at ]; then
+      f=$(ls /mnt/disk*/media/silent.bin | head -1); echo "$f" > /run/silent-file
+      n=$(echo "$f" | grep -o "[0-9]*" | head -1); paritas status | grep "^ *disk $n " | grep -o "/dev/sd[a-z]*" | head -1 > /run/silent-disk
+      echo $(($(xfs_io -r -c fiemap "$f" | sed -n "s/.*: \([0-9]*\)\.\.[0-9]*$/\1/p" | head -1) * 512)) > /run/silent-at
+    fi
+    paritas stop > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/disk1 || break; sleep 1; done
+    p=$(cat /run/silent-disk)2; echo "one byte at $(cat /run/silent-at) of $p, for $(cat /run/silent-file)"
+    blockdev --setrw $p; printf '"$1"' | dd of=$p bs=1 seek=$(cat /run/silent-at) conv=notrunc status=none; sync; blockdev --setro $p; paritas start > /dev/null'
+}
+damage X
+check "a parity check names the file" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && paritas status | grep -q "damaged: " && break; sleep 2; done; paritas status | grep -A3 "^check"; paritas status | grep -qF "may be damaged: $(cat /run/silent-file)" && ! paritas status | grep -q "not known on"'
+check "and its notification does" on 'for i in $(seq 1 10); do paritas notify list | grep -qF "$(cat /run/silent-file)" && break; sleep 1; done; paritas notify list | grep -qF "$(cat /run/silent-file)"'
+check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
+check "the web page shows both" eval "weblogin && web /api/checksums -b $work/cookies | grep -q 'silent.bin' && web /api/status -b $work/cookies | grep -q 'silent.bin'"
+damage S
+check "put right, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
+check "and parity agrees again" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; exit 1'
+
+echo "== larger disks"
+# The array's disks are 1 GiB. Two larger ones are plugged in, on the spare
+# USB controller: parity first, then a data disk, with files written all the
+# while.
+for n in 7 8; do
+  truncate -s $((n - 4))G $work/disk$n.img
+  monitor "drive_add 0 if=none,id=d$n,format=raw,file=$work/disk$n.img"
+  monitor "device_add usb-storage,id=big$n,bus=spareusb.0,port=$((n - 6)),drive=d$n,serial=DISK$n"
+  more+=(-drive if=none,id=d$n,format=raw,file=$work/disk$n.img
+    -device usb-storage,bus=spareusb.0,port=$((n - 6)),drive=d$n,serial=DISK$n)
+done
+check "two larger disks are plugged in" on 'for i in $(seq 1 30); do ls /dev/disk/by-id/ | grep -q "DISK7-0:0$" && ls /dev/disk/by-id/ | grep -q "DISK8-0:0$" && exit 0; sleep 1; done; lsusb; exit 1'
+big=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
+on 'find /mnt/user/media -type f -name "*.bin" -exec sha256sum {} + > /run/before.sums; touch /run/writing
+  cat > /run/writer <<"END"
+n=0
+while [ -e /run/writing ]; do n=$((n + 1)); head -c 300K /dev/urandom > /mnt/user/media/live-$((n % 40)); sleep 0.05; done
+END
+  nohup sh /run/writer > /dev/null 2>&1 &'
+# changed MEMBER: waits for the change, and that nothing was unprotected.
+cat > $work/changed << 'END'
+for i in $(seq 1 600); do
+  s=$(paritas status)
+  echo "$s" | grep -q "^health .*survive 1 more" || { echo "$s"; exit 1; }
+  echo "$s" | grep -q "^changing" || break
+  sleep 0.3
+done
+paritas notify list | grep -q "$1 is on its new disk"
+END
+sshed 'cat > /run/changed' < $work/changed
+check "a smaller disk is refused, and one that is not blank" on '! paritas swap P '${big}6-0:0' --erase 2> /dev/null; ! paritas swap P /dev/sd_none 2> /dev/null'
+check "parity is changed for a larger disk, protected all the while" on 'paritas swap P '${big}7-0:0' | grep -q "being copied" && bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 3\.0 GiB  active"'
+check "a data disk too" on 'n=$(paritas status | sed -n "s/^ *disk \([0-9]\) .* active.*/\1/p" | head -1); echo $n > /run/changed-disk; paritas swap disk$n '${big}8-0:0' > /dev/null && bash /run/changed "Disk $n" && paritas status | grep -E "^ *disk $n .* [23]\.[0-9] GiB  active"'
+check "its room is there once the array was started again" on 'rm /run/writing; sleep 1; n=$(cat /run/changed-disk); paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n || break; sleep 1; done; paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n && mountpoint -q /mnt/user/media && break; sleep 1; done; df -h /mnt/disk$n; test $(df --output=size -B1M /mnt/disk$n | tail -1) -gt 2000'
+check "the files are as they were" on 'sha256sum --quiet -c /run/before.sums'
+check "and parity agrees with all of it" on 'paritas check > /dev/null; for i in $(seq 1 240); do paritas status | grep -q "^check  *last finished just now: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
+
+echo "== a UPS"
+# There is none on USB here: NUT's own simulated one stands in, first on
+# "another computer" (another NUT server, here), then for the one on USB.
+check "without a UPS, turning it on says so, and stays off" on 'paritas ups on 2>&1 | grep -q "no UPS was found on USB" && paritas ups show | grep -q "^ups  *off" && ! test -s /boot/config/paritas/ups.json'
+on 'mkdir -p /run/xups/conf && cd /run/xups/conf && printf "[rack]\ndriver = dummy-ups\nport = rack.dev\n" > ups.conf && echo "LISTEN 127.0.0.1 3500" > upsd.conf && echo "#" > upsd.users
+  printf "ups.mfr: Test\nups.model: Dummy 900\nups.status: OL\nbattery.charge: 100\nbattery.runtime: 1800\nups.load: 21\n" > rack.dev
+  for c in "dummy-ups -a rack" upsd; do systemd-run -q --setenv=NUT_CONFPATH=/run/xups/conf --setenv=NUT_STATEPATH=/run/xups /usr/lib/nut/$c -F -u root; sleep 2; done'
+check "one on another computer is watched" on 'paritas ups on --from rack@127.0.0.1:3500 | grep -q "Test Dummy 900 is watched" && paritas ups show | grep -q "the power is on"'
+check "one there is not is told, and the other stays" on 'paritas ups on --from none@127.0.0.1:3500 2>&1 | grep -q "no UPS named none" && paritas ups show | grep -q "the power is on"'
+check "the web page shows it" eval "weblogin && web /api/ups -b $work/cookies | grep -q '\"model\":\"Test Dummy 900\"'"
+check "a power cut is told, and does not stop the server" on 'sed -i "s/OL/OB/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "on battery" && paritas notify list | grep -q "The power is out"'
+check "and its end" on 'sed -i "s/OB/OL/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "the power is on" && paritas notify list | grep -q "The power is back"'
+check "the programs for one on USB run, answering here only" on 'paritas ups off > /dev/null && systemctl stop paritas && sed -i "s/\"enabled\": false/\"enabled\": true, \"found\": {\"driver\":\"dummy-ups\",\"vendor\":\"\",\"product\":\"\"}/; s/\"source\": \"network\"/\"source\": \"usb\"/" /boot/config/paritas/ups.json && rm -f /boot/config/paritas/ups.json.tmp && mkdir -p /run/paritas/ups && cp /run/xups/conf/rack.dev /run/paritas/ups/auto && systemctl start paritas && sleep 14 && paritas ups show | grep -q "the power is on" && ss -ltn | grep -q "127.0.0.1:3493" && ! ss -ltn | grep -qE "(0.0.0.0|\*|\[::\]):3493"'
+check "in a sandbox" on 'systemctl show -p CapabilityBoundingSet --value paritas-ups-driver | grep -qx "cap_setgid cap_setuid" && systemctl show -p DevicePolicy --value paritas-ups-driver | grep -qx closed'
+check "its package stays while it is watched" on '! paritas package remove nut 2> /dev/null'
+check "with the array started" on 'paritas status | grep -q "^health"'
+# The battery nears its end: the server stops the array and turns off.
+on 'sed -i "s/OL/OB LB/" /run/paritas/ups/auto'
+for i in $(seq 1 90); do kill -0 $qemu 2> /dev/null || { qemu=; break; }; sleep 2; done
+check "with its battery nearly empty, the server turns itself off" test -z "$qemu"
+boot 3
+check "having told why, and stopped the array cleanly" on 'paritas notify list | grep -q "shutting down: the power is out" && ! journalctl -b -u paritas | grep -qi "not stopped cleanly"'
+check "it is watched again after the start" on 'systemctl is-active -q paritas-ups-driver paritas-ups || systemctl is-active -q paritas-ups; paritas ups show | grep -q "shuts down at 40% charge"'
+shutdown
+}
+
+# Virtual machines.
+part_machines() {
+boot
+weblogin
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+mounted || fail "the array is not served"
+echo "== virtual machines"
+check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
+check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
+check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"nics\":[{\"network\":\"private\"}],\"autostart\":true}}' | grep -q 'is made'"
+check "its disk takes no space yet" on 'f=/mnt/disk1/vms/probe/disk.qcow2; qemu-img info $f | grep -q "virtual size: 8 GiB" && test $(du -k $f | cut -f1) -lt 2048'
+check "it starts, in a unit of its own" on 'paritas vm start probe && systemctl is-active -q paritas-vm-probe.service && ! systemctl status paritas.service | grep -q qemu-system'
+check "with next to nothing of the system" on 'p=$(systemctl show -P MainPID paritas-vm-probe.service) && grep -q "^CapEff:.*0000000000000002$" /proc/$p/status && ! nsenter -t $p -m sh -c "touch /etc/probe" 2> /dev/null'
+# Its BIOS finds nothing on the disk and starts from the network: that is
+# enough of a guest to ask for an address.
+check "it gets an address on the private network, which the server knows" on 'for i in $(seq 1 90); do paritas vm list | grep -qE "^probe: running.* at 192\.168\.122\.[0-9]+" && exit 0; sleep 2; done; paritas vm list; ip neigh; networkctl status pvm0 --no-pager; exit 1'
+check "the private network's traffic is let through beside Docker" on 'iptables -S FORWARD | grep -q -- "-i pvm0 -j ACCEPT"'
+check "the server's own network is as it was" on 'paritas system show | grep -q enp0s3 && ! paritas system show | grep -q pvm && networkctl is-online 2> /dev/null; ip -4 route show default | grep -q enp0s3'
+screen=$(webpost /api/vms/screen '{"name":"probe"}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
+web "/api/console/output?id=$screen&from=0" -b $work/cookies --max-time 3 > $work/screen.bin || true
+check "its screen opens on the web page" eval "head -c 11 $work/screen.bin | grep -q 'RFB 003.008'"
+check "it is paused and goes on" on 'paritas vm pause probe && paritas vm list | grep -q "^probe: paused" && paritas vm resume probe && paritas vm list | grep -q "^probe: running"'
+check "it cannot be changed or removed while it runs" on '! paritas vm set probe --cpus 1 2> /dev/null && ! paritas vm remove probe 2> /dev/null'
+check "its power is cut" on 'paritas vm force-off probe && ! systemctl is-active -q paritas-vm-probe.service && ! ip -br link | grep -q "^pvmt"'
+# A serial adapter in the test machine's last USB port, given to a machine:
+# QEMU holds its node open then, and the server's own driver lets go of it.
+has='ls -l /proc/$(systemctl show -P MainPID paritas-vm-probe.service)/fd 2> /dev/null | grep -o "/dev/bus/usb/[0-9/]*"'
+driver='for d in /sys/bus/usb/devices/*; do [ "$(cat $d/serial 2> /dev/null)" = ZIG1 ] && basename "$(readlink -f $d/*:1.0/driver)"; done'
+check "USB devices to give are listed, no disks or hubs among them" on 'paritas vm usb > /tmp/usb && grep -q "^0403:6001 .*serial ZIG1" /tmp/usb && ! grep -qiE "disk|hub|PARITASSTICK" /tmp/usb || { cat /tmp/usb; false; }'
+check "the server has a driver for one" on "for i in \$(seq 1 10); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
+check "it is given to a machine" on "paritas vm set probe --usb ZIG1 > /dev/null && paritas vm start probe && for i in \$(seq 1 20); do $has > /tmp/held && test \"\$($driver)\" != ftdi_sio && exit 0; sleep 1; done; $driver; journalctl -u paritas-vm-probe -n 20 --no-pager; exit 1"
+check "and nothing else on USB" on 'systemctl show -p DeviceAllow paritas-vm-probe.service | grep -o "/dev/bus/usb/[0-9/]*" | sort -u > /tmp/allow; cmp /tmp/allow /tmp/held || { cat /tmp/allow /tmp/held; false; }'
+monitor "device_del adapter"
+check "pulled out, the machine goes on without it" on 'for i in $(seq 1 20); do journalctl -u paritas -b | grep -q "probe lost its USB device" && break; sleep 1; done; journalctl -u paritas -b | grep -q "probe lost its USB device" && paritas vm list | grep -q "^probe: running"'
+monitor "device_add usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on"
+check "plugged in again, it has it again, by its new node" on "for i in \$(seq 1 30); do $has > /tmp/now && ! cmp -s /tmp/now /tmp/held && exit 0; sleep 1; done; cat /tmp/held /tmp/now; journalctl -u paritas -n 20 --no-pager; exit 1"
+check "the server has it back once the machine is off" on "paritas vm force-off probe > /dev/null && for i in \$(seq 1 20); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
+check "it is taken from it" on 'paritas vm set probe --usb none > /dev/null && ! grep -q ZIG1 /boot/config/paritas/vms/probe.json'
+check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
+check "one has several network cards: on a VLAN, a trunk, and private" on 'paritas vm create cards --bios --disk 1 --memory 64 --cpus 1 --network lan,vlan=30 --network lan,trunk,model=intel --network private > /dev/null && paritas vm start cards && ip -d link show enp0s3.30 | grep -q "vlan protocol 802.1Q id 30" && [ $(ip -br link | grep -cE "^pvml.*@enp0s3(\.30)?@?") = 2 ] && ip -br link | grep -q "^pvml.*@enp0s3.30" && ip -br link | grep -q "^pvmt.*2 " && ip -d link show enp0s3 | grep -q PROMISC && paritas vm list | grep -A3 "^cards" | grep -q "now through enp0s3.30"'
+check "and its links go with it" on 'paritas vm force-off cards && paritas vm remove cards --delete-disk > /dev/null; ip -br link; ! ip -br link | grep -q "^pvml"'
+check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
+# The disc for Windows is 837 MiB, and the test has no internet: a small
+# file in its place.
+on 'd=/mnt/disk1/vms/.guest-tools; mkdir -p $d && head -c 1M /dev/zero > $d/virtio-win-0.1.302.iso; paritas vm create win --os windows --disk 1 --memory 128 --cpus 1 --network none' > /dev/null
+check "the guest tools' disc goes in a running Windows machine's CD drive" on '! paritas vm tools win 2> /dev/null && paritas vm start win && paritas vm tools win && paritas vm list | grep -A3 "^win: running" | grep -q "disc is in its CD drive"'
+check "and out again" on 'paritas vm tools win --eject && ! paritas vm list | grep -q "disc is in its CD drive"; r=$?; paritas vm force-off win > /dev/null; paritas vm remove win --delete-disk > /dev/null; rm -r /mnt/disk1/vms/.guest-tools; exit $r'
+check "for Linux, the commands are given" on 'paritas vm tools probe | grep -q "apt-get install -y qemu-guest-agent"'
+spare='s=$(paritas vm pci | sed -n "s/^\(0000:[0-9a-f:.]*\)  .*(1b36:000d)$/\1/p" | while read -r x; do paritas vm pci | grep -A3 "^$x" | sed 1d | sed "/^0000/,\$d" | grep -q "stays with" || echo "$x"; done)'
+check "PCI devices to give are listed: not the disks' controller, nor the only way onto the network" on "$spare; test \$(echo \"\$s\" | grep -c 0000) = 1 && paritas vm pci | grep -q 'disks are behind it' && paritas vm pci | grep -q 'only way onto the network' || { paritas vm pci; ip -br address; false; }"
+check "the array's disks cannot be given by hand" on 'x=$(paritas vm pci | grep -B3 "disks are behind it" | grep -o "^0000:[0-9a-f:.]*" | head -1); ! paritas vm set probe --pci "$x" 2> /dev/null'
+check "a PCI device is given to a machine" on "$spare; paritas vm set probe --pci \$s > /dev/null && paritas vm start probe && basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q vfio-pci && paritas vm list | grep -q '^probe: running'"
+check "in a sandbox that opens that one alone" on 'a=$(systemctl show -P DeviceAllow paritas-vm-probe.service); test "$(echo "$a" | grep -oE "/dev/vfio/[0-9]+" | sort -u | wc -l)" = 1 && test "$(echo "$a" | grep -oE "/dev/vfio/[^ ;]+" | sort -u | wc -l)" = 2 || { echo "$a"; false; }'
+check "and the server has it back once the machine is off" on "$spare; paritas vm force-off probe; for i in \$(seq 1 20); do basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && break; sleep 1; done; basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && paritas vm set probe --pci none > /dev/null"
+check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
+
+check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
+check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
+check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
+check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
+check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
+check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
+# A stick written from the image file has a partition of the image's
+# size, too small for Docker's image: refused, and Docker stays where it
+# was. One written by paritas-usb (usb-tool-test.sh) fills a 16 GB stick:
+# Docker moves there.
+if [ "$(on 'df -B1 --output=avail /boot | tail -1')" -lt $((5 << 30)) ]; then
+  check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
+else
+  check "Docker's data moves to the boot USB stick, in an image of its own" on 'paritas docker enable --on usb | grep -q started && test -f /boot/docker.img && mountpoint -q /run/paritas/docker && docker info --format "{{.DockerRootDir}}" | grep -qx /run/paritas/docker/docker && paritas docker show | grep -q "^data on    the boot stick"'
+fi
+check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on auto | grep -q started && d=$(paritas docker show | sed -n "s/^data on    auto: disk \([0-9]\).*/\1/p") && test -n "$d" && grep -q "\"chosen\": $((d - 1))" /boot/config/paritas/docker.json && grep -q "/mnt/disk$d/.paritas/docker" /etc/docker/daemon.json'
+check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
+
+shutdown
+}
+
+if [ -n "$part" ]; then
+  "part_$part"
+  exit 0
+fi
+
 echo "== first boot"
 boot
 check "it is Paritas" on 'grep -q PARITAS_VERSION /etc/paritas-release'
@@ -215,12 +623,9 @@ check "the page asks for the first password" eval "web /api/session | grep -q '\
 # then the array.
 check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
 check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
-# Logs in to the web page: a login does not last over a restart.
-weblogin() { web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > $work/login.json && grep -q csrf $work/login.json; }
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 check "no array yet: the web page says so" eval "web /api/status -b $work/cookies | grep -q '\"running\":false'"
-webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
 console=$(webpost /api/console/open '{"cols":100,"rows":30}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
 check "the web page's Console opens" test -n "$console"
 webpost /api/console/input "{\"id\":\"$console\",\"data\":\"echo z=\$ZSH_VERSION u=\$(id -u); stty size; cat /proc/self/cgroup; tty\\r\"}" > /dev/null
@@ -264,10 +669,12 @@ check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 check "Samba has no default home or printer shares" on '! testparm -s 2> /dev/null | grep -q "^\[\(homes\|printers\|print.\)\]"'
+check "Samba reads its settings as they are meant" on '! testparm -s 2>&1 | grep -q "found in service section" && testparm -s 2> /dev/null | grep -q "server string = Paritas" && ! testparm -s 2> /dev/null | grep -qi "homes\|printers\]"'
 check "a guest is shown the share and no nobody" eval "smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|media|' && ! smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -qi '|nobody|'"
 check "a user has no share of their own by default" eval "! smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|tuser|'"
 check "giving each user a share of their own" on 'paritas user shares --in media > /dev/null && test -d /mnt/user/media/tuser && test "$(stat -c %U:%a /mnt/user/media/tuser)" = tuser:700'
 check "the user can write to it" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/tuser -c 'put /etc/hostname mine.txt'
+check "one with a name that is not known is refused, not made a guest" eval "! smbclient -p $smb_port -U 'somebody%x' //127.0.0.1/media -c ls > $work/smb.txt 2>&1 && grep -q LOGON_FAILURE $work/smb.txt"
 check "it is listed to them, not to a guest" eval "smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|tuser|' && ! smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -q '|tuser|'"
 check "and turning it off" on 'paritas user shares --off > /dev/null && ! grep -q "^\[tuser\]" /etc/samba/paritas-shares.conf && test -f /mnt/user/media/tuser/mine.txt'
 # The file browser, through the web server in its sandbox: the server
@@ -466,76 +873,6 @@ check "a connection is kept without its password" eval "webpost /api/transfers/s
 check "nothing of the transfers is left behind" on 'sleep 2; ! ls /run/paritas | grep -q transfer- && ! mount | grep -q /run/paritas/transfer && ! systemctl list-units --all | grep -q paritas-transfer && ! journalctl -b | grep -qE "x fer pass|user pass"'
 on 'systemctl stop xsmb; rm -r /run/xsmb; kill $(cat /run/xfer.pid); userdel -rf xfer 2> /dev/null; rm -r /run/xfer-key* /mnt/user/media/in /mnt/user/media/other.txt'
 
-echo "== virtual machines"
-check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
-check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
-check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"nics\":[{\"network\":\"private\"}],\"autostart\":true}}' | grep -q 'is made'"
-check "its disk takes no space yet" on 'f=/mnt/disk1/vms/probe/disk.qcow2; qemu-img info $f | grep -q "virtual size: 8 GiB" && test $(du -k $f | cut -f1) -lt 2048'
-check "it starts, in a unit of its own" on 'paritas vm start probe && systemctl is-active -q paritas-vm-probe.service && ! systemctl status paritas.service | grep -q qemu-system'
-check "with next to nothing of the system" on 'p=$(systemctl show -P MainPID paritas-vm-probe.service) && grep -q "^CapEff:.*0000000000000002$" /proc/$p/status && ! nsenter -t $p -m sh -c "touch /etc/probe" 2> /dev/null'
-# Its BIOS finds nothing on the disk and starts from the network: that is
-# enough of a guest to ask for an address.
-check "it gets an address on the private network, which the server knows" on 'for i in $(seq 1 90); do paritas vm list | grep -qE "^probe: running.* at 192\.168\.122\.[0-9]+" && exit 0; sleep 2; done; paritas vm list; ip neigh; networkctl status pvm0 --no-pager; exit 1'
-check "the private network's traffic is let through beside Docker" on 'iptables -S FORWARD | grep -q -- "-i pvm0 -j ACCEPT"'
-check "the server's own network is as it was" on 'paritas system show | grep -q enp0s3 && ! paritas system show | grep -q pvm && networkctl is-online 2> /dev/null; ip -4 route show default | grep -q enp0s3'
-screen=$(webpost /api/vms/screen '{"name":"probe"}' | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')
-web "/api/console/output?id=$screen&from=0" -b $work/cookies --max-time 3 > $work/screen.bin || true
-check "its screen opens on the web page" eval "head -c 11 $work/screen.bin | grep -q 'RFB 003.008'"
-check "it is paused and goes on" on 'paritas vm pause probe && paritas vm list | grep -q "^probe: paused" && paritas vm resume probe && paritas vm list | grep -q "^probe: running"'
-check "it cannot be changed or removed while it runs" on '! paritas vm set probe --cpus 1 2> /dev/null && ! paritas vm remove probe 2> /dev/null'
-check "its power is cut" on 'paritas vm force-off probe && ! systemctl is-active -q paritas-vm-probe.service && ! ip -br link | grep -q "^pvmt"'
-# A serial adapter in the test machine's last USB port, given to a machine:
-# QEMU holds its node open then, and the server's own driver lets go of it.
-has='ls -l /proc/$(systemctl show -P MainPID paritas-vm-probe.service)/fd 2> /dev/null | grep -o "/dev/bus/usb/[0-9/]*"'
-driver='for d in /sys/bus/usb/devices/*; do [ "$(cat $d/serial 2> /dev/null)" = ZIG1 ] && basename "$(readlink -f $d/*:1.0/driver)"; done'
-check "USB devices to give are listed, no disks or hubs among them" on 'paritas vm usb > /tmp/usb && grep -q "^0403:6001 .*serial ZIG1" /tmp/usb && ! grep -qiE "disk|hub|PARITASSTICK" /tmp/usb || { cat /tmp/usb; false; }'
-check "the server has a driver for one" on "for i in \$(seq 1 10); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
-check "it is given to a machine" on "paritas vm set probe --usb ZIG1 > /dev/null && paritas vm start probe && for i in \$(seq 1 20); do $has > /tmp/held && test \"\$($driver)\" != ftdi_sio && exit 0; sleep 1; done; $driver; journalctl -u paritas-vm-probe -n 20 --no-pager; exit 1"
-check "and nothing else on USB" on 'systemctl show -p DeviceAllow paritas-vm-probe.service | grep -o "/dev/bus/usb/[0-9/]*" | sort -u > /tmp/allow; cmp /tmp/allow /tmp/held || { cat /tmp/allow /tmp/held; false; }'
-monitor "device_del adapter"
-check "pulled out, the machine goes on without it" on 'for i in $(seq 1 20); do journalctl -u paritas -b | grep -q "probe lost its USB device" && break; sleep 1; done; journalctl -u paritas -b | grep -q "probe lost its USB device" && paritas vm list | grep -q "^probe: running"'
-monitor "device_add usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on"
-check "plugged in again, it has it again, by its new node" on "for i in \$(seq 1 30); do $has > /tmp/now && ! cmp -s /tmp/now /tmp/held && exit 0; sleep 1; done; cat /tmp/held /tmp/now; journalctl -u paritas -n 20 --no-pager; exit 1"
-check "the server has it back once the machine is off" on "paritas vm force-off probe > /dev/null && for i in \$(seq 1 20); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
-check "it is taken from it" on 'paritas vm set probe --usb none > /dev/null && ! grep -q ZIG1 /boot/config/paritas/vms/probe.json'
-check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
-check "one has several network cards: on a VLAN, a trunk, and private" on 'paritas vm create cards --bios --disk 1 --memory 64 --cpus 1 --network lan,vlan=30 --network lan,trunk,model=intel --network private > /dev/null && paritas vm start cards && ip -d link show enp0s3.30 | grep -q "vlan protocol 802.1Q id 30" && [ $(ip -br link | grep -cE "^pvml.*@enp0s3(\.30)?@?") = 2 ] && ip -br link | grep -q "^pvml.*@enp0s3.30" && ip -br link | grep -q "^pvmt.*2 " && ip -d link show enp0s3 | grep -q PROMISC && paritas vm list | grep -A3 "^cards" | grep -q "now through enp0s3.30"'
-check "and its links go with it" on 'paritas vm force-off cards && paritas vm remove cards --delete-disk > /dev/null; ip -br link; ! ip -br link | grep -q "^pvml"'
-check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
-# The disc for Windows is 837 MiB, and the test has no internet: a small
-# file in its place.
-on 'd=/mnt/disk1/vms/.guest-tools; mkdir -p $d && head -c 1M /dev/zero > $d/virtio-win-0.1.302.iso; paritas vm create win --os windows --disk 1 --memory 128 --cpus 1 --network none' > /dev/null
-check "the guest tools' disc goes in a running Windows machine's CD drive" on '! paritas vm tools win 2> /dev/null && paritas vm start win && paritas vm tools win && paritas vm list | grep -A3 "^win: running" | grep -q "disc is in its CD drive"'
-check "and out again" on 'paritas vm tools win --eject && ! paritas vm list | grep -q "disc is in its CD drive"; r=$?; paritas vm force-off win > /dev/null; paritas vm remove win --delete-disk > /dev/null; rm -r /mnt/disk1/vms/.guest-tools; exit $r'
-check "for Linux, the commands are given" on 'paritas vm tools probe | grep -q "apt-get install -y qemu-guest-agent"'
-spare='s=$(paritas vm pci | sed -n "s/^\(0000:[0-9a-f:.]*\)  .*(1b36:000d)$/\1/p" | while read -r x; do paritas vm pci | grep -A3 "^$x" | sed 1d | sed "/^0000/,\$d" | grep -q "stays with" || echo "$x"; done)'
-check "PCI devices to give are listed: not the disks' controller, nor the only way onto the network" on "$spare; test \$(echo \"\$s\" | grep -c 0000) = 1 && paritas vm pci | grep -q 'disks are behind it' && paritas vm pci | grep -q 'only way onto the network' || { paritas vm pci; ip -br address; false; }"
-check "the array's disks cannot be given by hand" on 'x=$(paritas vm pci | grep -B3 "disks are behind it" | grep -o "^0000:[0-9a-f:.]*" | head -1); ! paritas vm set probe --pci "$x" 2> /dev/null'
-check "a PCI device is given to a machine" on "$spare; paritas vm set probe --pci \$s > /dev/null && paritas vm start probe && basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q vfio-pci && paritas vm list | grep -q '^probe: running'"
-check "in a sandbox that opens that one alone" on 'a=$(systemctl show -P DeviceAllow paritas-vm-probe.service); test "$(echo "$a" | grep -oE "/dev/vfio/[0-9]+" | sort -u | wc -l)" = 1 && test "$(echo "$a" | grep -oE "/dev/vfio/[^ ;]+" | sort -u | wc -l)" = 2 || { echo "$a"; false; }'
-check "and the server has it back once the machine is off" on "$spare; paritas vm force-off probe; for i in \$(seq 1 20); do basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && break; sleep 1; done; basename \$(readlink /sys/bus/pci/devices/\$s/driver) | grep -q xhci && paritas vm set probe --pci none > /dev/null"
-check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
-
-check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
-check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
-check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
-check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
-check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
-check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
-check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
-# A stick written from the image file has a partition of the image's
-# size, too small for Docker's image: refused, and Docker stays where it
-# was. One written by paritas-usb (usb-tool-test.sh) fills a 16 GB stick:
-# Docker moves there.
-if [ "$(on 'df -B1 --output=avail /boot | tail -1')" -lt $((5 << 30)) ]; then
-  check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
-else
-  check "Docker's data moves to the boot USB stick, in an image of its own" on 'paritas docker enable --on usb | grep -q started && test -f /boot/docker.img && mountpoint -q /run/paritas/docker && docker info --format "{{.DockerRootDir}}" | grep -qx /run/paritas/docker/docker && paritas docker show | grep -q "^data on    the boot stick"'
-fi
-check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on auto | grep -q started && d=$(paritas docker show | sed -n "s/^data on    auto: disk \([0-9]\).*/\1/p") && test -n "$d" && grep -q "\"chosen\": $((d - 1))" /boot/config/paritas/docker.json && grep -q "/mnt/disk$d/.paritas/docker" /etc/docker/daemon.json'
-check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
-check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
-
 echo "== Cache"
 d5dev=$(on "readlink -f $(disk DISK5)")
 check "a disk of the array is refused as the cache" eval "webpost /api/cache '{\"disk\":\"$d2dev\",\"erase\":true}' | grep -q error"
@@ -669,255 +1006,30 @@ check "the web page gives them to download" eval "web /api/login -c $work/cookie
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown
 
-echo "== fourth boot, without disk 2"
-boot 3
-for i in $(seq 1 60); do on 'paritas status 2> /dev/null | grep -q "^held"' && break; sleep 5; done
-check "a disk missing at boot holds the array stopped" on 'paritas status | grep -q "^held .*Disk 2 was not found at boot"'
-check "and says so" on 'paritas notify list | grep -q "The array was not started"'
-check "started when asked, without it" on 'paritas start --force > /dev/null && paritas status | grep -q "disk 2 .*missing"'
-shutdown
-
-echo "== fifth boot, disk 2 still out"
-boot 3
-check "a disk already missing is neither waited nor held for" on 'for i in $(seq 1 20); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
-check "and the files are there" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
-shutdown
-
-echo "== sixth boot: a new stick, its settings restored from the array"
-# As a stick written without settings: everything set is gone (SSH's
-# files stay, so the test can log in; the backup has them too).
-for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
-mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
-boot 3
-check "the new stick has none of the settings" on '! id tuser 2> /dev/null && test "$(hostname)" = paritas'
-check "the array is found and started all the same" on 'for i in $(seq 1 40); do paritas status 2> /dev/null | grep -q "served by process" && exit 0; sleep 3; done; exit 1'
-check "the backups are found on the array's disks, and a restore offered" on 'sleep 3; paritas system stick | grep -q "no settings of its own yet" || { paritas system stick; find /boot/config -type f; false; }'
-check "the newest is restored" on 'paritas system restore --yes | grep -q "restored from /mnt/disk1/.paritas/stick-backups/stick-"'
-check "the settings are back on the stick" on 'test -s /boot/config/paritas/shares.json && grep -q tower /boot/config/hostname && grep -q ^tuser: /boot/config/users/passwd'
-check "and it is no longer offered" on '! paritas system stick | grep -q "no settings of its own"'
-shutdown
-boot 3
-for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && break; sleep 3; done
-check "after a restart, the host name is back" on 'test "$(hostname)" = tower'
-check "the user is back" on 'id tuser > /dev/null'
-check "the share and its file" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
-check "the web password" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
-check "root's password" on 'paritas system show | grep -q "password set"'
-shutdown
-
-echo "== a recovery drive"
-# As Paritas Installer writes one: no settings, and a file asking for
-# them. It restores the newest backup and restarts, with nobody there.
-as_recovery_drive() {
-  for f in paritas samba users network; do mdeltree -i $work/stick.img@@1M ::/config/$f 2> /dev/null || true; done
-  mdel -i $work/stick.img@@1M ::/config/hostname ::/config/timezone 2> /dev/null || true
-  : > $work/recover
-  mcopy -i $work/stick.img@@1M $work/recover ::/config/recover
-}
-restored() {
-  for i in $(seq 1 100); do
-    on 'grep -q tower /etc/hostname && test ! -e /boot/config/recover' 2> /dev/null && break
-    sleep 5
-  done
-  on 'test "$(hostname)" = tower && id tuser > /dev/null'
-}
-as_recovery_drive
-boot 3
-check "it restores the settings from the array and restarts by itself" restored
-check "once" on 'sleep 30; test "$(cut -d. -f1 /proc/uptime)" -gt 30 && test -s /boot/config/paritas/shares.json'
-shutdown
-# The server may have lost a disk with its stick: the array is then held
-# back for someone to start it, but the settings come back all the same.
-as_recovery_drive
-boot 1 3
-check "with an array disk missing too, the settings are restored" restored
-check "and the array waits for someone to start it" on 'for i in $(seq 1 60); do paritas status 2> /dev/null | grep -q "^held" && exit 0; sleep 4; done; paritas status; exit 1'
-check "nothing of the search is left mounted" on '! mount | grep -q /run/paritas/recover'
-shutdown
-
-echo "== seventh boot: updates"
-served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && return 0; sleep 3; done; return 1; }
-boot 3
-check "the array is served" served
-check "the version running is shown" on 'paritas system update | grep -q "^running "'
-check "the disks' self-tests are scheduled" on 'paritas smart schedule --every 60 | grep -q "every 60 days" && ! paritas smart schedule --every 3 2> /dev/null && grep -q 60 /var/lib/paritas/self-tests.json'
-# A release list served here, as GitHub would serve it: a newer version,
-# and a test release newer still.
-cat > $work/list.sh << 'LIST'
-mkdir -p /tmp/rel /run/systemd/system/paritas.service.d
-entry() {
-  printf '{"tag_name":"v%s","prerelease":%s,"assets":[{"name":"paritas-%s.zip","browser_download_url":"https://example.com/z","size":1}]}' $1 $2 $1
-}
-echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
-systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
-printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
-  > /run/systemd/system/paritas.service.d/test.conf
-systemctl daemon-reload
-systemctl restart paritas
-LIST
-# Asked to stop while it is starting Docker, the server does not hold the
-# stop up (systemd starts nothing ordered after it meanwhile).
-check "stopping right after a start is quick" on 't=$(date +%s); systemctl restart paritas; sleep 3; systemctl restart paritas; sleep 1; systemctl restart paritas; t=$(($(date +%s) - t)); echo "$t s"; test $t -lt 100'
-on 'cat > /tmp/list.sh && bash /tmp/list.sh' < $work/list.sh
-told='paritas notify list | grep -c "Paritas 9.9.9 is available"'
-check "a new release is told of, a test release not" on "for i in \$(seq 1 30); do test \$($told) = 1 && break; sleep 2; done; test \$($told) = 1 && ! paritas notify list | grep -q '10.0.0-rc.1'"
-# (More starts than systemd allows a service that keeps failing.)
-on 'systemctl reset-failed paritas; systemctl restart paritas'
-check "once" on "sleep 20; test \$($told) = 1"
-on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl reset-failed paritas; systemctl restart paritas'
-check "the array is served again" served
-on 'cat > /root/release.zip' < "$zip"
-# A release with a file changed is refused, before the stick changes. It
-# is made here: the image has no Python.
-python3 - "$zip" "$work/bad.zip" << 'PYTHON'
-import sys, zipfile
-src = zipfile.ZipFile(sys.argv[1])
-with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as dst:
-    for info in src.infolist():
-        data = src.read(info.filename)
-        if info.filename.endswith("/paritas/version"):
-            data = b"6.6.6\n"
-        dst.writestr(info, data)
-PYTHON
-on 'cat > /root/bad.zip' < "$work/bad.zip"
-check "a changed release is refused" on 'paritas system update install --file /root/bad.zip 2>&1 | grep -q "does not match its checksum"'
-check "and nothing on the stick changed" on 'rm /root/bad.zip; test ! -e /boot/paritas.new && test ! -e /boot/paritas.previous'
-check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
-csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
-web /api/login -c $work/other -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > /dev/null
-webpost /api/password '{"current":"web test pass","new":"another test pass"}' > $work/changed.json
-check "changing the web password on the page ends other logins, not this one" eval "grep -q 'every other login ended' $work/changed.json && web /api/status -b $work/other | grep -q 'log in first' && web /api/status -b $work/cookies | grep -q running"
-webpost /api/password '{"current":"another test pass","new":"web test pass"}' > /dev/null
-web /api/update/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $csrf" -H 'Content-Type: application/zip' --data-binary @$zip > $work/upload.json || true
-check "a release uploaded on the web page is taken" eval "grep -q installing $work/upload.json || { cat $work/upload.json; false; }"
-check "and installed" on 'for i in $(seq 1 150); do paritas system update | grep -q "^last .* done" && exit 0; sleep 2; done; paritas system update; exit 1'
-check "the version running is kept, the new one marked for a try" on 'test -f /boot/paritas.previous/version && test -f /boot/paritas/SHA256SUMS.minisig && grep -q "^paritas_trial=1" /boot/EFI/paritas/grubenv'
-check "the upload is gone from memory" on 'test ! -e /var/cache/paritas-web/upload.zip'
-check "the boot menu is the release's" on 'cmp /boot/EFI/debian/grub.cfg /boot/paritas/EFI/debian/grub.cfg'
-shutdown
-boot 3
-check "the installed package is there after the update" on 'iperf3 --version | grep -q "^iperf 3" && paritas package list | grep "^iperf3 " | grep -qv "not "'
-check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
-check "the watchdog was armed for its try, and stopped once it was up" on 'for i in $(seq 1 20); do journalctl -b -u paritas-trial-watchdog > /tmp/watchdog; grep -q "watchdog armed" /tmp/watchdog && grep -q "watchdog stopped" /tmp/watchdog && exit 0; sleep 1; done; cat /tmp/watchdog; exit 1'
-check "and it does not fire afterwards" on 'sleep 45; test "$(cut -d. -f1 /proc/uptime)" -gt 45'
-check "it says so" on 'paritas notify list | grep -q "Paritas was updated to"'
-check "the previous version is kept" on 'paritas system update | grep -q "kept on the stick to start instead"'
-check "the array is served" served
-on 'touch /boot/paritas.previous/marker'
-check "a rollback makes the previous version the one that starts" on 'paritas system update rollback | grep -q "starts now" && test -f /boot/paritas/marker && test ! -e /boot/paritas.previous/marker'
-check "and back again" on 'paritas system update rollback > /dev/null && test -f /boot/paritas.previous/marker && rm /boot/paritas.previous/marker'
-
-echo "== a new system that does not start"
-on 'cat > /root/release.zip' < "$zip"
-check "another update is installed" on 'paritas system update install --file /root/release.zip 2>&1 | tail -1 | grep -q "is on the stick"'
-# As a release whose system cannot start: its initramfs cut short, so the
-# kernel panics (and restarts, panic=30).
-on 'truncate -s 4096 /boot/paritas/initrd.img && sync'
-shutdown
-boot 3
-check "the previous version was started instead, and put back in its place" on 'grep -q "live-media-path=/paritas.previous" /proc/cmdline && test "$(stat -c %s /boot/paritas/initrd.img)" -gt 1000000 && test ! -e /boot/paritas.previous && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
-check "with an alert" on 'paritas notify list | grep -q "did not start"'
-check "the array is served" served
-shutdown
-boot 3
-check "it starts as before" on 'grep -q "live-media-path=/paritas " /proc/cmdline'
-check "the array is served" served
-check "no watchdog outside a new version's try" on '! journalctl -b -u paritas-trial-watchdog | grep -q armed'
-# A new system that hangs during its try (here, the watchdog's script on a
-# made-up try, with a short limit): the watchdog restarts the board.
-on 'printf "paritas_trial=2\n" > /tmp/trying && systemd-run --unit=hang-test /usr/local/lib/paritas/trial-watchdog /tmp/trying 10' > /dev/null
-gone=no
-for i in $(seq 1 30); do on true 2> /dev/null || { gone=yes; break; }; sleep 3; done
-[ $gone = yes ] && pass "a system that hangs during its try is restarted by the watchdog" \
-  || fail "the watchdog did not restart the system"
-started=$SECONDS
-until on true 2> /dev/null; do
-  [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after the watchdog's restart"
-  sleep 5
+parts=(missing updates disks machines)
+together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
+echo "== the rest: ${parts[*]} (side by side: $together)"
+if [ -n "${BOOT_TEST_SAVE:-}" ]; then
+  # To run a part again by itself, from here:
+  #   BOOT_TEST_BASE=$BOOT_TEST_SAVE BOOT_TEST_PART=disks os/test/boot-test.sh IMAGE
+  rm -rf "$BOOT_TEST_SAVE"; mkdir -p "$BOOT_TEST_SAVE"
+  cp --sparse=always --reflink=auto $work/{stick.img,disk[1-6].img,vars.fd,key,key.pub} "$BOOT_TEST_SAVE/"
+fi
+n=0
+declare -A runs
+for p in "${parts[@]}"; do
+  n=$((n + 100))
+  BOOT_TEST_PART=$p BOOT_TEST_BASE=$work BOOT_TEST_PORTS=$n TIMES=${TIMES:+$TIMES.$p} \
+    "$0" "$img" > "${TMPDIR:-/var/tmp}/boot-test-$p.log" 2>&1 &
+  runs[$p]=$!
+  [ "$together" = yes ] || wait ${runs[$p]} || true
 done
-check "and it starts again" on 'test "$(cut -d. -f1 /proc/uptime)" -lt 600'
-check "the array is served" served
-
-echo "== disks are taken out of the array"
-# Disk 2 has been missing since the fourth boot: what is written to it now
-# is held by parity alone.
-check "files on a disk that is missing" on 'mkdir -p /mnt/disk2/media/only && head -c 30M /dev/urandom > /mnt/disk2/media/only/parity.bin && sync && cd /mnt/user/media && find . -type f | sort | xargs -d "\n" sha256sum > /tmp/media.sum && grep -q only/parity.bin /tmp/media.sum'
-check "a disk that was not emptied stays" on '! paritas remove disk2 --yes > /tmp/out 2>&1 && grep -q "was not emptied" /tmp/out && findmnt /mnt/disk2 > /dev/null || { cat /tmp/out; false; }'
-check "the missing disk is emptied from parity" on 'paritas empty plan disk2 && paritas empty start && for i in $(seq 1 90); do paritas empty show | grep -q "^Disk 2 is empty" && exit 0; sleep 1; done; paritas empty show; exit 1'
-check "its files are on another disk, the same" on 'test -f /mnt/disk1/media/only/parity.bin && cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum'
-gone='for i in $(seq 1 120); do paritas status | grep -q "disk $n" || exit 0; sleep 2; done; paritas status; exit 1'
-check "it is taken out" on 'n=2; paritas remove disk2 --yes | grep -q "being taken out" && ! findmnt /mnt/disk2 > /dev/null && '"$gone"
-check "and told" on 'for i in $(seq 1 30); do paritas notify list | grep -q "Disk 2 was taken out of the array" && exit 0; sleep 1; done; paritas notify list; exit 1'
-check "a disk that is there is taken out too, holding nothing" on 'n=3; paritas remove disk3 --yes | grep -q "being taken out" && '"$gone"
-check "the last one stays" on '! paritas remove disk1 --with-files --yes > /tmp/out 2>&1 && grep -q "only data disk" /tmp/out && findmnt /mnt/disk1 > /dev/null || { cat /tmp/out; false; }'
-check "parity agrees" on 'before=$(paritas status | grep "^check"); paritas check > /dev/null; for i in $(seq 1 120); do now=$(paritas status | grep "^check  *last") && [ "$now" != "$before" ] && break; sleep 2; done; echo "$now" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
-check "the array starts with what is left" on 'systemctl reset-failed paritas; paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "served by process" && break; sleep 2; done; ! paritas status | grep -qE "disk [23]|missing" && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && break; sleep 1; done; cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum || { paritas status; false; }'
-# An older boot drive left plugged in, which is found before the stick: a
-# system of its own, that says so.
-mkdir -p $work/decoy/root $work/decoy/fs
-touch $work/decoy/root/decoy
-mcopy -n -i $work/stick.img@@1M ::/paritas/filesystem.squashfs $work/decoy/fs/
-mksquashfs $work/decoy/root $work/decoy/fs/filesystem.squashfs -quiet -no-progress -no-recovery > /dev/null
-shutdown
-decoy=$work/decoy.img
-truncate -s 1G $decoy
-printf 'label: gpt\nstart=2048, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q $decoy
-mkfs.vfat -F 32 -n PARITAS --offset 2048 $decoy $((1022 * 1024)) > /dev/null
-mmd -i $decoy@@1M ::/paritas ::/config
-mcopy -i $decoy@@1M $work/decoy/fs/filesystem.squashfs ::/paritas/
-echo 0.0.9 | mcopy -i $decoy@@1M - ::/paritas/version
-rm -r $work/decoy
-boot 3
-check "with an older boot drive plugged in too, the system comes from the stick it started from" on 'test $(blkid -t LABEL=PARITAS -o device | wc -l) = 2 && ! test -e /decoy && grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && test "$(lsblk -no SERIAL /dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /boot)))" = PARITASSTICK'
-check "what the stick refuses to answer was never taken for I/O errors" on '! paritas notify list | grep -q "I/O error"'
-check "and nothing is told of another" on '! paritas notify list | grep -q "came from another drive"'
-
-echo "== silent damage"
-# One byte of a file is changed on its disk, below the array: nobody wrote
-# to the file, so nothing but a check can know.
-check "the checksums of the files are taken" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*new or changed, 0 damaged" && break; sleep 2; done; paritas checksums show; f=$(ls /mnt/disk*/media/silent.bin | head -1); grep -q " media/silent.bin$" "${f%/media/silent.bin}/.paritas/checksums"'
-# damage BYTE: writes BYTE at a place in the file, with the array stopped.
-damage() {
-  on 'if ! [ -e /run/silent-at ]; then
-      f=$(ls /mnt/disk*/media/silent.bin | head -1); echo "$f" > /run/silent-file
-      n=$(echo "$f" | grep -o "[0-9]*" | head -1); paritas status | grep "^ *disk $n " | grep -o "/dev/sd[a-z]*" | head -1 > /run/silent-disk
-      echo $(($(xfs_io -r -c fiemap "$f" | sed -n "s/.*: \([0-9]*\)\.\.[0-9]*$/\1/p" | head -1) * 512)) > /run/silent-at
-    fi
-    paritas stop > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/disk1 || break; sleep 1; done
-    p=$(cat /run/silent-disk)2; echo "one byte at $(cat /run/silent-at) of $p, for $(cat /run/silent-file)"
-    blockdev --setrw $p; printf '"$1"' | dd of=$p bs=1 seek=$(cat /run/silent-at) conv=notrunc status=none; sync; blockdev --setro $p; paritas start > /dev/null'
-}
-damage X
-check "a parity check names the file" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && paritas status | grep -q "damaged: " && break; sleep 2; done; paritas status | grep -A3 "^check"; paritas status | grep -qF "may be damaged: $(cat /run/silent-file)" && ! paritas status | grep -q "not known on"'
-check "and its notification does" on 'for i in $(seq 1 10); do paritas notify list | grep -qF "$(cat /run/silent-file)" && break; sleep 1; done; paritas notify list | grep -qF "$(cat /run/silent-file)"'
-check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
-check "the web page shows both" eval "weblogin && web /api/checksums -b $work/cookies | grep -q 'silent.bin' && web /api/status -b $work/cookies | grep -q 'silent.bin'"
-damage S
-check "put right, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
-check "and parity agrees again" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; exit 1'
-
-echo "== a UPS"
-# There is none on USB here: NUT's own simulated one stands in, first on
-# "another computer" (another NUT server, here), then for the one on USB.
-check "without a UPS, turning it on says so, and stays off" on 'paritas ups on 2>&1 | grep -q "no UPS was found on USB" && paritas ups show | grep -q "^ups  *off" && ! test -s /boot/config/paritas/ups.json'
-on 'mkdir -p /run/xups/conf && cd /run/xups/conf && printf "[rack]\ndriver = dummy-ups\nport = rack.dev\n" > ups.conf && echo "LISTEN 127.0.0.1 3500" > upsd.conf && echo "#" > upsd.users
-  printf "ups.mfr: Test\nups.model: Dummy 900\nups.status: OL\nbattery.charge: 100\nbattery.runtime: 1800\nups.load: 21\n" > rack.dev
-  for c in "dummy-ups -a rack" upsd; do systemd-run -q --setenv=NUT_CONFPATH=/run/xups/conf --setenv=NUT_STATEPATH=/run/xups /usr/lib/nut/$c -F -u root; sleep 2; done'
-check "one on another computer is watched" on 'paritas ups on --from rack@127.0.0.1:3500 | grep -q "Test Dummy 900 is watched" && paritas ups show | grep -q "the power is on"'
-check "one there is not is told, and the other stays" on 'paritas ups on --from none@127.0.0.1:3500 2>&1 | grep -q "no UPS named none" && paritas ups show | grep -q "the power is on"'
-check "the web page shows it" eval "weblogin && web /api/ups -b $work/cookies | grep -q '\"model\":\"Test Dummy 900\"'"
-check "a power cut is told, and does not stop the server" on 'sed -i "s/OL/OB/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "on battery" && paritas notify list | grep -q "The power is out"'
-check "and its end" on 'sed -i "s/OB/OL/" /run/xups/conf/rack.dev; sleep 14; paritas ups show | grep -q "the power is on" && paritas notify list | grep -q "The power is back"'
-check "the programs for one on USB run, answering here only" on 'paritas ups off > /dev/null && systemctl stop paritas && sed -i "s/\"enabled\": false/\"enabled\": true, \"found\": {\"driver\":\"dummy-ups\",\"vendor\":\"\",\"product\":\"\"}/; s/\"source\": \"network\"/\"source\": \"usb\"/" /boot/config/paritas/ups.json && rm -f /boot/config/paritas/ups.json.tmp && mkdir -p /run/paritas/ups && cp /run/xups/conf/rack.dev /run/paritas/ups/auto && systemctl start paritas && sleep 14 && paritas ups show | grep -q "the power is on" && ss -ltn | grep -q "127.0.0.1:3493" && ! ss -ltn | grep -qE "(0.0.0.0|\*|\[::\]):3493"'
-check "in a sandbox" on 'systemctl show -p CapabilityBoundingSet --value paritas-ups-driver | grep -qx "cap_setgid cap_setuid" && systemctl show -p DevicePolicy --value paritas-ups-driver | grep -qx closed'
-check "its package stays while it is watched" on '! paritas package remove nut 2> /dev/null'
-check "with the array started" on 'paritas status | grep -q "^health"'
-# The battery nears its end: the server stops the array and turns off.
-on 'sed -i "s/OL/OB LB/" /run/paritas/ups/auto'
-for i in $(seq 1 90); do kill -0 $qemu 2> /dev/null || { qemu=; break; }; sleep 2; done
-check "with its battery nearly empty, the server turns itself off" test -z "$qemu"
-boot 3
-check "having told why, and stopped the array cleanly" on 'paritas notify list | grep -q "shutting down: the power is out" && ! journalctl -b -u paritas | grep -qi "not stopped cleanly"'
-check "it is watched again after the start" on 'systemctl is-active -q paritas-ups-driver paritas-ups || systemctl is-active -q paritas-ups; paritas ups show | grep -q "shuts down at 40% charge"'
-shutdown
+bad=
+for p in "${parts[@]}"; do
+  wait ${runs[$p]} || bad="$bad $p"
+  echo "=== $p"
+  cat "${TMPDIR:-/var/tmp}/boot-test-$p.log"
+  rm -f "${TMPDIR:-/var/tmp}/boot-test-$p.log"
+done
+[ -z "$bad" ] || { echo "failed:$bad"; exit 1; }
 echo "all passed"

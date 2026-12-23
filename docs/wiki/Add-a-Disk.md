@@ -4,8 +4,9 @@ More room for files, without moving anything.
 
 **Before you start**
 
-- The new disk is no larger than the parity disk, or you accept that the rest
-  is not used.
+- The new disk is no larger than the parity disk. Otherwise
+  [change parity for a larger disk](Move-to-Larger-Disks.md) first, or accept that
+  the rest is not used.
 - No rebuild or parity check is running, and no disk is missing.
 - Nothing you need is on it: it is erased.
 

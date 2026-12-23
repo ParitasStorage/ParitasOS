@@ -483,7 +483,7 @@ RELEASE_SIGNING_KEY", and the build's artifact can be signed by hand
 (`PARITAS_SIGNING_KEY=KEY os/pack.sh VERSION`, after unpacking it into
 `out/`) and tried on a board. Set up the environment and the ruleset once
 the repositories are public, then publish a test release from a new tag
-before 1.0.0.
+before 0.9.9.
 
 ### Test builds
 
@@ -619,13 +619,17 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. Later boots
-  crash, start without a disk, restore a new stick's settings, and then
-  update: a changed release refused, one uploaded on the web page
-  installed and started, a rollback, and a release whose system cannot
+  works. A third start follows a crash. Then four parts go on, each from a copy
+  of the disks as they are by then: *missing* starts without a disk, and restores
+  a new stick's settings; *updates* has a changed release refused, one uploaded
+  on the web page installed and started, a rollback, a release whose system cannot
   start, so the previous version starts instead by itself, and one that
-  hangs, restarted by the watchdog (QEMU's i6300esb). The image must
-  be signed, with its zip beside it. About 40 minutes. Needs
+  hangs, restarted by the watchdog (QEMU's i6300esb); *disks* takes disks out,
+  damages a file behind the array's back, changes disks for larger ones, and
+  has a UPS run empty; *machines* runs virtual machines. They run side by side,
+  as most of the time is spent waiting, or one after another with less than
+  16 GB of memory free (`BOOT_TEST_TOGETHER=yes` or `no` says which). The image must
+  be signed, with its zip beside it. Needs
   `qemu-system-x86 ovmf mtools curl smbclient`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on
   a loop device: its refusals, writing a stick from the zip with saved

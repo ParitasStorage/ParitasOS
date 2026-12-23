@@ -16,9 +16,8 @@
 - Another computer, to make the USB drive and open the web page.
 
 **Which disk for parity?** The largest. A parity disk must be at least as large
-as the largest data disk, and today it cannot be exchanged for a larger one
-later (see [Move to Larger Disks](Move-to-Larger-Disks.md)). If you may buy
-larger disks one day, buy the parity disk that large now.
+as the largest data disk. You can change it for a larger one later
+([Move to Larger Disks](Move-to-Larger-Disks.md)).
 
 ## Make the USB drive
 
