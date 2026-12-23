@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `9aa8921042eea222bdf1d566167199eeb0f2baba`. Its crates are listed in
+at commit `a60ec3d7952145e94aed27e51853a656e01808f2`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -432,6 +432,15 @@ the source package.
 | zsh-common | 5.9-8 | zsh | 5.9-8 |  |
 | zstd | 1.5.7+dfsg-1 | libzstd | 1.5.7+dfsg-1 | yes |
 <!-- debian packages: end -->
+
+## Optional packages that are not Debian's
+
+Named in `os/packages/`, fetched by the image's build and used only with
+the SHA-256 below. Debian's advisories do not cover them.
+
+| Package | Version | From | SHA-256 | Advisories |
+|---|---|---|---|---|
+| tailscale | 1.106.6 | <https://pkgs.tailscale.com/stable/debian/pool/tailscale_1.106.6_amd64.deb> | `b6be8819e3c19ce4eaa9abb0e65a7bf4bd795087232f03499fb1320b09492603` | <https://tailscale.com/security-bulletins> |
 
 ## Build tools (not in the image)
 

@@ -41,13 +41,17 @@ link-local address changes at every boot*, *The build is not
 reproducible*, *Hardware support is checked at build time, for listed
 IDs*.
 
-**Roadmap:** *Packages are a first version*: services and their settings,
-with Tailscale first (a safe way in from outside); then *Wi-Fi cannot be
-used*; *UGREEN front-panel LEDs, fans and bay numbers*; *No legacy BIOS
+**Roadmap:** *Packages are a first version*; *Wi-Fi cannot be used*; *UGREEN front-panel LEDs, fans and bay numbers*; *No legacy BIOS
 boot, no arm64*.
 
 ## OS image and USB stick
 
+- **Two sticks written from one image file are alike.** Which drive with
+  Paritas on it the system comes from is told by its volume ID (2026-12-23;
+  before, the first found was taken, and a board started an older system from
+  a drive left plugged in). Sticks made by Paritas Installer or `paritas-usb`
+  have one of their own, but those written with Rufus, Etcher or `dd` have
+  the image's. It could be made anew when the partition first grows.
 - **A stick cannot be rewritten from Paritas itself.** The image has no
   `sfdisk` (Debian's `fdisk` package) or `paritas-usb`, though the system
   runs from RAM and could rewrite its own stick (as done by hand for the
@@ -75,11 +79,15 @@ boot, no arm64*.
   watchdog must be turned off.
 - **Packages are a first version** (added 2026-12-21, with `iperf3`). Each
   is a small image of files under `/usr`, inside the release. Not yet:
-  - Services and settings: a package's units are left out, and nothing
-    keeps its settings on the stick. The next one to try is one that needs
-    both (Tailscale).
+  - Services and settings in general: a package's units are left out, and
+    nothing keeps its settings on the stick. Tailscale (added 2026-12-23)
+    has both, but as a part of Paritas of its own: a unit in the image, and
+    `tailscale.rs` in the runtime.
+  - Tailscale's updates come with a release of Paritas only, also those that
+    close a hole: `os/packages/tailscale.conf` fixes its version. Watch its
+    security bulletins, and release for one that matters.
   - Large ones: every package takes room three times on the stick,
-    installed or not. Past a few MB they should be files of the release
+    installed or not (Tailscale about 30 MB each). They should be files of the release
     downloaded when wanted, and fetched for the new version before an
     update.
   - Programs using a library a removed package had go on with the old one

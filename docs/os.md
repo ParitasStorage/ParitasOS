@@ -35,7 +35,12 @@ shows the boot messages, for when something goes wrong. A system that
 panics restarts after 30 seconds (`panic=30`). The console is on the
 screen and the first serial port (115200 baud).
 
-At boot, `paritas-flash.service` finds the stick by its label, mounts it
+The boot menu says which stick it came from (`paritas.stick=` on the kernel's
+command line, its volume ID), so another drive with Paritas on it, such as an
+older boot drive, may stay plugged in: the system and its settings come from
+the stick the board started from.
+
+At boot, `paritas-flash.service` finds the stick by that, mounts it
 at `/boot` (root only), and maps `config/` into the system:
 
 | On the stick | In the system | How |
@@ -196,6 +201,18 @@ starts, `paritas serve` copies their images to `/var/lib/extensions`, in
 memory, if they match the running system's list, and `systemd-sysext`
 lays them over `/usr`. An update brings the images built for it, and the
 older system keeps its own, so packages follow updates and rollbacks.
+
+Tailscale (`os/packages/tailscale.conf`) is one of them, but Debian does not
+have it: the build fetches Tailscale's own `.deb`, at a fixed version and
+SHA-256. It is set up on *Settings › Remote Access* (or `paritas tailscale`):
+`paritas serve` starts `paritas-tailscale.service` if it is on, before the
+array. The daemon keeps its identity in memory, in `/var/lib/tailscale`, and
+`paritas serve` a copy in `config/paritas/tailscale-state.json`, written so
+that a power cut does not spoil it, and put back at boot: whoever has the
+stick, or a backup of its settings, can be this server in your Tailscale
+network. It sends no logs to Tailscale, and does not lock its key to the
+board's TPM, so the stick works in another board. systemd-networkd leaves the
+routes and rules of others alone (`networkd.conf.d/paritas.conf`).
 
 To add one: a file such as `os/packages/iperf3.conf` with `title`,
 `category`, `summary`, `usage`, `homepage` and `debs`; the build refuses

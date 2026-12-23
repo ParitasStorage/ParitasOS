@@ -80,11 +80,23 @@ grow_stick() { # partition device
   udevadm settle --timeout=30 || true
   log "the stick's partition now fills it: $(( $(cat /sys/class/block/$part/size) / 2048 )) MiB"
 }
+# The stick the system started from, by the volume ID the boot menu gives:
+# another drive may have Paritas on it as well. Without one, or if it does
+# not come, the first with the name.
 dev=
+stick=$(sed -n 's/.*paritas\.stick=\([0-9A-Fa-f-][0-9A-Fa-f-]*\).*/\1/p' /proc/cmdline)
 for i in $(seq 1 30); do
-  dev=$(blkid -L PARITAS 2> /dev/null) && break
+  if [ -n "$stick" ]; then
+    dev=$(blkid -c /dev/null -o device -t UUID="$stick" 2> /dev/null | head -n 1)
+    [ -n "$dev" ] && break
+  else
+    dev=$(blkid -L PARITAS 2> /dev/null) && break
+  fi
   sleep 1
 done
+if [ -z "$dev" ] && dev=$(blkid -L PARITAS 2> /dev/null); then
+  log "the stick the system started from ($stick) is not there: using $dev"
+fi
 if [ -z "$dev" ]; then
   log "no stick labelled PARITAS found: settings will not be kept"
   exit 0

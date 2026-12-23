@@ -69,7 +69,7 @@ elsewhere. The rest makes losing data less likely, the most important first.
   any parity or checksum sees them.
 - **Give each person and device only what it needs.** What a computer can
   write to, ransomware on it can encrypt. Do not open the server to the
-  internet; reach it through a VPN.
+  internet; reach it through a VPN (*Settings › Remote Access*).
 
 ### For Paritas
 

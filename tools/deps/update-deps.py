@@ -118,6 +118,33 @@ def debian_section(tsv):
     return "\n".join(out) + "\n"
 
 
+def other_section():
+    """Optional packages that are not Debian's: os/packages/*.conf with a url."""
+    folder = os.path.join(ROOT, "os", "packages")
+    rows = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".conf"):
+            continue
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            lines = [l.strip() for l in f if "=" in l and not l.startswith("#")]
+        conf = dict(l.split("=", 1) for l in lines)
+        if conf.get("url"):
+            rows.append(f"| {name[:-5]} | {conf['version']} | <{conf['url']}> | `{conf['sha256']}` | <{conf['advisories']}> |")
+    return "\n".join(
+        [
+            "## Optional packages that are not Debian's",
+            "",
+            "Named in `os/packages/`, fetched by the image's build and used only with",
+            "the SHA-256 below. Debian's advisories do not cover them.",
+            "",
+            "| Package | Version | From | SHA-256 | Advisories |",
+            "|---|---|---|---|---|",
+            *rows,
+            "",
+        ]
+    )
+
+
 def kept_debian(old):
     if START in old and END in old:
         return old[old.index(START) : old.index(END) + len(END)] + "\n"
@@ -131,6 +158,8 @@ def generate(old, tsv):
         + cargo_deps.cargo_section(ROOT)
         + "\n"
         + debian
+        + "\n"
+        + other_section()
         + BUILD_TOOLS
     )
 

@@ -26,6 +26,10 @@
 #
 # Needs: qemu-system-x86 ovmf mtools openssh-client curl smbclient.
 # Works on copies in a temporary folder; the image is not changed.
+#
+# With HEADSCALE=/path/to/headscale (github.com/juanfont/headscale, a
+# coordination server for Tailscale), the server also joins a Tailscale
+# network of the test's own, whose other device reaches it.
 set -euo pipefail
 img=$(realpath "$1")
 zip=${img%.img}.zip
@@ -33,8 +37,10 @@ zip=${img%.img}.zip
 # A few GB: on a memory disk ($TMPDIR), the test is much quicker.
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/paritas-boot-test.XXXXXX")
 qemu=
-trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
-ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080
+others=()
+decoy=
+trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; [ ${#others[@]} -eq 0 ] || kill "${others[@]}" 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
+ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080 hs_port=18090 socks_port=18091
 boot_timeout=${BOOT_TIMEOUT:-1200}
 
 pass() { echo "PASS: $1"; }
@@ -99,6 +105,7 @@ boot() {
     -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
     -chardev null,id=adapter -device usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on \
     -device i6300esb -action watchdog=reset \
+    ${decoy:+-drive if=none,id=decoy,format=raw,file=$decoy -device ide-hd,drive=decoy,bus=ide.0,serial=DECOY} \
     -monitor unix:$work/monitor,server,nowait \
     -display none -serial file:$work/serial.log \
     -daemonize -pidfile $work/qemu.pid
@@ -333,6 +340,67 @@ check "it is removed, and back again" on 'paritas package remove iperf3 > /dev/n
 check "a package there is not is refused" on '! paritas package install nmap 2> /dev/null'
 check "what is installed is on the stick" on 'grep -q iperf3 /boot/config/paritas/packages.json'
 
+echo "== remote access"
+check "Tailscale is offered, off, and not in the image" on 'paritas package list | grep -q "^tailscale .*not installed" && paritas tailscale show | grep -q "^tailscale  off" && ! command -v tailscaled > /dev/null'
+check "a network that is none is refused" on '! paritas tailscale on --route 10.0.0.1 2> /dev/null && ! systemctl is-active -q paritas-tailscale'
+if [ -n "${HEADSCALE:-}" ]; then
+  # A network of our own: its server, and another device in it, both here.
+  ts=$work/ts
+  mkdir -p $ts
+  unsquashfs -q -d $ts/x "${img%.img}/paritas/packages/tailscale.raw" > /dev/null
+  cat > $ts/derp.yaml << 'YAML'
+regions:
+  900:
+    regionid: 900
+    regioncode: none
+    regionname: none
+    nodes: [{name: 900a, regionid: 900, hostname: 127.0.0.1, stunport: -1, derpport: 9}]
+YAML
+  cat > $ts/config.yaml << YAML
+server_url: http://10.0.2.2:$hs_port
+listen_addr: 127.0.0.1:$hs_port
+metrics_listen_addr: 127.0.0.1:0
+grpc_listen_addr: 127.0.0.1:0
+noise: {private_key_path: $ts/noise.key}
+prefixes: {v4: 100.64.0.0/10, v6: "fd7a:115c:a1e0::/48", allocation: sequential}
+derp: {server: {enabled: false}, urls: [], paths: [$ts/derp.yaml], auto_update_enabled: false}
+database: {type: sqlite, sqlite: {path: $ts/db.sqlite}}
+dns: {magic_dns: true, base_domain: test.example, override_local_dns: false, nameservers: {global: []}}
+unix_socket: $ts/hs.sock
+unix_socket_permission: "0700"
+policy: {mode: file, path: ""}
+disable_check_updates: true
+YAML
+  hs() { "$HEADSCALE" -c $ts/config.yaml "$@"; }
+  "$HEADSCALE" -c $ts/config.yaml serve > $ts/hs.log 2>&1 &
+  others+=($!)
+  for i in $(seq 1 20); do hs users list > /dev/null 2>&1 && break; sleep 1; done
+  hs users create test > /dev/null
+  user=$(hs users list -o json | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["id"])')
+  hskey=$(hs preauthkeys create -u $user --reusable | tail -1)
+  $ts/x/usr/sbin/tailscaled --tun=userspace-networking --state=$ts/away.state --statedir=$ts/away --socket=$ts/away.sock \
+    --socks5-server=127.0.0.1:$socks_port --encrypt-state=false --no-logs-no-support > $ts/away.log 2>&1 &
+  others+=($!)
+  away() { $ts/x/usr/bin/tailscale --socket=$ts/away.sock "$@"; }
+  sleep 2
+  away up --login-server=http://127.0.0.1:$hs_port --auth-key=$hskey --hostname=away --timeout=30s
+  # The server's page, as the device that is away sees it. There is no relay
+  # here, and QEMU's network lets nobody in who was not called first: so the
+  # server calls.
+  from_away() { for i in $(seq 1 30); do on 'tailscale ping -c 1 --timeout 2s away' > /dev/null 2>&1 || true; curl -sk --max-time 5 --socks5-hostname 127.0.0.1:$socks_port "https://$1/api/session" | grep -q password_set && return 0; sleep 1; done; return 1; }
+  check "it is turned on, and asks for a login" on "paritas tailscale on --server http://10.0.2.2:$hs_port --route 192.168.99.0/24 > /tmp/ts && grep -q '^log in at http://10.0.2.2:$hs_port/' /tmp/ts && systemctl is-active -q paritas-tailscale && test -x /usr/sbin/tailscaled || { cat /tmp/ts; false; }"
+  check "a wrong key is refused, and not repeated" on 'echo tskey-auth-wrong | paritas tailscale login --key > /tmp/ts 2>&1 && exit 1; ! grep -q tskey-auth-wrong /tmp/ts && ! journalctl -b | grep -q tskey-auth-wrong'
+  check "it is logged in with a key" on "echo $hskey | paritas tailscale login --key | grep -q 'in your network' && paritas tailscale show | grep -q '^tailscale  on' && ! ls /run/paritas | grep -q key"
+  ts_ip=$(on "tailscale ip -4")
+  check "the web page says so" eval "web /api/tailscale -b $work/cookies | grep -q '\"state\":\"on\".*'"
+  check "a device that is away reaches the web page over it" from_away "$ts_ip"
+  check "a network it shares waits to be approved, and then does not" eval "on 'paritas tailscale show | grep -q \"^to approve 192.168.99.0/24\"' && node=\$(hs nodes list -o json | python3 -c 'import json, sys; print([n[\"id\"] for n in json.load(sys.stdin) if n[\"given_name\"] != \"away\"][0])') && hs nodes approve-routes -i \$node -r 192.168.99.0/24 > /dev/null && for i in \$(seq 1 15); do on 'paritas tailscale show | grep -q \"^to approve\"' || break; sleep 1; done; on '! paritas tailscale show | grep -q \"^to approve\"'"
+  check "its identity is kept on the stick" on 'for i in $(seq 1 15); do test -s /boot/config/paritas/tailscale-state.json && break; sleep 1; done; grep -q _machinekey /boot/config/paritas/tailscale-state.json'
+  check "its package stays while it is on" on '! paritas package remove tailscale 2> /dev/null'
+  check "a change of the network leaves it be" on 'networkctl reload && systemctl restart systemd-networkd && sleep 5 && ip rule | grep -q "lookup 52"'
+  check "and it is still reached" from_away "$ts_ip"
+fi
+
 echo "== virtual machines"
 check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
 check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
@@ -483,6 +551,12 @@ check "early boot mounted no array disk directly" on 'c=$(findmnt -no SOURCE /mn
 check "the VLANs are there after the restart, with their address" on 'ip -4 -o address show dev '"$iface"'.20 | grep -q 198.51.100.7/24 && paritas system show | grep -q "^VLAN 21 .*no address"'
 check "back to DHCP, with no VLANs" on 'paritas system set --dhcp --vlan none > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! ls /boot/config/network | grep -q paritas && ! ip link show '"$iface"'.20 > /dev/null 2>&1'
 check "SSH answers over DHCP" on true
+if [ -n "${HEADSCALE:-}" ]; then
+  check "Tailscale is back after the restart, as the same device" eval "[ \"\$(on 'tailscale ip -4')\" = $ts_ip ] && from_away $ts_ip"
+  on 'paritas stop > /dev/null'
+  check "and does without the array" from_away "$ts_ip"
+  on 'paritas start > /dev/null'
+fi
 check "a warning is kept on the stick as it comes" on 'logger -p user.warning "boot test: before the crash"; for i in $(seq 1 45); do grep -qs "before the crash" /boot/config/logs/*-warnings.log && exit 0; sleep 1; done; exit 1'
 check "write a file, then crash without syncing" on 'echo crashed > /mnt/user/media/crash.txt; echo 1 > /proc/sys/kernel/sysrq; (sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'
 sleep 5
@@ -500,6 +574,8 @@ check "and notified" on 'for i in $(seq 1 60); do paritas notify list | grep -q 
 check "the earlier file is intact" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the crashed boot's warnings are still there" on 'paritas system logs | grep -q "warnings and errors" && grep -qs "before the crash" /boot/config/logs/*-warnings.log'
 check "the dirty regions were resynced" on 'for i in $(seq 1 60); do paritas status | grep -q "dirty      0" && exit 0; sleep 2; done; exit 1'
+[ -z "${HEADSCALE:-}" ] || check "Tailscale is back after a crash too" from_away "$ts_ip"
+[ -z "${HEADSCALE:-}" ] || check "and is turned off, its identity kept" on 'paritas tailscale off > /dev/null && ! systemctl is-active -q paritas-tailscale && ! ip link show tailscale0 > /dev/null 2>&1 && test -s /boot/config/paritas/tailscale-state.json'
 check "the stick was repaired at boot, after the crash" on 'journalctl -b -u paritas-flash | grep -q "repaired the stick"'
 check "and is writable: it is watched and not read-only" on 's=$(paritas system stick); echo "$s" | grep -Eq "^stick +/dev/sd[a-z]+1, .* free of" || { echo "$s"; exit 1; }'
 check "the server did not complain of it" on '! paritas notify list | grep -q "USB stick is"'
@@ -711,5 +787,24 @@ check "a disk that is there is taken out too, holding nothing" on 'n=3; paritas 
 check "the last one stays" on '! paritas remove disk1 --with-files --yes > /tmp/out 2>&1 && grep -q "only data disk" /tmp/out && findmnt /mnt/disk1 > /dev/null || { cat /tmp/out; false; }'
 check "parity agrees" on 'before=$(paritas status | grep "^check"); paritas check > /dev/null; for i in $(seq 1 120); do now=$(paritas status | grep "^check  *last") && [ "$now" != "$before" ] && break; sleep 2; done; echo "$now" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
 check "the array starts with what is left" on 'systemctl reset-failed paritas; paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "served by process" && break; sleep 2; done; ! paritas status | grep -qE "disk [23]|missing" && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && break; sleep 1; done; cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum || { paritas status; false; }'
+# An older boot drive left plugged in, which is found before the stick: a
+# system of its own, that says so.
+mkdir -p $work/decoy/root $work/decoy/fs
+touch $work/decoy/root/decoy
+mcopy -n -i $work/stick.img@@1M ::/paritas/filesystem.squashfs $work/decoy/fs/
+mksquashfs $work/decoy/root $work/decoy/fs/filesystem.squashfs -quiet -no-progress -no-recovery > /dev/null
+shutdown
+decoy=$work/decoy.img
+truncate -s 1G $decoy
+printf 'label: gpt\nstart=2048, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q $decoy
+mkfs.vfat -F 32 -n PARITAS --offset 2048 $decoy $((1022 * 1024)) > /dev/null
+mmd -i $decoy@@1M ::/paritas ::/config
+mcopy -i $decoy@@1M $work/decoy/fs/filesystem.squashfs ::/paritas/
+echo 0.0.9 | mcopy -i $decoy@@1M - ::/paritas/version
+rm -r $work/decoy
+boot 3
+check "with an older boot drive plugged in too, the system comes from the stick it started from" on 'test $(blkid -t LABEL=PARITAS -o device | wc -l) = 2 && ! test -e /decoy && grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && test "$(lsblk -no SERIAL /dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /boot)))" = PARITASSTICK'
+check "what the stick refuses to answer was never taken for I/O errors" on '! paritas notify list | grep -q "I/O error"'
+check "and nothing is told of another" on '! paritas notify list | grep -q "came from another drive"'
 shutdown
 echo "all passed"

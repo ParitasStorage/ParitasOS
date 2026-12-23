@@ -11,6 +11,11 @@
 # which reads labels without mounting. With live-media= on the command
 # line, only that device is tried. Called once a second until it answers
 # or live-boot gives up; nothing else is ever scanned.
+#
+# Another drive may have Paritas on it as well (an older boot stick left
+# plugged in). The boot menu says which one it came from, by its volume ID
+# (paritas.stick=): the others are looked at only if that one has not come
+# for 20 seconds.
 
 find_livefs ()
 {
@@ -20,8 +25,21 @@ find_livefs ()
 		return
 	fi
 
+	stick=
+	for word in $(cat /proc/cmdline)
+	do
+		case "${word}" in
+			paritas.stick=*) stick="${word#paritas.stick=}" ;;
+		esac
+	done
+	PARITAS_LOOKS=$((${PARITAS_LOOKS:-0} + 1))
+
 	for dev in $(blkid -c /dev/null -o device -t LABEL=PARITAS 2>/dev/null)
 	do
+		if [ -n "${stick}" ] && [ "${PARITAS_LOOKS}" -le 20 ]
+		then
+			[ "$(blkid -c /dev/null -o value -s UUID "${dev}" 2>/dev/null)" = "${stick}" ] || continue
+		fi
 		[ "$(blkid -c /dev/null -o value -s TYPE "${dev}" 2>/dev/null)" = "vfat" ] || continue
 		if check_dev "null" "${dev}"
 		then
