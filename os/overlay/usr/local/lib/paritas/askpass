@@ -1,0 +1,4 @@
+#!/bin/sh
+# Tells ssh the password in the file $PARITAS_PASSWORD, when it asks (see
+# SSH_ASKPASS in ssh(1)): for the SCP transfers of the File Transfer page.
+exec cat "$PARITAS_PASSWORD"

@@ -401,6 +401,50 @@ YAML
   check "and it is still reached" from_away "$ts_ip"
 fi
 
+echo "== file transfer"
+# The other computer is this one too: an SSH server beside its own, that
+# takes passwords, for a user made for it; and its own Samba.
+on 'useradd -m -d /srv/xfer -s /bin/bash xfer && echo "xfer:x fer pass" | chpasswd && mkdir -p /srv/xfer/new/sub && head -c 20M /dev/urandom > /srv/xfer/new/big.bin && echo hi > "/srv/xfer/new/sub/a [b].txt" && echo no > /srv/xfer/new/other.txt && chown -R xfer: /srv/xfer
+  ssh-keygen -q -t ed25519 -N "" -f /run/xfer-key && $(command -v sshd) -f /dev/null -h /run/xfer-key -p 2222 -o ListenAddress=127.0.0.1 -o PidFile=/run/xfer.pid -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=no -o UsePAM=no -o Subsystem="sftp internal-sftp"'
+transfer() { webpost /api/transfers/start "$1"; }
+# Passes on what it reads, and shows it in the log too.
+shown() { local all; all=$(cat); echo "  $all" >&2; echo "$all"; }
+# Waits for the newest transfer to end, and prints how it did.
+transferred() { on 'true'; for i in $(seq 1 60); do web /api/files/jobs -b $work/cookies > $work/jobs.json; python3 -c 'import json, sys
+j = [x for x in json.load(open(sys.argv[1]))["jobs"] if x["kind"] == "transfer"][0]
+print(j["state"], "|", j.get("message"))
+sys.exit(j["state"] == "running")' $work/jobs.json > $work/ended && { cat $work/ended; return 0; }; sleep 1; done; return 1; }
+webpost /api/transfers/identify '{"host":"127.0.0.1","port":2222}' > $work/hostkeys.json
+check "a computer shows its fingerprint, as SSH prints it" eval "grep -qF \"\$(on 'ssh-keygen -lf /run/xfer-key.pub' | awk '{print \$2}')\" $work/hostkeys.json"
+keys=$(python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["host_keys"]["keys"]))' $work/hostkeys.json)
+remote='"protocol":"sftp","host":"127.0.0.1","port":2222,"user":"xfer","host_keys":'$keys
+check "its folder is listed over SFTP" eval "webpost /api/transfers/list '{\"remote\":{$remote},\"password\":\"x fer pass\",\"path\":\"new\"}' | grep -q '\"name\":\"big.bin\"'"
+check "a wrong password is said" eval "webpost /api/transfers/list '{\"remote\":{$remote},\"password\":\"wrong\",\"path\":\"\"}' | grep -q 'password was refused'"
+# Its own SSH server's key: a real one, of another computer.
+other=${remote/"$keys"/"[\"$(on 'cut -d" " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub')\"]"}
+check "another host key is refused" eval "test '$other' != '$remote' && grep -q 'ssh-ed25519 AAAA' <<< '$other' && webpost /api/transfers/list '{\"remote\":{$other},\"password\":\"x fer pass\",\"path\":\"\"}' | grep -q 'not the one confirmed'"
+on 'mkdir -p /mnt/user/media/in /etc/paritas-trap && ln -sfn /etc/paritas-trap /mnt/user/media/in/sub'
+transfer "{\"remote\":{$remote},\"password\":\"x fer pass\",\"direction\":\"get\",\"remote_path\":\"new\",\"place\":\"share/media\",\"path\":\"in\",\"names\":[\"sub\"]}" > /dev/null
+transferred > $work/trap || true
+check "a link in the folder leads the files nowhere" on 'test -z "$(ls -A /etc/paritas-trap)" && rm /mnt/user/media/in/sub && rmdir /etc/paritas-trap'
+check "files are copied here over SFTP: those chosen, and no others" eval "transfer '{\"remote\":{$remote},\"password\":\"x fer pass\",\"direction\":\"get\",\"remote_path\":\"new\",\"place\":\"share/media\",\"path\":\"in\",\"names\":[\"big.bin\",\"sub\"]}' | grep -q job && transferred | shown | grep -q '^done | 2 files copied' && on 'cmp /srv/xfer/new/big.bin /mnt/user/media/in/big.bin && test -f \"/mnt/user/media/in/sub/a [b].txt\" && ! test -e /mnt/user/media/in/other.txt'"
+check "they belong as the share's files do" on 'test "$(stat -c %u:%g /mnt/user/media/in/big.bin "/mnt/user/media/in/sub/a [b].txt" | sort -u)" = "$(stat -c %u:%g /mnt/user/media/in)"'
+check "copied again, those there stay" eval "on 'echo mine > /mnt/user/media/in/big.bin' && transfer '{\"remote\":{$remote},\"password\":\"x fer pass\",\"direction\":\"get\",\"remote_path\":\"new\",\"place\":\"share/media\",\"path\":\"in\",\"names\":[\"big.bin\"]}' > /dev/null && transferred | grep -q 'there already' && on 'grep -q mine /mnt/user/media/in/big.bin'"
+scp=${remote/sftp/scp}
+check "a file is copied there over SCP, with a password" eval "transfer '{\"remote\":{$scp},\"password\":\"x fer pass\",\"direction\":\"put\",\"existing\":\"replace\",\"remote_path\":\"/srv/xfer\",\"place\":\"share/media\",\"path\":\"in\",\"names\":[\"sub\"]}' > /dev/null && transferred | shown | grep -q '^done' && on 'test -f \"/srv/xfer/sub/a [b].txt\"'"
+webpost /api/transfers/key '{}' > /dev/null
+web /api/transfers -b $work/cookies | python3 -c 'import json, sys; print(json.load(sys.stdin)["transfers"]["key"])' | on 'mkdir -p /srv/xfer/.ssh && cat > /srv/xfer/.ssh/authorized_keys && chown -R xfer: /srv/xfer/.ssh && chmod -R go= /srv/xfer/.ssh'
+check "and copied here over SCP, with this server's own key" eval "transfer '{\"remote\":{$scp},\"direction\":\"get\",\"existing\":\"replace\",\"remote_path\":\"/srv/xfer/new\",\"place\":\"share/media\",\"path\":\"in\",\"names\":[\"other.txt\"]}' > /dev/null && transferred | shown | grep -q '^done' && on 'grep -q no /mnt/user/media/in/other.txt && test \"\$(stat -c %u:%g /mnt/user/media/in/other.txt)\" = \"\$(stat -c %u:%g /mnt/user/media/in)\"'"
+smb='"protocol":"smb","host":"127.0.0.1","user":"tuser"'
+check "a file is copied over Samba" eval "transfer '{\"remote\":{$smb},\"password\":\"user pass\",\"direction\":\"get\",\"remote_path\":\"media/in\",\"place\":\"share/media\",\"path\":\"\",\"names\":[\"other.txt\"]}' > /dev/null && transferred | shown | grep -q '^done | 1 file copied' && on 'grep -q no /mnt/user/media/other.txt'"
+# This server's Samba takes no guest who gives a name; most others do.
+on 'mkdir -p /run/xsmb/pub && echo hi > /run/xsmb/pub/open.txt && chmod -R a+rX /run/xsmb && printf "[global]\nmap to guest = Bad User\nsmb ports = 4455\ninterfaces = lo\nbind interfaces only = yes\nprivate dir = /run/xsmb\nlock directory = /run/xsmb\nstate directory = /run/xsmb\ncache directory = /run/xsmb\npid directory = /run/xsmb\nncalrpc dir = /run/xsmb/rpc\n[pub]\npath = /run/xsmb/pub\nguest ok = yes\n" > /run/xsmb/smb.conf && systemd-run -q --unit=xsmb "$(command -v smbd)" -F --no-process-group -s /run/xsmb/smb.conf; sleep 2'
+check "a guest is let in where guests are" eval "webpost /api/transfers/list '{\"remote\":{\"protocol\":\"smb\",\"host\":\"127.0.0.1\",\"port\":4455},\"path\":\"pub\"}' | shown | grep -q open.txt"
+check "and told where they are not" eval "webpost /api/transfers/list '{\"remote\":{\"protocol\":\"smb\",\"host\":\"127.0.0.1\"},\"path\":\"\"}' | shown | grep -q 'lets no guests in'"
+check "a connection is kept without its password" eval "webpost /api/transfers/save '{\"name\":\"Old NAS\",$smb,\"path\":\"media\"}' | grep -q 'is kept' && on 'grep -q \"Old NAS\" /boot/config/paritas/transfers.json && ! grep -rqs \"user pass\" /boot/config/paritas /run/paritas'"
+check "nothing of the transfers is left behind" on 'sleep 2; ! ls /run/paritas | grep -q transfer- && ! mount | grep -q /run/paritas/transfer && ! systemctl list-units --all | grep -q paritas-transfer && ! journalctl -b | grep -qE "x fer pass|user pass"'
+on 'systemctl stop xsmb; rm -r /run/xsmb; kill $(cat /run/xfer.pid); userdel -rf xfer 2> /dev/null; rm -r /run/xfer-key* /mnt/user/media/in /mnt/user/media/other.txt'
+
 echo "== virtual machines"
 check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
 check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
