@@ -30,7 +30,8 @@ set -euo pipefail
 img=$(realpath "$1")
 zip=${img%.img}.zip
 [ -f "$zip" ] || { echo "no $zip beside the image" >&2; exit 1; }
-work=$(mktemp -d /var/tmp/paritas-boot-test.XXXXXX)
+# A few GB: on a memory disk ($TMPDIR), the test is much quicker.
+work=$(mktemp -d "${TMPDIR:-/var/tmp}/paritas-boot-test.XXXXXX")
 qemu=
 trap '[ -n "$qemu" ] && kill $qemu 2> /dev/null; sleep 1; rm -rf "$work"' EXIT
 ssh_port=18022 https_port=18443 smb_port=18445 http_port=18080
@@ -91,6 +92,7 @@ boot() {
     -device e1000,netdev=net,mac=52:54:00:12:34:01 \
     -netdev socket,id=lone,mcast=230.0.0.1:$((20000 + RANDOM % 10000)) \
     -device e1000,netdev=lone,mac=52:54:00:12:34:02 \
+    -chardev null,id=adapter -device usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on \
     -device i6300esb -action watchdog=reset \
     -monitor unix:$work/monitor,server,nowait \
     -display none -serial file:$work/serial.log \
@@ -102,6 +104,17 @@ boot() {
     sleep 5
   done
   echo "booted in $((SECONDS - started))s"
+}
+# Tells the machine's monitor something: a device plugged in or pulled out.
+monitor() {
+  python3 - $work/monitor "$1" <<'END' > /dev/null
+import socket, sys, time
+m = socket.socket(socket.AF_UNIX)
+m.connect(sys.argv[1])
+time.sleep(0.5)
+m.sendall(sys.argv[2].encode() + b"\n")
+time.sleep(1)
+END
 }
 # What the machine's processors and timers are doing, when it does not start:
 # its kernel was seen to freeze before init, for no reason found yet.
@@ -331,6 +344,20 @@ check "its screen opens on the web page" eval "head -c 11 $work/screen.bin | gre
 check "it is paused and goes on" on 'paritas vm pause probe && paritas vm list | grep -q "^probe: paused" && paritas vm resume probe && paritas vm list | grep -q "^probe: running"'
 check "it cannot be changed or removed while it runs" on '! paritas vm set probe --cpus 1 2> /dev/null && ! paritas vm remove probe 2> /dev/null'
 check "its power is cut" on 'paritas vm force-off probe && ! systemctl is-active -q paritas-vm-probe.service && ! ip -br link | grep -q "^pvmt"'
+# A serial adapter in the test machine's last USB port, given to a machine:
+# QEMU holds its node open then, and the server's own driver lets go of it.
+has='ls -l /proc/$(systemctl show -P MainPID paritas-vm-probe.service)/fd 2> /dev/null | grep -o "/dev/bus/usb/[0-9/]*"'
+driver='for d in /sys/bus/usb/devices/*; do [ "$(cat $d/serial 2> /dev/null)" = ZIG1 ] && basename "$(readlink -f $d/*:1.0/driver)"; done'
+check "USB devices to give are listed, no disks or hubs among them" on 'paritas vm usb > /tmp/usb && grep -q "^0403:6001 .*serial ZIG1" /tmp/usb && ! grep -qiE "disk|hub|PARITASSTICK" /tmp/usb || { cat /tmp/usb; false; }'
+check "the server has a driver for one" on "for i in \$(seq 1 10); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
+check "it is given to a machine" on "paritas vm set probe --usb ZIG1 > /dev/null && paritas vm start probe && for i in \$(seq 1 20); do $has > /tmp/held && test \"\$($driver)\" != ftdi_sio && exit 0; sleep 1; done; $driver; journalctl -u paritas-vm-probe -n 20 --no-pager; exit 1"
+check "and nothing else on USB" on 'systemctl show -p DeviceAllow paritas-vm-probe.service | grep -o "/dev/bus/usb/[0-9/]*" | sort -u > /tmp/allow; cmp /tmp/allow /tmp/held || { cat /tmp/allow /tmp/held; false; }'
+monitor "device_del adapter"
+check "pulled out, the machine goes on without it" on 'for i in $(seq 1 20); do journalctl -u paritas -b | grep -q "probe lost its USB device" && break; sleep 1; done; journalctl -u paritas -b | grep -q "probe lost its USB device" && paritas vm list | grep -q "^probe: running"'
+monitor "device_add usb-serial,id=adapter,bus=xhci.0,port=8,chardev=adapter,serial=ZIG1,always-plugged=on"
+check "plugged in again, it has it again, by its new node" on "for i in \$(seq 1 30); do $has > /tmp/now && ! cmp -s /tmp/now /tmp/held && exit 0; sleep 1; done; cat /tmp/held /tmp/now; journalctl -u paritas -n 20 --no-pager; exit 1"
+check "the server has it back once the machine is off" on "paritas vm force-off probe > /dev/null && for i in \$(seq 1 20); do test \"\$($driver)\" = ftdi_sio && exit 0; sleep 1; done; $driver; exit 1"
+check "it is taken from it" on 'paritas vm set probe --usb none > /dev/null && ! grep -q ZIG1 /boot/config/paritas/vms/probe.json'
 check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
 check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
 check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
@@ -607,7 +634,7 @@ shutdown
 boot 3
 check "the installed package is there after the update" on 'iperf3 --version | grep -q "^iperf 3" && paritas package list | grep "^iperf3 " | grep -qv "not "'
 check "the new system started, and kept its place" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv'
-check "the watchdog was armed for its try, and stopped once it was up" on 'journalctl -b -u paritas-trial-watchdog | grep -q "watchdog armed" && journalctl -b -u paritas-trial-watchdog | grep -q "watchdog stopped"'
+check "the watchdog was armed for its try, and stopped once it was up" on 'for i in $(seq 1 20); do journalctl -b -u paritas-trial-watchdog > /tmp/watchdog; grep -q "watchdog armed" /tmp/watchdog && grep -q "watchdog stopped" /tmp/watchdog && exit 0; sleep 1; done; cat /tmp/watchdog; exit 1'
 check "and it does not fire afterwards" on 'sleep 45; test "$(cut -d. -f1 /proc/uptime)" -gt 45'
 check "it says so" on 'paritas notify list | grep -q "Paritas was updated to"'
 check "the previous version is kept" on 'paritas system update | grep -q "kept on the stick to start instead"'
