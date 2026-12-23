@@ -11,7 +11,7 @@ More room for files, without moving anything.
 - Nothing you need is on it: it is erased.
 
 Consider letting a new disk test itself first. It takes hours, and finds many a
-disk that would fail in its first weeks. In the **Console**:
+disk that would fail in its first weeks. In **Tools › Console**:
 
 ```sh
 smartctl -t long /dev/sdX     # starts it, and says how long it takes

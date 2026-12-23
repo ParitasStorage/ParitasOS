@@ -743,6 +743,8 @@ check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no 
 check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
 # Damaged at the end, below the array (see "silent damage").
 on 'head -c 64K /dev/zero | tr "\0" S > /mnt/user/media/silent.bin'
+check "what a share holds is counted" on 'head -c 3M /dev/urandom > /mnt/user/media/three.bin; sync; paritas share size media > /tmp/size; grep -Eq "^media .* 2 file" /tmp/size && grep -Eq "^  disk 1 +3\.0 MiB" /tmp/size || { cat /tmp/size; false; }; rm /mnt/user/media/three.bin'
+check "how the array starts is chosen, and kept on the stick" on 'paritas startup --wait 90 --if-disks-missing hold | grep -q "90 s" && grep -q "\"wait_seconds\": 90" /boot/config/state/web-ui.json || { paritas startup; find /boot/config -name web-ui.json; false; }'
 check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'

@@ -17,6 +17,9 @@ macOS and Linux computers open it over the network. On the server it is at
 - **Network:** SMB for Windows, macOS and Linux; NFS mostly for other Linux
   servers.
 
+**Count sizes** tells how much each share holds, and on which disks. It looks at every folder, so it
+can take minutes, and it wakes disks that sleep.
+
 Deleting a share can keep its files or delete them too. Deleted files cannot be
 got back: parity does not help.
 

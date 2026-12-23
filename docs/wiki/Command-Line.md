@@ -1,6 +1,6 @@
 # Command Line
 
-All that the web page does, the `paritas` command does too. Open the **Console** on the web
+All that the web page does, the `paritas` command does too. Open **Tools › Console** on the web
 page, or log in over SSH as `root` with a key from **Settings › System** (passwords are not
 accepted there).
 

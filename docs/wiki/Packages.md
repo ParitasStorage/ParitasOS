@@ -14,4 +14,4 @@ gone afterwards. **Packages** has a choice of tools that stay, tried with each v
 | TestDisk and PhotoRec | Find lost partitions and deleted files. |
 | Tailscale, rclone, NUT | Installed by *Remote Access*, *File Transfer* and *UPS* when needed. |
 
-Use them in the **Console**. Everything else runs best in [Docker](Docker.md).
+Use them in **Tools › Console**. Everything else runs best in [Docker](Docker.md).

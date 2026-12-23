@@ -21,6 +21,19 @@ Each milestone is a release: its parts are committed as each passes the whole
 boot test, and it is released when the last one has. **Size:** S is a small
 change, M a feature with its page and tests, L several of those.
 
+## 0.4.0: The Rehearsal
+
+A last private release before the beta, small on purpose: what was built for the beta since 0.3.0,
+and four things people miss first. It is updated to from 0.3.0 on the test board, a disk is changed
+there, and it is used for a week.
+
+| What | State |
+| --- | --- |
+| Beta items: block size, clean shutdowns, settings restored from a file, replaced disks said so, array disks never writable | Built |
+| What each share holds; speed and time left of a rebuild; quiet hours and a daily summary; how the array starts with the server | Built, in test |
+| Web page: a *Tools* menu (File Explorer, File Transfer, Console); the cache in the Dashboard's Array view | Built, in test |
+| The update, a disk change and a week of use on the ZimaBoard | To do |
+
 ## 0.9.9: The Beta
 
 The beta of 1.0.0, and the first version that others run: **the repositories become public with
@@ -100,9 +113,7 @@ whichever release is next, those the beta's testers ask for before the others:
 
 - Windows 11 in a virtual machine (a TPM), importing a disk of one (*Virtual machines
   are a first version*); telling of updates for containers (*Docker is a first version*).
-- *A share's used space is not shown*, *Shares cannot be renamed*, *A rebuild shows no
-  speed or time left*, *Emptying a disk is a first version*.
-- *The boot hold is not a setting*, *Only one fixed address*, *No digest or quiet hours*,
+- *Shares cannot be renamed*, *Emptying a disk is a first version*, *Only one fixed address*,
   *Restoring needs a restart, and replaces everything*.
 - OS: *Docker and QEMU are in every image*, *The IPv4 link-local address changes at every
   boot*, *Two sticks written from one image file are alike*, *A stick cannot be rewritten

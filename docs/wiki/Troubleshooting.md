@@ -56,7 +56,7 @@ On the server's own screen, or over SSH, run `paritas web-password`.
 
 ## A file is gone
 
-Deleted on the **Files** page less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
+Deleted in the **File Explorer** less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
 the network: from a backup. If there is none, stop writing to that disk at once, and read
 about PhotoRec in [Packages](Packages.md).
 

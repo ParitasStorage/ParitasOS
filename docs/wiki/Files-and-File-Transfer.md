@@ -1,8 +1,8 @@
 # Files and File Transfer
 
-## Files
+## File Explorer
 
-**Files** shows your shares and disks in the browser. You can upload (also by
+**Tools › File Explorer** shows your shares and disks in the browser. You can upload (also by
 dragging files into the page), download, make folders, rename, copy, move and
 look at pictures, videos and text. Large copies go on in the background, also
 when you close the page.
@@ -15,7 +15,7 @@ when you close the page.
 
 ## File Transfer
 
-**File Transfer** copies between this server and another computer: an old NAS, a
+**Tools › File Transfer** copies between this server and another computer: an old NAS, a
 Linux server, a Windows PC.
 
 1. Choose how to talk to it:

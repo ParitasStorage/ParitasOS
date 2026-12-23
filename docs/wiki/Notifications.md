@@ -14,3 +14,7 @@ second one fails.
 | Alert | A disk failed; the array is unprotected; the power is out | Act today. |
 | Warning | A disk's health got worse; a disk fills up | Look at it this week. |
 | Info | A rebuild or check finished; an update is there | Nothing. |
+
+**Quiet hours**, on the same page, keep everything but alerts back until they end, so that a
+finished parity check does not wake you. A **daily summary** sends the information of a day
+together, at a time you choose. Alerts are always sent at once.
