@@ -7,8 +7,8 @@ it**.
 ## Backups of the settings
 
 Each day that something changed, the settings are copied to every data disk. **Settings ›
-Boot Disk** shows the backups, and downloads one as a file. Keep a copy somewhere else
-now and then. It holds passwords in a protected form, and keys: keep it private.
+Boot Disk** shows the backups, and downloads one as a file, which **Restore from a File…**
+takes back. Keep a copy somewhere else now and then. It holds passwords in a protected form, and keys: keep it private.
 
 Write down which disk is in which slot, too: the serial numbers on **Storage › Assign
 Disks**.

@@ -27,17 +27,11 @@ The beta of 1.0.0, and the first version that others run: **the repositories bec
 it**. It has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
 rest of the hardware is what the beta is for (see the README, *Beta Testers Wanted*).
 
-What it has is there. What is left cannot be changed later, or is needed by somebody who has only
-the web page and the user guide:
+What it has is there. What is left:
 
-| What | Entry | Size |
-| --- | --- | --- |
-| A fixed block size for each array | *Block size can change* | S, format |
-| A disk that was replaced no longer says it is a member | *A replaced disk still calls itself a member* | S |
-| No moment in which array disks can be written to | *Partitions are writable for a moment…* | S |
-| A shutdown that ends what holds the disks | *Shutdown can be killed while refused* | S |
-| Restoring the settings from an uploaded backup | *A backup cannot be uploaded to restore it* | S |
-| Every format on the disks and the stick has its version, and an update from 0.2.0 on is tested | | S |
+| What | Size |
+| --- | --- |
+| Every format on the disks and the stick has its version, and an update from 0.2.0 on is tested | S |
 
 And for the day itself:
 

@@ -400,7 +400,12 @@ mkdir -p $work/decoy/root $work/decoy/fs
 touch $work/decoy/root/decoy
 mcopy -n -i $work/stick.img@@1M ::/paritas/filesystem.squashfs $work/decoy/fs/
 mksquashfs $work/decoy/root $work/decoy/fs/filesystem.squashfs -quiet -no-progress -no-recovery > /dev/null
+# A program that uses a disk, does not end when asked to, and is left out of
+# the shutdown: it must not cost the array its clean stop.
+on 'systemd-run -q --unit=stubborn -p DefaultDependencies=no -p WorkingDirectory=/mnt/disk1 -p KillMode=none sh -c "trap : TERM; while :; do sleep 1; done"'
+down=$SECONDS
 shutdown
+echo "down in $((SECONDS - down)) s"
 decoy=$work/decoy.img
 truncate -s 1G $decoy
 printf 'label: gpt\nstart=2048, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\n' | sfdisk -q $decoy
@@ -410,6 +415,7 @@ mcopy -i $decoy@@1M $work/decoy/fs/filesystem.squashfs ::/paritas/
 echo 0.0.9 | mcopy -i $decoy@@1M - ::/paritas/version
 rm -r $work/decoy
 boot 3
+check "a program that would not end did not keep the array from stopping cleanly" on 'for i in $(seq 1 30); do paritas status 2> /dev/null | grep -q "served by process" && break; sleep 2; done; ! journalctl -b -u paritas | grep -q "not stopped cleanly" && paritas system logs last | grep -q "the system goes down: killed sh"'
 check "with an older boot drive plugged in too, the system comes from the stick it started from" on 'test $(blkid -t LABEL=PARITAS -o device | wc -l) = 2 && ! test -e /decoy && grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && test "$(lsblk -no SERIAL /dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /boot)))" = PARITASSTICK'
 check "what the stick refuses to answer was never taken for I/O errors" on '! paritas notify list | grep -q "I/O error"'
 check "and nothing is told of another" on '! paritas notify list | grep -q "came from another drive"'
@@ -1003,6 +1009,12 @@ check "the disk is used again when asked" on 'paritas empty stop | grep -q "take
 
 check "the web page lists the logs kept" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > /dev/null && web /api/logs -b $work/cookies | grep -q 'warnings.log' && web /api/logs/current -b $work/cookies -o $work/current.log && grep -q paritas $work/current.log"
 check "the web page gives them to download" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login3.json && web /api/stick/archive -b $work/cookies -o $work/settings.tar && { tar -tf $work/settings.tar | grep -x config/hostname > /dev/null || { cat $work/login3.json; head -c 400 $work/settings.tar; false; }; }"
+# The same backup, sent back.
+upload_settings() { web /api/stick/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login3.json)" -H 'Content-Type: application/x-tar' --data-binary "@$1"; }
+upload_settings $work/settings.tar > $work/restored.json || true
+check "and takes them back, to restore them" eval "grep -q 'were restored from' $work/restored.json || { cat $work/restored.json; false; }"
+check "but nothing that is no backup, and nothing without a login" eval "upload_settings $work/login3.json | grep -q error && web /api/stick/upload -H 'Origin: https://localhost' --data-binary @$work/settings.tar | grep -q 'log in first'"
+check "and keeps no copy" on '! ls -A /var/cache/paritas-web | grep -q settings'
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown
 
