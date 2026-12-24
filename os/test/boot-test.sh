@@ -33,6 +33,9 @@
 # With HEADSCALE=/path/to/headscale (github.com/juanfont/headscale, a
 # coordination server for Tailscale), the server also joins a Tailscale
 # network of the test's own, whose other device reaches it.
+#
+# With PEBBLE=/path/to/pebble (Debian's package `pebble`, a certificate
+# authority for tests), the web page's certificate is gotten from it.
 set -euo pipefail
 img=$(realpath "$1")
 zip=${img%.img}.zip
@@ -200,7 +203,12 @@ shutdown() {
   fail "did not power off"
 }
 web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"; }
-check() { local what=$1; shift; if "$@"; then pass "$what"; else fail "$what"; fi; }
+# With BOOT_TEST_GO_ON=1, one that fails does not end the test at once.
+failed=0
+check() {
+  local what=$1; shift
+  if "$@"; then pass "$what"; elif [ -n "${BOOT_TEST_GO_ON:-}" ]; then echo "FAIL: $what"; failed=$((failed + 1)); else fail "$what"; fi
+}
 disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
 
 # Posts to the web page, logged in.
@@ -212,7 +220,7 @@ served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "s
 # The same, with its shares there too.
 mounted() { served && for i in $(seq 1 30); do on 'mountpoint -q /mnt/disk1 && mountpoint -q /mnt/disk2 && mountpoint -q /mnt/user/media' && return 0; sleep 2; done; return 1; }
 
-# The test has a first part, which sets the server up, and four more that go on
+# The test has a first part, which sets the server up, and five more that go on
 # from there, each with a copy of its disks: side by side, as most of the time
 # is spent waiting, or one after another where there is little memory.
 # A disk missing at boot, a new stick, and a recovery drive.
@@ -654,7 +662,7 @@ check "starting it starts Docker and the project again" on 'paritas start > /dev
 check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
 # A stick written from the image file has a partition of the image's
 # size, too small for Docker's image: refused, and Docker stays where it
-# was. One written by paritas-usb (usb-tool-test.sh) fills a 16 GB stick:
+# was. One written by paritas-usb (usb-tool-test.sh) fills an 8 GB stick:
 # Docker moves there.
 if [ "$(on 'df -B1 --output=avail /boot | tail -1')" -lt $((5 << 30)) ]; then
   check "Docker's data is not moved to a boot USB stick too small" on '! paritas docker enable --on usb 2> /tmp/usb.err && grep -q "stays where it was" /tmp/usb.err && ! test -e /boot/docker.img && systemctl is-active -q docker.service && paritas docker show | grep -q "^data on    disk 1"'
@@ -665,6 +673,200 @@ check "auto puts it on a data disk, and keeps it" on 'paritas docker enable --on
 check "and back on disk 1, its project running" on 'paritas docker enable --on disk1 | grep -q started && for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
 check "the project and Docker's settings are on the stick" on 'test -s /boot/config/paritas/compose/sleeper/compose.yaml && grep -q "\"enabled\": true" /boot/config/paritas/docker.json'
 
+shutdown
+}
+
+# A second copy of what matters, a safer way in, and what is kept of the
+# machine itself.
+part_copies() {
+echo "== kernel options, and the machine's identity"
+# Two disks for a cache that mirrors itself: on a controller that lets them be
+# pulled out, out of the way of the network interfaces' places.
+for d in A B; do truncate -s 3G $work/mirror$d.img; done
+mirrored() { # A or B
+  # Not a -drive: that is forgotten once its disk is pulled out.
+  more+=(-blockdev "driver=raw,node-name=mir$1,discard=unmap,file.driver=file,file.filename=$work/mirror$1.img"
+    -device "scsi-hd,id=mirror$1,bus=mirrors.0,drive=mir$1,serial=MIR$1")
+}
+more=(-device virtio-scsi-pci,id=mirrors,addr=0x12)
+mirrored A; mirrored B
+boot
+mounted || fail "the array is not served"
+weblogin || fail "log in to the web page"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "the machine has the same ID at each start, from the stick" on 'grep -qx "$(cat /etc/machine-id)" /boot/config/state/machine-id && grep -q "systemd.machine_id=$(cat /etc/machine-id)" /proc/cmdline'
+machine=$(on 'cat /etc/machine-id')
+check "options Paritas starts by are refused" on '! paritas system set --kernel-options "init=/bin/sh" 2> /tmp/err && grep -q "Paritas starts by it" /tmp/err'
+check "kernel options are kept for the next start" on 'paritas system set --kernel-options "usb-storage.quirks=152d:0578:u  usbcore.autosuspend=-1" > /dev/null && paritas system show | grep "^kernel" | grep -q "from the next start on" && ! grep -q 152d /proc/cmdline && grep -aq "^paritas_options_try=1" /boot/EFI/paritas/grubenv'
+shutdown
+boot
+mounted || fail "the array is not served"
+check "the system starts with them, as they were written" on 'grep -q " usb-storage.quirks=152d:0578:u usbcore.autosuspend=-1" /proc/cmdline && grep -q 152d:0578:u /sys/module/usb_storage/parameters/quirks'
+check "and with the ID it had" on "grep -qx $machine /etc/machine-id"
+check "and they keep their place" on 'paritas system show | grep "^kernel" | grep -q "in use" && ! grep -aq "^paritas_options_try" /boot/EFI/paritas/grubenv'
+shutdown
+# As if the system had not come up with them the last time.
+mcopy -n -i $work/stick.img@@1M ::/EFI/paritas/grubenv $work/grubenv
+python3 - $work/grubenv <<'END'
+import sys
+p = sys.argv[1]
+t = open(p, "rb").read().rstrip(b"#") + b"paritas_options_try=2\n"
+open(p, "wb").write(t.ljust(1024, b"#"))
+END
+mcopy -o -i $work/stick.img@@1M $work/grubenv ::/EFI/paritas/grubenv
+boot
+mounted || fail "the array is not served"
+check "options the system did not come up with are left out" on '! grep -q 152d /proc/cmdline && paritas system show | grep "^kernel" | grep -q "left out"'
+check "which is told" on 'paritas notify list | grep -q "kernel options were left out"'
+check "and they go" on 'paritas system set --kernel-options none > /dev/null && ! paritas system show | grep -q "^kernel" && ! grep -aq "^paritas_options" /boot/EFI/paritas/grubenv && ! test -e /boot/config/kernel-options'
+weblogin || fail "log in to the web page"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+
+echo "== users, and a disk with data nobody knows"
+check "users' numbers are above those of others" on 'test "$(id -u tuser)" -ge 3000'
+check "a removed user's number is not given again" on 'for u in gone next; do echo "user pass" | paritas user add $u --stdin > /dev/null; id -u $u; [ $u = next ] || paritas user remove $u > /dev/null; done > /tmp/ids; test "$(sed -n 2p /tmp/ids)" -gt "$(sed -n 1p /tmp/ids)" && grep -qx "$(sed -n 2p /tmp/ids)" /boot/config/users/numbers && paritas user remove next > /dev/null || { cat /tmp/ids; false; }'
+check "an array disk without a filesystem is empty" on 'paritas status | grep -E "^ *disk 3 .*no filesystem"'
+check "one with other data is not" on 'head -c 64K /dev/urandom | dd of=/dev/ublkb2 bs=64K conv=fsync status=none && paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -qE "^ *disk 3 .*data that is not known" && exit 0; sleep 2; done; paritas status; exit 1'
+check "and is formatted only if that is asked for" on '! paritas format disk3 --yes 2> /tmp/err && grep -q "not empty" /tmp/err && paritas format disk3 --yes --erase > /dev/null && findmnt -no FSTYPE /mnt/disk3 | grep -q xfs || { cat /tmp/err; false; }'
+mounted || fail "the array is not served"
+
+echo "== two-step login, and the Console off"
+post2() { web "$1" -b $work/cookies -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+code() { python3 - "$1" "${2:-0}" <<'END'
+import base64, hashlib, hmac, struct, sys, time
+t = struct.pack(">Q", int(time.time()) // 30 + int(sys.argv[2]))
+h = hmac.new(base64.b32decode(sys.argv[1]), t, hashlib.sha1).digest()
+print("%06d" % ((struct.unpack(">I", h[h[19] & 15:][:4])[0] & 0x7FFFFFFF) % 1000000))
+END
+}
+post2 /api/two-step/new '{}' > $work/two.json
+secret=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["secret"])' $work/two.json)
+check "two-step login is turned on with an app's code" eval "post2 /api/two-step/on '{\"password\":\"web test pass\",\"secret\":\"$secret\",\"code\":\"$(code $secret)\"}' > $work/codes.json && grep -q '\"codes\"' $work/codes.json || { cat $work/codes.json; date; on date; false; }"
+try() { web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"web test pass\"${1:+,\"code\":\"$1\"}}" > $work/login.json; }
+check "the password alone is not enough then" eval "try; grep -q code_needed $work/login.json && ! grep -q csrf $work/login.json"
+check "with the next code it is" eval "try $(code $secret 1); grep -q csrf $work/login.json || { cat $work/login.json; false; }"
+recovery=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["codes"][0])' $work/codes.json)
+check "a recovery code logs in once" eval "try $recovery; grep -q csrf $work/login.json && try $recovery; ! grep -q csrf $work/login.json"
+check "it is kept on the stick, without the codes" on "test -s /boot/config/paritas/web-password.two-step && ! grep -q '$recovery' /boot/config/paritas/web-password.two-step"
+check "the server's own console turns it off" on 'paritas web-password --two-step-off | grep -q "is off"'
+sleep 61
+weblogin || fail "log in to the web page"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "the Console is turned off" eval "webpost /api/console/switch '{\"off\":true}' | grep -q 'is off' && webpost /api/console/open '{\"cols\":80,\"rows\":24}' | grep -q 'turned off'"
+check "and on again with the password only" eval "! webpost /api/console/switch '{\"off\":false,\"password\":\"x\"}' | grep -q 'is on' && webpost /api/console/switch '{\"off\":false,\"password\":\"web test pass\"}' | grep -q 'is on' && webpost /api/console/open '{\"cols\":80,\"rows\":24}' | grep -q '\"id\"'"
+
+echo "== transfers on a schedule"
+on 'useradd -m -d /srv/xfer -s /bin/bash xfer && echo "xfer:x fer pass" | chpasswd
+  ssh-keygen -q -t ed25519 -N "" -f /run/xfer-key && $(command -v sshd) -f /dev/null -h /run/xfer-key -p 2222 -o ListenAddress=127.0.0.1 -o PidFile=/run/xfer.pid -o PasswordAuthentication=yes -o KbdInteractiveAuthentication=no -o UsePAM=no -o Subsystem="sftp internal-sftp"
+  mkdir -p "/mnt/user/media/to copy/deep" && echo one > "/mnt/user/media/to copy/a.txt" && echo two > "/mnt/user/media/to copy/deep/b.txt"'
+webpost /api/transfers/identify '{"host":"127.0.0.1","port":2222}' > $work/hostkeys.json
+keys=$(python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["host_keys"]["keys"]))' $work/hostkeys.json)
+remote='"remote":{"protocol":"sftp","host":"127.0.0.1","port":2222,"user":"xfer","host_keys":'$keys'}'
+at=$(on 'date -d "+2 minutes" +%H:%M')
+check "one is scheduled, its password kept and not shown" eval "webpost /api/transfers/plan '{\"name\":\"Copies\",\"at\":\"$at\",\"transfer\":{$remote,\"password\":\"x fer pass\",\"direction\":\"put\",\"remote_path\":\"/srv/xfer/copies\",\"place\":\"share/media\",\"path\":\"to copy\",\"all\":true,\"existing\":\"newer\"}}' | grep -q 'is done every day' && on 'grep -q \"x fer pass\" /boot/config/paritas/transfer-plans.json' && web /api/transfers -b $work/cookies > $work/plans.json && grep -q '\"password_kept\":true' $work/plans.json && ! grep -q 'x fer' $work/plans.json"
+check "it is done at its time" on 'for i in $(seq 1 100); do paritas transfers show | grep -q "^  done .*: 2 files copied" && break; sleep 2; done; paritas transfers show; grep -qx one /srv/xfer/copies/a.txt && grep -qx two /srv/xfer/copies/deep/b.txt && paritas transfers show | grep -q "next in 1 day"'
+check "done again, only what is new is copied" on 'echo three > "/mnt/user/media/to copy/c.txt"; paritas transfers run Copies > /dev/null; for i in $(seq 1 30); do paritas transfers show | grep -q ": 1 file copied" && break; sleep 1; done; grep -qx three /srv/xfer/copies/c.txt'
+check "the server's settings are sent the same way" eval "webpost /api/transfers/plan '{\"name\":\"Settings\",\"what\":\"settings\",\"at\":\"04:00\",\"days\":[0,3],\"transfer\":{$remote,\"password\":\"x fer pass\",\"direction\":\"put\",\"remote_path\":\"/srv/xfer/settings\",\"place\":\"\"}}' | grep -q 'every Monday and Thursday at 04:00' && on 'paritas transfers run Settings > /dev/null; f=/srv/xfer/settings/paritas-settings-\$(date +%A | tr A-Z a-z).tar; for i in \$(seq 1 30); do test -s \$f && break; sleep 1; done; sleep 1; tar -tf \$f | grep -qx config/paritas/shares.json && ! ls -d /run/paritas/transfer-* 2> /dev/null'"
+on 'kill $(cat /run/xfer.pid)'
+check "one that fails is told of, with why" on 'paritas transfers run Copies > /dev/null; for i in $(seq 1 60); do paritas notify list | grep -q "The transfer Copies failed" && break; sleep 1; done; paritas transfers show | grep "FAILED .*refuses connections" && paritas notify list | grep -q "The transfer Copies failed"'
+check "and they are removed" on 'paritas transfers remove Copies > /dev/null && paritas transfers remove Settings > /dev/null && ! grep -q "x fer pass" /boot/config/paritas/transfer-plans.json; userdel -rf xfer 2> /dev/null; rm -r /run/xfer-key*; paritas transfers show | grep -q "none on a schedule"'
+
+echo "== Time Machine"
+check "a public share is not for Time Machine" on '! paritas share set macs --smb public --time-machine on 2> /tmp/err && grep -q "secure or private" /tmp/err'
+check "a private one is, up to a size" on 'paritas share set macs --smb private --smb-write tuser --time-machine 5 > /dev/null && testparm -s 2> /dev/null > /tmp/conf && sed -n "/^\[macs\]/,/^\[/p" /tmp/conf > /tmp/macs && grep -qi "fruit:time machine = yes" /tmp/macs && grep -qi "fruit:time machine max size = 5G" /tmp/macs && ! grep -q "fruit" <(sed "/^\[macs\]/,/^$/d" /tmp/conf) || { cat /tmp/conf; false; }'
+check "its user writes to it" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/macs -c 'put /etc/hostname a.txt; get a.txt /dev/null'
+check "Macs are told of it" on 'for i in $(seq 1 20); do journalctl -b -u avahi-daemon | grep -q "paritas-time-machine.service) successfully established" && exit 0; sleep 1; done; cat /etc/avahi/services/paritas-time-machine.service; journalctl -b -u avahi-daemon | tail; exit 1'
+check "until it is not" on 'paritas share set macs --time-machine off > /dev/null && ! test -e /etc/avahi/services/paritas-time-machine.service && ! grep -q fruit /etc/samba/paritas-shares.conf'
+
+echo "== a cache on two disks"
+mira=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_MIRA mirb=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_MIRB
+on 'paritas share set media --cache no > /dev/null; paritas cache mover start > /dev/null; sleep 5; paritas cache remove --force' > /dev/null || fail "remove the cache there was"
+check "it is made on both" on "test -b $mira || ls /dev/disk/by-id; paritas cache set $mira --mirror $mirb > /dev/null && findmnt -no FSTYPE /mnt/cache | grep -qx btrfs && btrfs filesystem df /mnt/cache | grep -q '^Data, RAID1' && test \$(paritas cache show | grep -c 'has everything') = 2 || { paritas cache show; false; }"
+not_offered() {
+  web /api/disks -b $work/cookies > $work/disks.json
+  grep -q '"path"' $work/disks.json || { cat $work/disks.json; return 1; }
+  local d
+  for d in $mira $mirb; do
+    ! grep -q "\"$(on "readlink -f $d")\"" $work/disks.json || { cat $work/disks.json; return 1; }
+  done
+}
+check "neither is offered for something else" not_offered
+check "a share writes to it" on 'paritas share set media --cache only > /dev/null && head -c 200M /dev/urandom > /mnt/user/media/mirrored.bin && cd /mnt/user/media && sha256sum mirrored.bin > /boot/config/mirrored.sum && sync'
+monitor "device_del mirrorB"
+check "one is pulled out: the cache goes on, and it is told" on 'for i in $(seq 1 60); do paritas notify list | grep -q "The cache is on one disk only" && break; sleep 1; done; paritas notify list | grep -q "The cache is on one disk only" && paritas cache show | grep "^mirror" | grep -q "does not have everything" && head -c 100M /dev/urandom > /mnt/user/media/alone.bin && cd /mnt/user/media && sha256sum alone.bin >> /boot/config/mirrored.sum && sync'
+check "and which half is behind is on the stick" on 'grep -q "\"stale\"" /boot/config/paritas/shares.json'
+shutdown
+# The half that missed the last files, alone: it must not be used.
+kept=("${more[@]}")
+more=(-device virtio-scsi-pci,id=mirrors,addr=0x12); mirrored B
+boot
+served || fail "the array is not served"
+check "the half that is behind is not used alone" on 'for i in $(seq 1 40); do paritas cache show 2> /dev/null | grep -q "missed the last changes" && exit 0; sleep 2; done; paritas cache show; exit 1'
+check "nor touched" on '! mountpoint -q /mnt/cache && test "$(blkid -o value -s TYPE '"$mirb"'-part1)" = btrfs'
+shutdown
+more=("${kept[@]}")
+boot
+served || fail "the array is not served"
+check "with both back, the one behind is filled again" on 'for i in $(seq 1 90); do test $(paritas cache show 2> /dev/null | grep -c "has everything") = 2 && ! paritas cache show | grep -qE "copying|putting" && exit 0; sleep 2; done; paritas cache show; journalctl -u paritas -b | grep -i mirror; exit 1'
+check "all of it is on both" on '! btrfs filesystem df /mnt/cache | grep -v GlobalReserve | grep -q single && btrfs scrub start -B /mnt/cache | grep -q "no errors found" && cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum && ! grep -q "\"stale\"" /boot/config/paritas/shares.json'
+check "which is told" on 'paritas notify list | grep -q "The cache is mirrored"'
+monitor "device_del mirrorA"
+check "then the other may go" on 'for i in $(seq 1 60); do paritas cache show | grep "^mirror" | grep -q "does not have everything" && break; sleep 1; done; echo 3 > /proc/sys/vm/drop_caches; cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum'
+monitor "device_add scsi-hd,id=mirrorA,bus=mirrors.0,drive=mirA,serial=MIRA"
+check "and, plugged in again, is filled while all runs" on 'for i in $(seq 1 90); do test $(paritas cache show 2> /dev/null | grep -c "has everything") = 2 && ! paritas cache show | grep -qE "copying|putting" && break; sleep 2; done; paritas cache show; test $(paritas cache show | grep -c "has everything") = 2 && cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum'
+check "its files go to the array, and it is no cache any more" on 'paritas share set media --cache no > /dev/null; paritas cache mover start > /dev/null; for i in $(seq 1 90); do paritas cache remove > /dev/null 2>&1 && break; sleep 1; done; ! paritas cache show | grep -q "^cache" && cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum'
+check "a Btrfs cache on one disk is mirrored later" on 'paritas cache set '"$mira"' --filesystem btrfs --erase > /dev/null && btrfs filesystem df /mnt/cache | grep -q "^Data, single" && ! paritas cache mirror '"$mirb"' 2> /dev/null && paritas cache mirror '"$mirb"' --erase > /dev/null; for i in $(seq 1 60); do test $(paritas cache show | grep -c "has everything") = 2 && ! paritas cache show | grep -qE "copying|putting" && break; sleep 1; done; btrfs filesystem df /mnt/cache | grep -q "^Data, RAID1" && ! btrfs filesystem df /mnt/cache | grep -v GlobalReserve | grep -q single || { paritas cache show; btrfs filesystem df /mnt/cache; false; }'
+
+echo "== a machine from an image"
+on 'cd /mnt/user/media && head -c 40M /dev/urandom > /tmp/a.img && truncate -s 100M /tmp/a.img && qemu-img convert -f raw -O vmdk /tmp/a.img "Old Server.vmdk" && qemu-img create -q -f qcow2 -b /etc/shadow -F raw evil.qcow2 && cp evil.qcow2 evil.img; paritas vm enable --on disk1 > /dev/null'
+check "an image that names another file of the server is refused" on '! paritas vm create evil --image /mnt/user/media/evil.qcow2 --network none 2> /tmp/err && grep -q "needs other files" /tmp/err && ! test -e /mnt/disk1/vms/evil || { cat /tmp/err; false; }'
+check "also under a name that hides what it is" on 'paritas vm create evil --image /mnt/user/media/evil.img --disk 1 --memory 64 --cpus 1 --network none > /dev/null; for i in $(seq 1 30); do test -f /mnt/disk1/vms/evil/disk.qcow2 && break; sleep 1; done; ! qemu-img info /mnt/disk1/vms/evil/disk.qcow2 | grep -q "backing file"; r=$?; paritas vm remove evil --delete-disk > /dev/null; exit $r'
+check "one outside the shares is refused" on '! paritas vm create evil --image /etc/x.img 2> /dev/null'
+check "a machine's disk is copied from an image" on 'paritas vm create old --image "/mnt/user/media/Old Server.vmdk" --disk 2 --memory 64 --cpus 1 --bios --network none | grep -q "being copied" && for i in $(seq 1 60); do test -f /mnt/disk1/vms/old/disk.qcow2 && break; sleep 1; done; qemu-img compare -f raw -F qcow2 /tmp/a.img /mnt/disk1/vms/old/disk.qcow2 | grep -q identical && qemu-img info /mnt/disk1/vms/old/disk.qcow2 | grep -q "virtual size: 2 GiB" && test -f "/mnt/user/media/Old Server.vmdk" || { paritas vm list; ls -la /mnt/disk1/vms/old; journalctl -b | grep vm-copy | tail; false; }'
+check "and starts" on 'for i in $(seq 1 20); do paritas vm start old > /dev/null 2>&1 && break; sleep 1; done; paritas vm list | grep -q "^old: running" && paritas vm force-off old > /dev/null; paritas vm remove old --delete-disk > /dev/null; paritas vm disable > /dev/null; rm -f /mnt/user/media/evil.* "/mnt/user/media/Old Server.vmdk"'
+
+if [ -n "${PEBBLE:-}" ]; then
+  echo "== a certificate gotten"
+  # An authority of the test's own, which believes that the domain is ours,
+  # and a DNS provider that only writes down what it is asked.
+  dns_port=$((18099 + n))
+  python3 - $dns_port $work/dns.log <<'END' &
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        open(sys.argv[2], "a").write(f"{self.path} {self.headers.get('Authorization')} {body}\n")
+        self.send_response(200); self.end_headers()
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+END
+  others+=($!)
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout $work/pebble.key -out $work/pebble.pem 2> /dev/null
+  on 'mkdir -p /run/pebble'
+  # Programs do not run from /run, and /usr is read-only with packages in it.
+  on 'mkdir -p /opt && cat > /opt/pebble && chmod +x /opt/pebble' < "$PEBBLE"
+  for f in $work/pebble.key $work/pebble.pem; do on "cat > /run/pebble/$(basename $f)" < "$f"; done
+  on 'cat /run/pebble/pebble.pem >> /etc/ssl/certs/ca-certificates.crt
+    echo "{\"pebble\":{\"listenAddress\":\"127.0.0.1:14000\",\"managementListenAddress\":\"127.0.0.1:15000\",\"certificate\":\"/run/pebble/pebble.pem\",\"privateKey\":\"/run/pebble/pebble.key\",\"httpPort\":5002,\"tlsPort\":5001,\"ocspResponderURL\":\"\",\"externalAccountBindingRequired\":false}}" > /run/pebble/config.json
+    systemd-run -q --unit=pebble --setenv=PEBBLE_VA_ALWAYS_VALID=1 --setenv=PEBBLE_WFE_NONCEREJECT=0 /opt/pebble -config /run/pebble/config.json
+    mkdir -p /run/systemd/system/paritas.service.d && printf "[Service]\nEnvironment=PARITAS_ACME_SERVER=https://localhost:14000/dir\n" > /run/systemd/system/paritas.service.d/acme.conf && systemctl daemon-reload && systemctl restart paritas'
+  served || fail "the array is not served"
+  # The web server went with it, maybe.
+  for i in $(seq 1 20); do weblogin && break; sleep 2; done
+  csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+  check "a name that is not on the internet is refused" eval "webpost /api/acme '{\"domain\":\"nas.local\",\"provider\":\"httpreq\"}' | grep -q 'a domain that you own'"
+  webpost /api/acme "{\"domain\":\"nas.example.com\",\"provider\":\"httpreq\",\"access\":{\"HTTPREQ_ENDPOINT\":\"http://10.0.2.2:$dns_port\",\"HTTPREQ_USERNAME\":\"me\",\"HTTPREQ_PASSWORD\":\"dns secret\"}}" > $work/acme.json
+  check "a certificate is gotten, and served at once" eval "for i in \$(seq 1 90); do openssl s_client -connect 127.0.0.1:$https_port -servername nas.example.com < /dev/null 2> /dev/null | openssl x509 -noout -issuer -ext subjectAltName > $work/served.txt 2> /dev/null || true; grep -q nas.example.com $work/served.txt && grep -qi pebble $work/served.txt && break; sleep 2; done; grep -q nas.example.com $work/served.txt && grep -qi pebble $work/served.txt || { cat $work/acme.json $work/served.txt; web /api/acme -b $work/cookies; on 'journalctl -b -u paritas-acme -u pebble --no-pager | tail -40'; false; }"
+  check "by a record at the DNS provider, taken away after" eval "grep -q '^/present.*_acme-challenge.nas.example.com' $work/dns.log && grep -q '^/cleanup' $work/dns.log"
+  check "the access is on the stick, and shown to nobody" eval "on 'grep -q \"dns secret\" /boot/config/paritas/acme.json && ! ls /run/paritas | grep -q acme && ! journalctl -b | grep -q \"dns secret\"' && ! web /api/acme -b $work/cookies | grep -q 'dns secret'"
+  check "the key is in one place" on '! test -e /var/lib/paritas/acme/certificates && test -s /var/lib/paritas/web-own.pem'
+  check "taken away, it does not come back by itself" eval "webpost /api/certificate/remove '{}' | grep -q done && on '! test -e /boot/config/paritas/acme.json && ! test -e /var/lib/paritas/web-own.pem'"
+fi
+
+echo "== the diagnostics report, and the cache's unused space"
+check "the report leaves out folders' names, and words of one's own" on 'mkdir -p "/mnt/user/media/Tante Erna"; logger -p user.warning "copying Tante Erna for smithpc"; sleep 1; paritas system diagnostics --hide smith > /tmp/report; grep -q "copying \[folder-[0-9]*\] for \[hidden\]pc" /tmp/report && ! grep -qi "erna\|smith" /tmp/report || { grep -n copying /tmp/report; false; }'
+check "no device is said to be without a driver" on 'for i in $(seq 1 30); do test "$(cut -d. -f1 /proc/uptime)" -gt 90 && break; sleep 3; done; ! paritas notify list | grep -q "no driver"'
+check "the cache's disks are told what is unused" on 'for i in $(seq 1 110); do paritas cache show | grep -q "^trim .* unused, told to the disk" && exit 0; sleep 3; done; paritas cache show; journalctl -u paritas -b | grep -i trim; cat /sys/block/sd*/queue/discard_max_bytes; exit 1'
 shutdown
 }
 
@@ -718,6 +920,7 @@ shutdown
 
 if [ -n "$part" ]; then
   "part_$part"
+  [ $failed = 0 ] || { echo "$failed failed"; exit 1; }
   exit 0
 fi
 
@@ -732,7 +935,14 @@ check "timers that would wake the disks or write to memory are masked" on 'for u
 check "the stick is mounted at /boot" on 'findmnt -no FSTYPE /boot | grep -q vfat'
 check "the system runs from RAM" on 'findmnt -no FSTYPE / | grep -q overlay'
 check "the stick's partition grew to fill the stick at the first start" on 'p=$(findmnt -no SOURCE /boot); d=/dev/$(lsblk -dno PKNAME $p); test $(( $(blockdev --getsize64 $d) - $(blockdev --getsize64 $p) )) -lt $(( 4 * 1048576 )) && test $(df -m --output=size /boot | tail -1) -gt 2048 && journalctl -b -u paritas-flash | grep -q "now fills it" && sfdisk --verify $d > /dev/null 2>&1'
-check "with its files whole, and its label and volume ID kept" on 'cd /boot && sha256sum --quiet -c paritas/SHA256SUMS && blkid -o value -s LABEL $(findmnt -no SOURCE /boot) | grep -qx PARITAS && test -s config/ssh/authorized_keys && blkid -o value -s UUID $(findmnt -no SOURCE /boot) | tr -d - | grep -qix '"$volume_id"
+check "with its files whole, and its label kept" on 'cd /boot && sha256sum --quiet -c paritas/SHA256SUMS && blkid -o value -s LABEL $(findmnt -no SOURCE /boot) | grep -qx PARITAS && test -s config/ssh/authorized_keys'
+# Every stick written from the image has the image's volume ID at first; one
+# written by paritas-usb has its own already, and keeps it.
+if [ "$volume_id" = 50415249 ]; then
+  check "and a volume ID of its own" on 'id=$(blkid -c /dev/null -po value -s UUID $(findmnt -no SOURCE /boot)); test -n "$id" && test "$id" != 5041-5249 && journalctl -b -u paritas-flash | grep -q "volume ID of its own: $id"'
+else
+  check "and the volume ID it was written with" on "id=\$(blkid -c /dev/null -po value -s UUID \$(findmnt -no SOURCE /boot)); test \"\$(echo \$id | tr -d - | tr A-Z a-z)\" = $(echo "$volume_id" | tr A-Z a-z)"
+fi
 for unit in paritas-flash paritas paritas-web ssh smbd systemd-networkd; do
   # Services may still be starting when SSH answers (slow without KVM).
   check "$unit is running" on "for i in \$(seq 1 30); do systemctl is-active -q $unit && exit 0; systemctl is-failed -q $unit && exit 1; sleep 2; done; exit 1"
@@ -809,7 +1019,7 @@ check "make a share" on 'paritas share set media --smb public > /dev/null && ech
 on 'head -c 64K /dev/zero | tr "\0" S > /mnt/user/media/silent.bin'
 check "what a share holds is counted" on 'head -c 3M /dev/urandom > /mnt/user/media/three.bin; sync; paritas share size media > /tmp/size; grep -Eq "^media .* 2 file" /tmp/size && grep -Eq "^  disk 1 +3\.0 MiB" /tmp/size || { cat /tmp/size; false; }; rm /mnt/user/media/three.bin'
 check "how the array starts is chosen, and kept on the stick" on 'paritas startup --wait 90 --if-disks-missing hold | grep -q "90 s" && grep -q "\"wait_seconds\": 90" /boot/config/state/web-ui.json || { paritas startup; find /boot/config -name web-ui.json; false; }'
-check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null'
+check "add a user" on 'echo "user pass" | paritas user add tuser --stdin > /dev/null && test "$(id -u tuser)" = 3000'
 check "the settings are on the stick" on 'test -s /boot/config/paritas/shares.json && test -s /boot/config/paritas/web-password && grep -q ^tuser: /boot/config/users/passwd'
 check "a user signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 check "Samba has no default home or printer shares" on '! testparm -s 2> /dev/null | grep -q "^\[\(homes\|printers\|print.\)\]"'
@@ -1095,6 +1305,7 @@ shutdown
 echo "== second boot"
 STRICT=yes boot
 pass "the SSH host key was kept"
+check "so was the volume ID, which it starts by, and the machine's ID" on 'grep -q "paritas.stick=$(findmnt -no UUID /boot) " /proc/cmdline && grep -qx "$(cat /etc/machine-id)" /boot/config/state/machine-id && grep -q "systemd.machine_id=$(cat /etc/machine-id)" /proc/cmdline'
 # With both systems and settings on the stick (and Docker's image, on a
 # stick written by paritas-usb): still only the system in RAM.
 check "only the system is in RAM again, and the stick writable" on 'test "$(ls /run/live/medium)" = filesystem.squashfs && findmnt -no OPTIONS /boot | grep -q "^rw,"'
@@ -1206,7 +1417,8 @@ check "and keeps no copy" on '! ls -A /var/cache/paritas-web | grep -q settings'
 check "a server ended by request stays ended" on 'paritas stop --exit > /dev/null && sleep 20 && ! systemctl is-active --quiet paritas && test "$(systemctl show -p NRestarts --value paritas)" = 0'
 shutdown
 
-parts=(missing updates disks machines)
+# Some of them only: BOOT_TEST_PARTS="copies disks".
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then
@@ -1238,5 +1450,5 @@ for p in "${parts[@]}"; do
   cat "${TMPDIR:-/var/tmp}/boot-test-$p.log"
   rm -f "${TMPDIR:-/var/tmp}/boot-test-$p.log"
 done
-[ -z "$bad" ] || { echo "failed:$bad"; exit 1; }
+[ -z "$bad" ] && [ $failed = 0 ] || { echo "failed:$bad ($failed)"; exit 1; }
 echo "all passed"

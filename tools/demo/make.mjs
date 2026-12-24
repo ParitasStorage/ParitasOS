@@ -50,7 +50,7 @@ async function record(d) {
   }
   const lines = await d.js('[...document.getElementById("docker-clogs-lines").options].map((o) => o.value)');
   const more = [
-    '/api/vms/images', '/api/packages', '/api/update/releases', '/api/hardware/kernel-log', '/api/diagnostics', '/api/logs', '/api/console', '/api/certificate',
+    '/api/vms/images', '/api/packages', '/api/update/releases', '/api/hardware/kernel-log', '/api/diagnostics', '/api/logs', '/api/console', '/api/certificate', '/api/acme', '/api/transfers',
     ...projects.flatMap((p) => [`/api/docker/compose?name=${q(p.name)}`, `/api/docker/env?name=${q(p.name)}`, `/api/docker/logs?name=${q(p.name)}&lines=300`]),
     ...containers.flatMap((c) => lines.map((n) => `/api/docker/container/logs?name=${q(c.name)}&lines=${n}`)),
   ];

@@ -80,6 +80,25 @@ grow_stick() { # partition device
   udevadm settle --timeout=30 || true
   log "the stick's partition now fills it: $(( $(cat /sys/class/block/$part/size) / 2048 )) MiB"
 }
+
+# Gives a stick written from the image file a volume ID of its own: every one
+# written so has the image's (see os/pack.sh), and which drive the system
+# comes from is told by it. The files stay as they are.
+own_id() { # partition device
+  local id
+  [ "$(blkid -c /dev/null -po value -s UUID "$1" 2> /dev/null)" = 5041-5249 ] || return 0
+  command -v fatlabel > /dev/null || return 0
+  id=$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')
+  case $id in ''|00000000|50415249) return 0 ;; esac
+  if fatlabel -i "$1" "$id" > /dev/null 2>&1; then
+    udevadm trigger --action=change "$1" 2> /dev/null || true
+    udevadm settle --timeout=10 || true
+    log "gave the stick a volume ID of its own: $(blkid -c /dev/null -po value -s UUID "$1")"
+  else
+    log "the stick's volume ID could not be changed: it stays the image's"
+  fi
+}
+
 # The stick the system started from, by the volume ID the boot menu gives:
 # another drive may have Paritas on it as well. Without one, or if it does
 # not come, the first with the name.
@@ -114,6 +133,7 @@ if ! mountpoint -q /boot; then
       *) log "checking the stick's filesystem failed:"; echo "$out" | sed 's/^/  /' ;;
     esac
     grow_stick "$dev"
+    own_id "$dev"
   fi
   # Root only (files 0600, folders 0700); chmod and chown quietly do
   # nothing, as FAT has no owners.

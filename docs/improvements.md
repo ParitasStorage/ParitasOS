@@ -11,32 +11,22 @@ interface, system settings) is in
 ## Priorities
 
 Read through and ranked again 2026-12-23, with the other two lists. The repositories become
-public with **0.9.9**, the beta of 1.0.0 and the first version others run; the
-versions before it are private test releases. So what cannot be put right once 0.9.9 is
+public on 2026-12-24, before **0.9.9**, the beta of 1.0.0 and the first version meant for others; the
+versions before it are test releases. So what cannot be put right once 0.9.9 is
 out comes first: every later update starts from it.
 
 What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **before 0.9.9**:
 
 1. By the maintainer: *The release key lives on the dev VM* (with an offline backup
    made, delete that copy: a key lost means no update can ever be signed again, and
-   one leaked means anyone's can), and *The organisation does not require two-factor
-   authentication*.
-2. *Two sticks written from one image file are alike* and *The IPv4 link-local address changes at
-   every boot* (both: a stick with an identity of its own), as testers will write sticks with other
-   programs, and what a stick is known by should not change later.
-3. *A misbehaving USB bridge cannot be given a quirk*: kernel options kept on the stick, the first
-   thing asked of someone whose hardware does not work.
+   one leaked means anyone's can).
 
-**On the day**, in this order: a scan of the whole history of each
-repository for personal information; make them public; turn on what only
-public ones have (*Releases can be protected only once the repositories are
-public*); the branding GitHub takes only then: each repository's social
-preview (its `social.png`, uploaded in *Settings › General*), and the
-organisation's page (`brand/org-profile.md`, as `profile/README.md` of a
-public repository named `.github`); the live demo, which the README links to (*Settings ›
-Pages*, source *GitHub Actions*, then run the *Demo* workflow); a release candidate installed the way a
-user would, from the installer's list and then the web page's, over the internet (*Releases
-cannot be read while the repository is private*); then 0.9.9, marked as a pre-release.
+**Before 0.9.9 too:** the branding GitHub takes only from public repositories: each one's social
+preview (its `social.png`, uploaded in *Settings › General*), and the organisation's page
+(`brand/org-profile.md`, as `profile/README.md` of a public repository named `.github`); the user
+guide as the wiki; an update found and installed over the internet, from the web page's own list. Then
+0.9.9, marked as a pre-release. Done on 2026-12-24: the history of each repository scanned for personal
+information, the repositories made public, releases protected, the live demo.
 
 ## OS image and USB stick
 
@@ -44,12 +34,6 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
   `docs/wiki/images/` are made again when someone thinks of it; `tools/demo/test.mjs` says that the
   demo is out of date, but no workflow runs it. The *Demo* workflow, which puts it on GitHub
   Pages, could make it too: then it need not be kept in the repository at all.
-- **Two sticks written from one image file are alike.** Which drive with
-  Paritas on it the system comes from is told by its volume ID (2026-12-23;
-  before, the first found was taken, and a board started an older system from
-  a drive left plugged in). Sticks made by Paritas Installer or `paritas-usb`
-  have one of their own, but those written with Rufus, Etcher or `dd` have
-  the image's. It could be made anew when the partition first grows.
 - **A stick cannot be rewritten from Paritas itself.** The image has no
   `sfdisk` (Debian's `fdisk` package) or `paritas-usb`, though the system
   runs from RAM and could rewrite its own stick (as done by hand for the
@@ -113,13 +97,6 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
   ZimaBoard, as parity, then the cache; it once dropped off a
   bus-powered hub under writes and needed replugging. Enclosures with
   JMicron, ASMedia and Realtek bridges are not yet tried.
-- **A misbehaving USB bridge cannot be given a quirk.** The kernel keeps
-  known-bad bridges off `uas`; for one it does not know (resets under
-  load, disks dropping), the fix is a kernel parameter
-  (`usb-storage.quirks=VID:PID:u`), but the boot menu's kernel line is
-  fixed and the stick has no setting for extra parameters (graphics that stay black, or an IOMMU
-  to be turned on, need them too). A file in `config/`, read by the boot menu, would do; not for the
-  menu's last entry, which should start whatever is in it.
 - **All firmware is copied to RAM.** The system runs from RAM, so the
   graphics firmware for GPUs a server does not have still takes memory
   (adding the Intel, AMD and NVIDIA graphics firmware grew the system
@@ -127,11 +104,6 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
   longer has the graphics drivers (2026-12-21: 103 MB down to 58).
   Loading the root file system from the stick instead of RAM, or
   firmware on demand, would spare small boards.
-- **The IPv4 link-local address changes at every boot.** networkd picks
-  it from the machine ID, which is made new at each boot (the system runs
-  fresh from RAM), so the 169.254.x.x address differs each time (seen on
-  the ZimaBoard). Keeping the machine ID on the stick, or setting
-  `IPv4LLStartAddress=` from the MAC address, would keep it stable.
 - **Edge and Chrome refuse `paritas.local` with only an IPv6 link-local
   address.** Cabled straight to a computer whose port has a fixed IPv4
   address (not 169.254.x.x), the server is reachable only by its IPv6
@@ -157,11 +129,6 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
 - **No legacy BIOS boot, no arm64.** Only UEFI x86-64 boots. Older servers
   without UEFI need a BIOS boot loader (GRUB's `i386-pc` or syslinux) on
   the stick; arm64 boards need their own build.
-- **Releases cannot be read while the repository is private.** The
-  first, v0.1.0-rc.1, is published (a pre-release, built and signed by
-  the release workflow), but the updater reads GitHub's release list
-  without a token, which a private repository refuses: until it is
-  public, updates are installed from a zip.
 - **Docker and QEMU are in every image.** Docker, containerd and Compose
   add about 80 MB to the system, and QEMU with its firmware about 30 more,
   copied into RAM at boot and kept three times on the stick (running, new,
@@ -173,19 +140,13 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
   workflow signs with its own copy, the `release` environment's secret
   (v0.1.0-rc.1 was signed so), so the VM's is no longer needed: it should
   go once an offline backup is kept.
-- **Releases can be protected only once the repositories are public**
-  (added 2026-12-21). The organisation is on GitHub's Free plan, where
-  environment secrets, required reviewers and tag rulesets work in public
-  repositories only: until then a run tries the build, and signing is
-  done by hand. GitHub Team would allow the whole run while private.
-- **The organisation does not require two-factor authentication**
-  (added 2026-12-21). Whoever can push a `v*` tag or change the workflow
-  is one approval from a signed release: require 2FA for members
-  (Settings › Authentication security) before 0.9.9.
+- **Releases are protected** (done 2026-12-24, when the repositories became public): a release
+  waits for a maintainer's approval (the `release` environment), a `v*` tag cannot be moved or
+  deleted, and the organisation requires two-factor authentication. Not used: GitHub's immutable
+  releases, which would also keep the files of a release from being changed.
 - **The release workflow's builds are not reproducible.** It ran for
   v0.1.0-rc.1 (the deploy key, the `release` environment and publishing
-  with the workflow's token worked; the environment has no required
-  reviewer yet). Its builds are not reproducible: the container image and Debian's mirror are not
+  with the workflow's token worked). Its builds are not reproducible: the container image and Debian's mirror are not
   pinned, so the same tag built twice can differ (a snapshot mirror and
   an image digest would fix it). Anyone who can change the workflow
   could make it read the key; the environment's approval is what stands

@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `24f2a5d1678ce21c57697c8116ee70e30edf5e04`. Its crates are listed in
+at commit `422cd36607385ccaec05da66b75abc2ce09f5b99`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -155,8 +155,8 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 335 packages from
-214 source packages. **Asked for** marks those named in
+From the image built as 0.1.0: 336 packages from
+215 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
 
@@ -234,6 +234,7 @@ the source package.
 | keyutils | 1.6.3-6 | keyutils | 1.6.3-6 |  |
 | klibc-utils | 2.0.14-1 | klibc | 2.0.14-1 |  |
 | kmod | 34.2-2 | kmod | 34.2-2 | yes |
+| lego | 4.9.1-2 | golang-github-xenolf-lego | 4.9.1-2 |  |
 | less | 668-1 | less | 668-1 | yes |
 | libacl1 | 2.3.2-2+b1 | acl | 2.3.2-2 |  |
 | libaio1t64 | 0.3.113-8+b1 | libaio | 0.3.113-8 |  |

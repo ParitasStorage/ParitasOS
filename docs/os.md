@@ -19,7 +19,7 @@ disk), readable from any computer:
 | `paritas/packages/` | The optional packages (see [Packages](#packages)). |
 | `paritas/SHA256SUMS`, `SHA256SUMS.minisig` | Every system file's SHA-256, and the release key's signature over that list (see [Updates](#updates)). |
 | `paritas.previous/` | The version that ran before the last update, kept to start instead. |
-| `EFI/paritas/grubenv` | GRUB's environment block: counts a new version's first start. |
+| `EFI/paritas/grubenv` | GRUB's environment block: counts a new version's first start, and has the machine's ID and the kernel options chosen. |
 | `config/` | Everything set on this system (see below). |
 
 An update replaces `paritas/` and, where they changed, the files in
@@ -34,6 +34,20 @@ that one. The last entry reads the system from the stick instead and
 shows the boot messages, for when something goes wrong. A system that
 panics restarts after 30 seconds (`panic=30`). The console is on the
 screen and the first serial port (115200 baud).
+
+**Kernel options** for hardware that needs them (*Settings › System*, `paritas
+system set --kernel-options`) are kept in `config/kernel-options`, and put in
+`EFI/paritas/grubenv` for the boot menu, which adds them to its first two
+entries. They have one try, as a new version does: `paritas_options_try=1` is
+set with new ones, the boot menu makes it 2 as it uses them, and the system
+clears it once it is up. Finding 2, the menu leaves them out, and the system says
+so. The last entry never has them. A board with a hardware watchdog is restarted
+by it if it hangs during that try.
+
+The boot menu gives the system its **machine ID** in the same way
+(`systemd.machine_id=`), made at the first start and kept in
+`config/state/machine-id`: the address the server gives itself on a cable
+without a router (169.254.x.x) is made from it, and so stays the same.
 
 The boot menu says which stick it came from (`paritas.stick=` on the kernel's
 command line, its volume ID), so another drive with Paritas on it, such as an
@@ -56,6 +70,9 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/hostname` | the host name | read at boot (default `paritas`) |
 | `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
 | `config/timeservers` | `/etc/systemd/timesyncd.conf.d/paritas.conf` | one per line, read at boot (without it, Debian's) |
+| `config/kernel-options` | the kernel's command line, through `EFI/paritas/grubenv` | read by the boot menu (see *Kernel options* below) |
+| `config/state/machine-id` | `/etc/machine-id`, by the kernel's command line | made at the first start, and the same from the second on |
+| `config/users/numbers` | the highest number (uid) given to a user | `paritas user add` never gives one twice, as files keep it |
 | `config/logs/` | each boot's warnings and errors, and its whole log (see below) | written by `paritas-logs.service` |
 
 Then the services start: the array (`paritas serve --wait 120
@@ -117,7 +134,8 @@ The defaults:
   screen. It is gone once there is a password. `paritas web-password` on the
   console or over SSH sets one without it. The
   page shows nothing about the system until you log in. Your own certificate is used once it is
-  given (*Settings › System*, `paritas certificate`), kept in `config/state/web-own.pem`. Browsers such as Edge and Chrome do not open
+  given (*Settings › System*, `paritas certificate`) or gotten there from Let's Encrypt, kept in
+`config/state/web-own.pem`. Browsers such as Edge and Chrome do not open
   a `.local` name that has only an IPv6 link-local address: cabled straight
   to a computer, use the IPv4 link-local address shown on the console.
 - **Clock:** set by NTP (systemd-timesyncd) when there is internet. A
@@ -230,7 +248,9 @@ listen on this server only; NUT's own units and its `upsmon` are not used, as
 `paritas serve` decides when to shut down.
 
 rclone (`os/packages/rclone.conf`) does the copying for *File Transfer*, and
-is installed the first time that is used.
+is installed the first time that is used. So is lego (`os/packages/lego.conf`), which
+gets the web page's certificate from Let's Encrypt, in a unit that sees neither the array
+nor the settings.
 
 To add one: a file such as `os/packages/iperf3.conf` with `title`,
 `category`, `summary`, `usage`, `homepage` and `debs`; the build refuses
@@ -346,7 +366,9 @@ whatever the stick. At its first start (before SSH host keys are made on
 it) the system grows the partition to fill the stick: the stick's files are
 copied to memory, the partition is grown in place (same start and GUID),
 the filesystem is made again with the same label and volume ID, and the
-files are copied back and compared. It is done before the stick is
+files are copied back and compared. The image's volume ID, `5041-5249`, which
+every stick written from it has, is changed for one of its own then, as the
+system tells its stick from others by it. It is done before the stick is
 mounted, while the system runs from memory; the start's log says so
 (`journalctl -u paritas-flash`). A power cut during those seconds leaves a
 stick to write again, with no settings yet to lose. To grow a stick
@@ -373,7 +395,7 @@ the files.
   how a system moves to a new stick.
 - Checks that the programs it runs are there (`wipefs`, `sfdisk`,
   `mkfs.vfat`, …) before erasing anything.
-- Refuses a disk that is mounted, smaller than a 16 GB stick (14 GiB), not on USB, or
+- Refuses a disk that is mounted, smaller than an 8 GB stick (7 GiB), not on USB, or
   larger than 256 GiB (more likely a data disk than a stick).
   `--any-disk` allows the last two (and loop devices, for image files).
 

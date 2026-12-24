@@ -10,7 +10,7 @@ hand, and commit what it writes to each repository.
 | `logo-light.svg`, `logo-dark.svg` | The mark and name, for light and dark pages. |
 | `social.png` | What is shown where a link to the repository is shared (*Settings › General › Social preview*; only a public repository can take one). |
 | `avatar.png` | The organization's picture. |
-| `org-profile.md` | The organization's page: `profile/README.md` of its `.github` repository, once that and this one are public. |
+| `org-profile.md` | The organization's page: `profile/README.md` of its public `.github` repository. |
 
 Paritas has its own logos in `docs/brand/`, and Paritas Installer has them
 there too, with its icon in `assets/`. The installer's mark has a ribbon with

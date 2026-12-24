@@ -27,10 +27,10 @@ const SYSTEM: [&str; 2] = ["EFI", "paritas"];
 /// The largest disk taken for a stick without `--any-size`: anything
 /// larger is more likely a data disk.
 const MAX_STICK: u64 = 256 << 30;
-/// The smallest stick taken: one sold as 16 GB (which holds a little
+/// The smallest stick taken: one sold as 8 GB (which holds a little
 /// under 15 GiB), with room for a system, an update, the settings, and
 /// Docker's data if it is kept on the stick.
-const MIN_STICK: u64 = 14 << 30;
+const MIN_STICK: u64 = 7 << 30;
 
 #[derive(Parser)]
 #[command(
@@ -120,7 +120,7 @@ impl Disk {
         }
         if self.size < MIN_STICK {
             return Some(format!(
-                "{} is too small ({}; a stick of 16 GB or more is needed)",
+                "{} is too small ({}; a stick of 8 GB or more is needed)",
                 self.path,
                 size(self.size)
             ));
@@ -643,10 +643,10 @@ mod tests {
         assert!(d[3].refuse(true).unwrap().contains("/media/stick"));
         assert!(!d[3].paritas);
         let small = Disk {
-            size: 8 << 30,
+            size: 4 << 30,
             ..parse_lsblk(LSBLK).unwrap().remove(1)
         };
-        assert!(small.refuse(true).unwrap().contains("16 GB"));
+        assert!(small.refuse(true).unwrap().contains("8 GB"));
     }
 
     #[test]

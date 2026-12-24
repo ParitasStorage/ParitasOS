@@ -5,7 +5,11 @@
   </picture>
 </h1>
 
-A free, open source operating system for NAS devices, inspired by Unraid.
+A free, open source operating system for NAS devices, inspired by Unraid. Disks of different sizes
+work together, protected by one or two parity disks, and are managed from a web page: [look around in
+the live demo](https://paritasstorage.github.io/ParitasOS/).
+
+It is a beta, and looking for testers: [how to get started](https://github.com/ParitasStorage/ParitasOS#getting-started).
 
 | Repository | What it is |
 |---|---|

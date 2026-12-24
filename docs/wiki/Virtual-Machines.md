@@ -13,6 +13,10 @@ must support it, and that must be on in the BIOS (*Intel VT-x* or *AMD-V/SVM*):
    used.
 4. Start it, and open its **Screen** on its page.
 
+A system that comes as a ready-made disk, such as Home Assistant's `.qcow2`, or a machine from
+elsewhere (`.vmdk`, `.vdi`, `.vhdx`): put the file into a share, and choose it under **Copy its disk
+from an image**. Unpack it first if it ends in `.xz` or `.zip`.
+
 ![A machine for Windows is named and added, started, and its screen shown](images/virtual-machine.webp)
 
 **Windows** does not see the disk while it is being installed? Choose *Windows* as

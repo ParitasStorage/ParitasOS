@@ -12,6 +12,6 @@ gone afterwards. **Packages** has a choice of tools that stay, tried with each v
 | nvme-cli | An NVMe drive's health in full. |
 | GNU ddrescue | Copy what can be read from a failing disk. |
 | TestDisk and PhotoRec | Find lost partitions and deleted files. |
-| Tailscale, rclone, NUT | Installed by *Remote Access*, *File Transfer* and *UPS* when needed. |
+| Tailscale, rclone, NUT, lego | Installed by *Remote Access*, *File Transfer*, *UPS* and *Certificate* when needed. |
 
 Use them in **Tools › Console**. Everything else runs best in [Docker](Docker.md).

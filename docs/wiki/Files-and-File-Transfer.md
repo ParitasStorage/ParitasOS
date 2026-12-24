@@ -35,6 +35,25 @@ Files that are there already stay, unless you choose otherwise. Nothing is ever
 deleted on either side. A saved connection does not keep the password; for
 copying often, let this server **Make a Key** and add it on the other computer.
 
+## A second copy, by itself
+
+Parity helps when a disk fails. It does not help against theft, a fire, or a file deleted for good:
+for that, your files have to be somewhere else too.
+
+1. Connect to the other computer as above, and open the two folders to copy between.
+2. Choose **Schedule…**, then what is copied, the days and the time.
+
+**Scheduled Transfers** shows how each went, and you are told when one fails. If the server was off
+at that time, the copy is made once it is back. Only what is new or changed is copied.
+
+- *Files are not deleted there* when you delete them here. That keeps you safe from mistakes, and
+  takes room: tidy the copy up by hand now and then.
+- *Everything in the folder* includes what you add later. *The chosen items* are only those.
+- *This server's settings* can be sent the same way: one backup for each day of the week it is
+  sent on. It holds password hashes and keys, so keep it where only you can read it.
+- The password for the other computer is kept on the boot drive for this, readable by root only.
+  With **Make a Key**, none is needed.
+
 ## Move from an old NAS
 
 1. Create the array and shares here. Leave the old NAS as it is.

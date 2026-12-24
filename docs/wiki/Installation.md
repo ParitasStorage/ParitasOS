@@ -2,18 +2,62 @@
 
 ## What you need
 
-- **A PC with a 64-bit Intel or AMD processor and UEFI.** Nearly every PC made
-  in the last ten years will do. ARM boards and old BIOS-only machines will
-  not.
-- **Memory:** the system runs from memory. 4 GB is a sensible least, and more
-  helps if you run containers or virtual machines.
-- **A USB drive of 16 GB or more**, which the server starts from. Everything
-  on it is erased. A small one from a known maker is best: it stays plugged
-  in for years.
-- **Two disks or more**, of any size: at least one for parity and one for
-  files. They must be empty, or hold nothing you need.
-- **A network cable** to your router. Wi-Fi cannot be used yet.
-- Another computer, to make the USB drive and open the web page.
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **Processor** | 64-bit Intel or AMD, 2 cores | 4 cores, from 2016 or later. For virtual machines: with *Intel VT-x* or *AMD-V* |
+| **Firmware** | UEFI | UEFI |
+| **Memory** | 4 GB | 8 GB with Docker; 16 GB or more with virtual machines. ECC, if the board takes it |
+| **Boot drive** | USB, 8 GB | USB, 16 to 32 GB, from a known maker |
+| **Disks** | 2: one for parity, one for files | 3 or more on SATA, SAS or NVMe. From about 5 disks with files on, 2 for parity |
+| **Cache** | None | An SSD, or two that mirror each other |
+| **Network** | A cable, and a wired connection of any speed | 1 Gbit/s or faster |
+| **Power** | | A UPS that tells the server when the power fails |
+
+- *Processor:* nearly every PC made in the last ten years will do. ARM boards and old BIOS-only
+  machines will not.
+- *Memory:* the whole system runs from it. Give virtual machines and large apps theirs on top.
+- *Boot drive:* everything on it is erased, and it stays plugged in for years. The system takes
+  about 0.6 GB for each version, and keeps up to three during an update. Take 16 GB or more if
+  Docker's data is to be on it.
+- *Disks:* an array always has a parity disk, so one disk alone is not enough. They can be of any size. They must be empty, or hold nothing you need. Disks on USB work, but their
+  cables and enclosures fail more often than disks do.
+- *Network:* Wi-Fi cannot be used yet.
+- You also need another computer, to make the USB drive and open the web page.
+
+### With many or large disks
+
+| Grows with | What | How much |
+| --- | --- | --- |
+| Number of data disks | Memory | Up to 128 MB for each. 4 GB is enough for about 8 data disks, 8 GB for about 24, before Docker and virtual machines |
+| Number of disks | The connection they share | A parity check or a rebuild reads all disks at once, each at about 200 MB/s. Behind one USB port or a small card they slow each other down |
+| Number of disks | Power | A hard disk takes 20 to 30 W as it starts, and all start together |
+| The largest disk | The size of parity | Each parity disk has to be at least as large |
+| The largest disk | Time for a check or a rebuild | Roughly a day and a half for 20 TB, however many disks there are |
+
+The *total* capacity needs nothing more: not more memory, as with ZFS, nor a larger boot drive. The
+one exception is checking the filesystem of a disk with many millions of files, which goes faster
+with more memory. An array has at most 251 data disks and 6 parity disks.
+
+<details><summary>Where these numbers come from</summary>
+
+The released system was started in a virtual machine with 2 processor cores, three data disks and
+Docker running. It was then updated during a parity check, while files were written:
+
+| Memory | Least that was free |
+| --- | --- |
+| 1.5 GB | 14 MB |
+| 2 GB | 0.4 GB |
+| 3 GB | 1.2 GB |
+| 4 GB | 2.2 GB |
+
+So less than 4 GB can work, but leaves little for more disks and later versions. Every version is
+also tested with 3 GB of memory and a boot drive of 4 GB. The 128 MB for a data disk are the most the
+server can take (on a board with five of them it took about 58 MB for each); what that means for 8 and
+24 disks is worked out, not measured. The recommendations are our judgement, not
+measurements. The slowest computer it is used on is a board with an Intel Celeron N3450 (4 cores,
+2016) and 8 GB.
+
+</details>
 
 **Which disk for parity?** The largest. A parity disk must be at least as large
 as the largest data disk. You can change it for a larger one later
@@ -36,8 +80,10 @@ as the largest data disk. You can change it for a larger one later
      **Run anyway**.
    - *macOS* refuses: open **System Settings › Privacy & Security** and choose
      **Open Anyway**.
-3. Choose **Fresh Install**, the version offered, and your USB drive. Look
+3. Choose **Fresh Install**, the version, and your USB drive. Look
    twice at its name and size: everything on it is erased.
+   **Until 1.0.0, tick *Show development versions*** where you choose the version:
+   every release before it is a test version, and is not listed otherwise.
 4. Choose a password. It is for the web page, and for `root` on the server's
    own screen. You can also give the server a name, a time zone and an SSH
    key.

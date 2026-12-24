@@ -39,53 +39,31 @@ hardware.
 
 ## 0.7.0: Ready for Strangers
 
-The last private release before the beta. First what has to be right before others run it, then the
-simplest second copy: parity covers a disk that fails, not theft, a fire or a file deleted for good.
+Built, in test. First what had to be right before others run it:
 
-### Before the beta, in this order
+- *Files:* a bad block read while parity is in doubt after a crash is told of; a disk with data that
+  is not known is not called empty; the mover and emptying a disk cannot be led astray; a disk being
+  added is said to be unprotected until it is done.
+- *What cannot be changed later:* a removed user's number is never given to another; a boot drive has
+  a volume ID and a machine ID of its own, and keeps them; the Installer says when there is a newer one.
+- *Hardware nobody has tried:* kernel options with one try, health behind more USB enclosures, devices
+  without a driver told of, a diagnostics report without folder names and words of one's own, fewer
+  false alarms, TRIM for the cache.
 
-| | What | Entry | Size |
-| --- | --- | --- | --- |
-| | **What can cost someone their files** | | |
-| 1 | A bad block read while parity is in doubt after a crash is not put right with wrong data unsaid | *Corrections trust parity* | S |
-| 2 | A disk whose contents are not known is not called empty | *Filesystems are found by `blkid`* | S |
-| 3 | The mover, and emptying a disk, cannot be led astray by someone who may write to the share | *The mover and emptying a disk go by names* | M |
-| 4 | A disk still being folded in is said to be unprotected | *Health does not mention a disk being folded in* | S |
-| | **What cannot be changed later** | | |
-| 5 | A removed user's number, which their files keep, is never given to another | *Users are system accounts* | S |
-| 6 | A stick has an identity of its own, however it was written, and keeps it | OS: *Two sticks written from one image file are alike*, *The IPv4 link-local address changes at every boot* | S |
-| 7 | The Installer says when there is a newer one: an old one cannot be told later | Installer: *It does not look for its own updates* | S |
-| | **The first week, on hardware nobody has tried** | | |
-| 8 | Kernel options kept on the stick | OS: *A misbehaving USB bridge cannot be given a quirk* | S |
-| 9 | Disk health behind more USB enclosures | *USB bridges vary* | S |
-| 10 | A device without a driver is told of, so that testers report it | *The Hardware pages are read, not watched* | S |
-| 11 | The diagnostics report: words of one's own to hide, and the names of folders looked for in it, as strangers will post them | *The diagnostics report's redaction is by rule, not by understanding* | S |
-| 12 | Fewer false alarms: slow USB sticks, and disks that refuse to spin down | *A slow flash stick is warned about…*, *A disk that refuses to spin down…* | S |
-| 13 | What Windows asks at a public share is said where one is made | *A public share asks Windows for a user* | S |
-| 14 | TRIM for the cache; a state cut off on a phone | *The cache is a first version*, *A long state is cut off in the Dashboard's disk list* | S |
+Then the simplest second copy, and a safer way in: file transfers on a schedule, the settings too;
+two-step login; a cache on two disks that mirror each other; shares for Time Machine; the web page's
+certificate from Let's Encrypt; machines from an existing disk image; passwords of app templates beside
+their Compose file; a Console that can be turned off.
 
-1 to 7 hold the beta up; of the others, those that are not ready go into its first update.
-
-### A second copy, a safer way in, and what 0.6.0 left
-
-| What | Entry | Size |
-| --- | --- | --- |
-| File transfers on a schedule, with a history, and a warning when one fails | *File transfers are a first version* | M |
-| Settings backed up to another computer too | *Stick backups stay on the server* | S |
-| Logging in with a code from an authenticator app besides the password | *One web password, no users* | S |
-| Shares for Time Machine (to be tried with a Mac) | *SMB permissions are share-wide* | S |
-| Two cache disks that mirror each other | *The cache is a first version* | M |
-| App templates put the passwords they make up in the `.env` file | *Docker is a first version* | S |
-| The Console can be turned off | *The Console is a first version* | S |
-| A virtual machine made from an existing disk image | *Virtual machines are a first version* | S |
-| The web page's certificate gotten and renewed by Paritas (Let's Encrypt), for a domain of the user's | *The web certificate is made here, or brought* | M |
+Still to be tried with the real thing: a Mac's Time Machine, Let's Encrypt with a real domain, a mirror
+of real SSDs, USB enclosures of the makers named.
 
 Mirror Backup (1.2.0) goes further than scheduled transfers: versions, encryption, a friend's server.
 
 ## 0.9.9: The Beta
 
-The beta of 1.0.0, and the first version that others run: **the repositories become public with
-it**. It has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
+The beta of 1.0.0, and the first version meant for others; the repositories are public since
+2026-12-24. It is 0.7.0 with what its use shows put right, and has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
 rest of the hardware is what the beta is for (see the README, *Beta Testers Wanted*).
 
 What it has is there. Every format on the disks and the stick has its version, and the boot test
@@ -95,27 +73,26 @@ updates a server from each release since 0.2.0, and takes it back (`BOOT_TEST_FR
 **Done for it:** the source code of the Debian packages with each release; no known vulnerability in
 the crates, looked up at every change and weekly; a security review of what the network reaches, its
 four findings fixed; made-up and damaged input for what reads disks, backups, release lists, hardware
-reports and certificates; guides for contributors; the Installer's release workflow; a live demo, to
-go online with the repositories.
+reports and certificates; guides for contributors; the Installer's release workflow; a [live
+demo](https://paritasstorage.github.io/ParitasOS/); two-factor for the organisation; releases that
+wait for an approval, and version tags that cannot be moved or deleted.
 
-What is left to build for it is in 0.7.0.
+Nothing is left to build for it.
 
 ### To do, by the maintainer
 
 | What | Why before |
 | --- | --- |
 | The release key offline, and gone from the dev VM (OS: *The release key lives on the dev VM*) | Lost, no update can be signed; leaked, anyone's can |
-| Two-factor for the organisation (OS) | Whoever gets in is one approval from a signed release |
 | The name searched for: trademarks, and products called Paritas | Renaming after the beta breaks every link and server |
 | The Installer started as it is downloaded, on Windows, and on macOS and Linux if there is one (installer: *The released programs have not been started*) | It is the first thing anyone runs |
-| 0.6.0 and 0.7.0 used on the ZimaBoard for a week, and a disk changed there | The fixes come before strangers do |
+| 0.7.0 used on the ZimaBoard, and a disk changed there | The fixes come before strangers do |
 
 ### On the day
 
-1. Going public, in the order the [OS's list](improvements.md#priorities) gives. The user guide goes
+1. What the [OS's list](improvements.md#priorities) still names. The user guide goes
    live as the wiki (`docs/wiki/`).
-2. Installer: *It needs ParitasOS to be public*: a release candidate installed the way a user
-   would, from the first public minute. *Microsoft Defender quarantined a test build*: reported to
+2. Installer: a release candidate installed the way a user would, over the internet. *Microsoft Defender quarantined a test build*: reported to
    Microsoft with the public file, if it happens again.
 
 ## 1.0.0: The First Public Release
@@ -142,6 +119,12 @@ Nothing new: what the beta shows to be wrong, put right.
 | Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
 | The server can be restarted, or crash, while the shares only wait | *A server that dies takes the shares with it* | M |
 | Parity in doubt is made anew as soon as it can be | *Parity in doubt is recomputed only at a start* | M |
+| An array of data disks alone, one or more, and parity added later: for who begins with one disk, or empties an old NAS before its disks are free. Said to be unprotected wherever its state is shown, and asked about before it is made | *An array needs a parity disk from the start* | L |
+| Less memory for each data disk, measured with 8, 16 and 24 of them | *Memory grows with the number of data disks* | S |
+
+Before an array without parity is built, to be settled: what tells after a crash where parity may be
+wrong once it is added, as that is kept on the parity disks; whether the last parity disk can be taken
+out again; and a new format version for it, so that releases before it refuse it.
 
 ## 1.2.0: A Second Copy
 
@@ -203,5 +186,5 @@ monitoring*; UGREEN's lights and fans; ARM; scale-out.
 | A SAS2 or SAS3 card that may be lost, and Broadcom's files | Hardware › SAS Cards |
 | A second server | 1.2.0: Mirror Backup between two homes |
 | A Mac and a Linux PC | 1.0.0: the installer |
-| The release key offline; two-factor for the organisation | **0.9.9** |
+| The release key offline | **0.9.9** |
 | Somebody to review the parity engine; people to test | 1.0.0 |

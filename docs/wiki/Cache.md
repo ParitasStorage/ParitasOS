@@ -4,12 +4,14 @@ A cache is a fast disk, an SSD, that takes new files first. Later the *mover*
 moves them to the array. Writing is then as fast as the SSD, and the hard disks
 can sleep during the day.
 
-> **Files on the cache are not protected** until they are moved: it is a single
-> disk. Do not use it for what you cannot afford to lose on its first day.
+> **Files on the cache are not protected by parity** until they are moved. On one disk,
+> do not use it for what you cannot afford to lose on its first day. On two disks that
+> mirror each other, either may fail.
 
 ## Make one
 
-1. Open **Storage › Cache** and choose **Make a cache…**. The disk is erased.
+1. Open **Storage › Cache** and choose **Make a cache…**. The disk is erased. With a second
+   disk under **Mirror it on**, everything on the cache is on both.
 2. In a share's settings (**Shares**, **Edit…**), choose how it uses the cache:
 
 | Choice | Good for |
@@ -20,6 +22,19 @@ can sleep during the day.
 | Kept on the cache, its files on the data disks brought over | App data that should be fast. |
 
 The mover runs every day at the time you choose, or when you press **Move now**.
+
+## Two disks
+
+- **Mirror it…** adds a second disk to a cache that is on one, if its filesystem is Btrfs. Every
+  cache with a mirror is.
+- One of the two failed or is gone? The cache goes on, and you are told. Put it back, or choose
+  **Mirror it…** with another disk of the same size or larger: it is filled from the other.
+- **Replace a disk…** changes one that works, for example when it has errors.
+
+Do not start the server with only the disk that was away: Paritas refuses it, as it has older files.
+
+A cache with XFS or ext4 cannot be mirrored. Set the shares not to use it, run the mover, stop using
+it, and make it anew on two disks.
 
 ## Stop using it
 

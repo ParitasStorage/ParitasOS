@@ -22,7 +22,8 @@ file.
 - The app's own settings: a folder in a share of its own, such as
   `/mnt/user/appdata/<app>`.
 - Passwords: under **Edit… › Variables and passwords**, as `DB_PASSWORD=…`. In the Compose
-  file, write `${DB_PASSWORD}`. Then you can show that file to others.
+  file, write `${DB_PASSWORD}`. Then you can show that file to others. The templates do this by
+  themselves.
 
 Then reinstalling the app loses nothing.
 

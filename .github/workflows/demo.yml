@@ -1,8 +1,7 @@
 # Puts the static demo (demo/index.html, see tools/demo/README.md) on GitHub
 # Pages: https://paritasstorage.github.io/ParitasOS/. Only that folder, as it
 # is in the repository. Pages has to be turned on once, with "GitHub Actions"
-# as its source, which needs the repository to be public: until then this does
-# nothing.
+# as its source, which only a public repository can have.
 name: Demo
 
 on:

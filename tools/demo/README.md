@@ -3,7 +3,7 @@
 `demo/index.html` is the web page with a made-up server, as one file: it opens in any browser,
 from a folder or any web server, without Paritas running anywhere.
 
-Once the repository is public, the *Demo* workflow puts it on GitHub Pages, at
+The *Demo* workflow puts it on GitHub Pages, at
 <https://paritasstorage.github.io/ParitasOS/>, whenever it changes on `main`.
 
 It is made from the runtime's page and its demo (`paritas web --demo`), never changed by hand:

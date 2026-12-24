@@ -44,6 +44,16 @@ and to nothing else: not to the web page, and not to the server itself.
 
 **A share for each user** gives everyone a private folder under their own name.
 
+## Time Machine
+
+A Mac can keep its backups here. Make a **private** share for it, choose who may write, and tick
+**Time Machine**. Give it a size: Time Machine fills whatever it gets, and then deletes its oldest
+backups. On the Mac, open **System Settings › General › Time Machine**, choose the share, and sign in
+as that user.
+
+This has not been tried with many versions of macOS yet. After the first backup, open it on the
+Mac and restore a file, to be sure that it works for you.
+
 ## Tips
 
 - *Windows says that access is denied, though the password is right:* Windows

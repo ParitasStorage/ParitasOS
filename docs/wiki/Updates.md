@@ -15,4 +15,5 @@ the version first.
 **No internet on the server?** Download the release's `.zip` on another computer, and use
 **Install from a file**.
 
-*Development versions* are test releases. Leave them off on a server you rely on.
+*Development versions* are test releases. Until 1.0.0 every release is one, so turn them on to be
+told of any. After that, leave them off on a server you rely on.

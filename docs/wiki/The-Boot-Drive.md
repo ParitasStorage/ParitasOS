@@ -9,7 +9,10 @@ it**.
 Each day that something changed, the settings are copied to every data disk. **Settings ›
 Boot Disk** shows the backups, and downloads one as a file, which **Restore from a File…**
 takes back. A restore can be of everything, or only of the shares, the users or another part.
-Keep a copy somewhere else now and then. It holds passwords in a protected form, and keys: keep it private.
+It holds passwords in a protected form, and keys: keep it private.
+
+Those backups are in the same case as the drive. Have the settings sent to another computer too:
+[a second copy, by itself](Files-and-File-Transfer.md#a-second-copy-by-itself).
 
 Write down which disk is in which slot, too: the serial numbers on **Storage › Assign
 Disks**.

@@ -34,9 +34,9 @@ break.*
 | --- | --- |
 | **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Add a disk, replace one, take one out, or move to larger ones; the rest stays protected and in use. |
 | **Looking after files** | Scheduled parity checks that name the files at a mismatch, checksums that find silent damage, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
-| **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. An SSD as a cache in front of them. |
+| **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
 | **Apps** | Docker, with Compose stacks and templates. Virtual machines (KVM), with their screen in the browser, and USB and PCI devices passed through. |
-| **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. File transfers from and to other computers over SFTP, SCP, FTP and SMB. Notifications by email and push. |
+| **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |
 | **The system** | A small Debian that runs from memory, so the USB drive rests. Signed updates that go back by themselves if they do not start. Settings backed up to the disks. |
 
 Everything on the web page can also be done with the [`paritas`
@@ -55,7 +55,7 @@ other people's computers.** If you have a spare PC and a few disks, you can help
 3. [Tell us](https://github.com/ParitasStorage/ParitasOS/issues/new/choose) what happened,
    **also when all went well**: "it works on this board with these disks" is worth a lot.
    *Settings › Diagnostics* makes a report to add, without passwords, serial numbers or
-   addresses. Read it before you share it.
+   addresses, and without folder names or words you choose. Read it before you share it.
 
 Most wanted, as nobody has tried them yet:
 
@@ -65,7 +65,9 @@ Most wanted, as nobody has tried them yet:
 - **A real UPS** on a USB cable.
 - **Graphics cards** and other PCI cards given to a virtual machine; **Windows** in one.
 - **UGREEN NASync** and other NAS boxes with an Intel or AMD processor.
-- **macOS and Linux** computers making the USB drive.
+- **macOS and Linux** computers making the USB drive, and a **Mac** keeping its Time Machine backups
+  on a share.
+- **A domain of your own**: a certificate from Let's Encrypt, with your DNS provider.
 - **Weeks of ordinary use.**
 
 A security problem is reported [privately](SECURITY.md) instead.
@@ -74,14 +76,14 @@ A security problem is reported [privately](SECURITY.md) instead.
 
 Every change passes all of this before it is kept:
 
-- **Over 400 checks on a started system.** The image that is released starts in a virtual
+- **Over 500 checks on a started system.** The image that is released starts in a virtual
   machine with USB disks, more than ten times over, and is used through its web page, command
   line and network: arrays made, disks pulled and replaced, crashes, settings restored to a new
   USB drive, updates that fail and go back, containers, virtual machines, file transfers.
 - **Over 450 tests of the programs themselves**, among them the parity engine's: written to
   while disks fail, return, cannot be read or stop answering, and cut off at the worst moments,
   with parity worked out again by separate code and compared.
-- **45 tests of the web page** in a real browser.
+- **51 tests of the web page** in a real browser.
 
 On real hardware, a ZimaBoard (a small Intel board) with USB drives and its built-in eMMC:
 
@@ -97,14 +99,27 @@ project has reviewed the parity engine. Both are what the beta is for.
 
 ## Getting Started
 
-You need a PC with a 64-bit Intel or AMD processor and UEFI, 4 GB of memory, a USB drive of
-16 GB or more, and two or more disks. The disks are erased.
+### What You Need
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **Processor** | 64-bit Intel or AMD, 2 cores, with UEFI | 4 cores, from 2016 or later; VT-x or AMD-V for virtual machines |
+| **Memory** | 4 GB | 8 GB with Docker, 16 GB or more with virtual machines |
+| **Boot drive** | USB, 8 GB | USB, 16 to 32 GB, from a known maker |
+| **Disks** | 2: one for parity, one for files | 3 or more on SATA, SAS or NVMe, and an SSD as a cache |
+| **Network** | Wired | Wired, 1 Gbit/s or faster |
+
+The disks and the boot drive are erased. Not supported: ARM, Wi-Fi, and PCs without UEFI.
+[More about each, and how it was measured](docs/wiki/Installation.md#what-you-need).
+
+### Install It
 
 1. **Download [Paritas Installer](https://github.com/ParitasStorage/Paritas-Installer/releases)**
    for Windows, macOS or Linux. It downloads Paritas OS and writes it to the USB
    drive, which your server starts from.
-2. Choose **Fresh Install**, the drive and a password, plug the drive into the server,
-   and start from it.
+2. Choose **Fresh Install**, the version, the drive and a password. **Until 1.0.0, tick *Show development versions*** where you choose the
+   version: every release before it is a test version, and is not listed otherwise.
+   Then plug the drive into the server, and start from it.
 3. Open `https://paritas.local` on a computer in the same network, log in
    with that password, and set the server up on its web page.
 
@@ -150,7 +165,8 @@ server.
 **Does it encrypt my disks?** Not yet. It is on the [roadmap](docs/roadmap.md).
 
 **Does it send anything home?** No. It asks GitHub for new versions, if you let it, and says nothing
-of your server.
+of your server. It talks to others only for what you set up, such as Docker images, notifications or
+a certificate.
 
 **Is parity a backup?** No. It covers failed disks, not deleted files, ransomware, theft or fire. See
 the next section.
@@ -199,15 +215,15 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 - **Turn on notifications** (*Settings › Notifications*), by email or to your
   phone, and send a test. A failing disk that nobody hears of is how arrays
   are lost.
-- **Leave the scheduled parity check on** (every 30 days at first) and the
-  disks' extended self-tests (every 90 days): they find sectors that went bad
+- **Leave the scheduled parity check on** (every 30 days at first), and turn on the
+  disks' extended self-tests (every 90 days, say): they find sectors that went bad
   in files nobody opens, while parity can still mend them. A scheduled check
   only reports. If it finds that parity disagrees with the data, look for the
   cause first (memory, a cable, a disk) and repair parity after that.
-- **Remember what waits on the cache.** The cache is one disk, not protected
-  by parity: new files on it have no second copy until the mover has run, and
-  shares kept on the cache never do. Do not use the cache for what you cannot
-  lose, or run the mover often.
+- **Remember what waits on the cache.** Parity does not protect it: on one disk, new
+  files have no second copy until the mover has run, and shares kept on the
+  cache never do. Give it two disks that mirror each other, or do not use it
+  for what you cannot lose.
 - **Do not write to an array disk outside Paritas.** Mounting one for writing
   in another system changes it without its parity. Mount it read-only: each
   data disk has an ordinary filesystem (XFS, ext4 or Btrfs), readable on any
@@ -234,17 +250,16 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 ## Roadmap
 
 The larger things to come, those that keep files safe first. The whole plan,
-release by release, is in [docs/roadmap.md](docs/roadmap.md). Next is 1.0.0:
-nothing new in it, but what the beta shows to be wrong put right. After that:
+release by release, is in [docs/roadmap.md](docs/roadmap.md). Next are 0.9.9, the beta, and
+1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
 
 - **Share Snapshots**: a share as it was an hour, a day or a week ago, taken
   by itself as often as you choose, and as many kept as you choose.
 - **Mirror Backup**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
-  read them. Copying by hand is there already (*File Transfer*), as is a
-  private network between two homes (*Remote Access*); Mirror Backup adds the
-  pairing, the schedule, the encryption and the versions.
-- **A second cache disk**, so that files waiting for the array have a copy.
+  read them. Copying to another computer on a schedule is there already (*File
+  Transfer*), as is a private network between two homes (*Remote Access*); Mirror
+  Backup adds the pairing, the encryption and the versions.
 - **Encrypted array**: disks that give nothing away when sent back or stolen.
 - **Encrypted shares**: single shares with a passphrase of their own, locked
   until someone unlocks them.

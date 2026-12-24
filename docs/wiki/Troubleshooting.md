@@ -39,6 +39,12 @@ power cut. **Check** looks without changing anything; **Repair…** puts right w
 disk's files can still be read, copy what matters first. Parity does not help here: it protects
 against a disk that fails, and has the damage too.
 
+## It says "Data that is not known"
+
+The disk is not empty, but Paritas does not recognise a filesystem on it. On a disk that you just
+added, it can be what was there before. On one that had your files, its first blocks may be damaged:
+**do not format it**. Try **Check** on its page, and ask for help before anything else.
+
 ## The array does not stop
 
 Something uses it: a console in a folder there, a file open on a computer. The message
@@ -48,6 +54,11 @@ names it. Containers and virtual machines are stopped by themselves.
 
 The cable, the port or the power, more often than the disk. USB hubs and enclosures with
 several disks are frequent causes: all their disks go at once.
+
+Some USB enclosures do not work well with the fast way Linux talks to them (*UAS*). To use the older
+way for one: find its ID on **Hardware › USB Devices**, such as `152d:0578`, and put
+`usb-storage.quirks=152d:0578:u` under **Settings › System › Kernel options**. Restart. If the server
+does not come up with it, restart once more: it is left out then.
 
 ## Copying is slow
 
@@ -60,6 +71,9 @@ several disks are frequent causes: all their disks go at once.
 ## I forgot the web page's password
 
 On the server's own screen, or over SSH, run `paritas web-password`.
+
+With two-step login, and without your phone, use one of the recovery codes. Without those either, run
+`paritas web-password --two-step-off` in the same place.
 
 ## My browser warns about the certificate
 
@@ -76,8 +90,9 @@ about PhotoRec in [Packages](Packages.md).
 
 ## Ask for help
 
-**Settings › Diagnostics** makes a report. It leaves out passwords and keys, and says what it
-holds: read it before you share it. Open an issue at
+**Settings › Diagnostics** makes a report. It leaves out passwords, keys and the names of your folders,
+and says what it holds. Give your own name, and others that should not be in it, under **Hide these
+words too**, and read it before you share it. Open an issue at
 [ParitasOS](https://github.com/ParitasStorage/ParitasOS/issues) with the report, what you did,
 and what happened. For a security problem, follow `SECURITY.md` there instead of an open
 issue.

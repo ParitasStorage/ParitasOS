@@ -4,8 +4,7 @@ These pages are the wiki of ParitasOS, for all three repositories. They are
 kept here, so that they are changed and reviewed with what they describe.
 Start reading at [Home.md](Home.md).
 
-**Not published yet:** the wiki goes live when the repository becomes public,
-with 0.9.9. Then, once:
+**Not published yet.** To do so, once:
 
 1. In the repository's *Settings › General*, turn on **Wikis**, and keep them
    to collaborators only, as changes are made here.

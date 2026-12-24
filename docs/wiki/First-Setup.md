@@ -59,18 +59,38 @@ or a push service, and choose **Send a test**. See
 - Have a [cache](Cache.md), if you have an SSD.
 - Connect a [UPS](UPS-and-Power.md).
 - Download the settings once: **Settings › Boot Disk**.
+- Turn on [two-step login](#two-step-login).
+- Have your files [copied to another computer](Files-and-File-Transfer.md#a-second-copy-by-itself).
+
+## Two-step login
+
+Logging in to the web page then takes your password and a code from an app on your phone. Someone
+who learns your password cannot get in with it alone.
+
+1. Install an authenticator app, such as Aegis, 2FAS or Google Authenticator. Many password
+   managers have one built in.
+2. **Settings › System › Turn two-step login on…**: scan the picture with the app, and type the code
+   it shows, and your password.
+3. **Keep the recovery codes** that follow. Each logs you in once without the phone.
+
+Lost the phone and the codes? See [Troubleshooting](Troubleshooting.md#i-forgot-the-web-pages-password).
 
 ## A certificate of your own
 
 Your browser warns about the page because the server made its certificate itself. If you own a
-domain, you can end that:
+domain, you can end that. The server need not be reachable from the internet.
 
-1. Get a certificate for a name such as `nas.example.com`, for example from Let's Encrypt with a
-   program that proves the name through DNS. The server need not be reachable from the internet.
-2. Have that name lead to the server's address in your network, in your router or DNS.
-3. **Settings › System › Certificate › Use Your Own…**: choose the certificate (`fullchain.pem`)
-   and its key (`privkey.pem`).
-4. Open the page by that name.
+1. Have a name such as `nas.example.com` lead to the server's address in your network, at your DNS
+   provider or in your router.
+2. At your DNS provider, make an *API token* that may change this domain, and no more if it offers
+   that.
+3. **Settings › System › Certificate › Get One from Let's Encrypt…**: give the name, the provider and
+   the token.
+4. After some minutes, open the page by that name.
 
-Paritas tells you three weeks before it ends. Put the new one in the same way, or have a script do
-it over SSH with `paritas certificate set`.
+Paritas renews it in time, and tells you if that fails. The name is then in public lists of
+certificates, as every such name is.
+
+You have a certificate already? **Use Your Own…** takes it (`fullchain.pem`) and its key
+(`privkey.pem`). Paritas tells you three weeks before it ends. A script can put a new one in over
+SSH with `paritas certificate set`.

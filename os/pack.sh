@@ -61,7 +61,9 @@ echo "== disk image"
 files_mib=$(du -sm "$stick" | cut -f1)
 part_mib=$(( (files_mib * 3 + 256 + 63) / 64 * 64 ))
 fat="$work/fat.img"
-mkfs.vfat -F 32 -n PARITAS -C "$fat" $(( part_mib * 1024 )) > /dev/null
+# The volume ID ("PARI") says it was written from an image: the system gives
+# the stick one of its own at its first start (see paritas/flash).
+mkfs.vfat -F 32 -n PARITAS -i 50415249 -C "$fat" $(( part_mib * 1024 )) > /dev/null
 MTOOLS_SKIP_CHECK=1 mcopy -s -i "$fat" "$stick"/* ::/
 truncate -s $(( (part_mib + 2) * 1024 * 1024 )) "$stick.img"
 printf 'label: gpt\nstart=2048, size=%d, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="PARITAS"\n' \
