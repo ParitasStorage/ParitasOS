@@ -10,16 +10,22 @@ interface, system settings) is in
 
 ## Priorities
 
-Reranked 2026-12-21, with the runtime's list. The repositories become
+Read through and ranked again 2026-12-23, with the other two lists. The repositories become
 public with **0.9.9**, the beta of 1.0.0 and the first version others run; the
 versions before it are private test releases. So what cannot be put right once 0.9.9 is
 out comes first: every later update starts from it.
 
-What is worked on in which order is in [the roadmap](roadmap.md). For the image,
-**before 0.9.9:** *The release key lives on the dev VM* too (with an offline backup
-made, delete that copy: a key lost means no update can ever be signed again, and
-one leaked means anyone's can), and *The organisation does not require two-factor
-authentication*.
+What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **before 0.9.9**:
+
+1. By the maintainer: *The release key lives on the dev VM* (with an offline backup
+   made, delete that copy: a key lost means no update can ever be signed again, and
+   one leaked means anyone's can), and *The organisation does not require two-factor
+   authentication*.
+2. *Two sticks written from one image file are alike* and *The IPv4 link-local address changes at
+   every boot* (both: a stick with an identity of its own), as testers will write sticks with other
+   programs, and what a stick is known by should not change later.
+3. *A misbehaving USB bridge cannot be given a quirk*: kernel options kept on the stick, the first
+   thing asked of someone whose hardware does not work.
 
 **On the day**, in this order: a scan of the whole history of each
 repository for personal information; make them public; turn on what only
@@ -111,7 +117,9 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
   known-bad bridges off `uas`; for one it does not know (resets under
   load, disks dropping), the fix is a kernel parameter
   (`usb-storage.quirks=VID:PID:u`), but the boot menu's kernel line is
-  fixed and the stick has no setting for extra parameters.
+  fixed and the stick has no setting for extra parameters (graphics that stay black, or an IOMMU
+  to be turned on, need them too). A file in `config/`, read by the boot menu, would do; not for the
+  menu's last entry, which should start whatever is in it.
 - **All firmware is copied to RAM.** The system runs from RAM, so the
   graphics firmware for GPUs a server does not have still takes memory
   (adding the Intel, AMD and NVIDIA graphics firmware grew the system
@@ -138,8 +146,8 @@ cannot be read while the repository is private*); then 0.9.9, marked as a pre-re
 - **The boot test's machine froze twice while its kernel started** (seen
   2026-12-22), both times at the fifth start, before init, with one emulated
   processor no longer woken by its timer; the runs between and after passed.
-  Not explained. The test machine is emulated in software (there is no KVM
-  where it runs). Ruled out: chance alone in the kernel and emulator, as 300
+  Not explained. The test machine was emulated in software then; with KVM, since, it was not
+  seen again. Ruled out: chance alone in the kernel and emulator, as 300
   starts of the kernel and 60 of the whole stick, with the same hardware,
   had none. The test now saves what the processors and timers do when a
   start fails. Not seen on real hardware.
