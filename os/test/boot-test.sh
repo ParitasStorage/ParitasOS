@@ -469,6 +469,8 @@ check "a disk that is there is taken out too, holding nothing" on 'n=3; paritas 
 check "the last one stays" on '! paritas remove disk1 --with-files --yes > /tmp/out 2>&1 && grep -q "only data disk" /tmp/out && findmnt /mnt/disk1 > /dev/null || { cat /tmp/out; false; }'
 check "parity agrees" on 'before=$(paritas status | grep "^check"); paritas check > /dev/null; for i in $(seq 1 120); do now=$(paritas status | grep "^check  *last") && [ "$now" != "$before" ] && break; sleep 2; done; echo "$now" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
 check "the array starts with what is left" on 'systemctl reset-failed paritas; paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "served by process" && break; sleep 2; done; ! paritas status | grep -qE "disk [23]|missing" && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && break; sleep 1; done; cd /mnt/user/media && sha256sum -c --quiet /tmp/media.sum || { paritas status; false; }'
+check "a disk that does not mount is said so" on 'paritas stop > /dev/null && rmdir /mnt/disk1 && touch /mnt/disk1 && paritas start > /dev/null; for i in $(seq 1 30); do paritas status | grep -q "xfs, not mounted" && exit 0; sleep 1; done; paritas status; exit 1'
+check "it is tried again, and mounts" on 'rm /mnt/disk1; for i in $(seq 1 90); do findmnt /mnt/disk1 > /dev/null && ls /mnt/user/media > /dev/null && exit 0; sleep 1; done; paritas status; journalctl -u paritas -n 20 --no-pager; exit 1'
 # An older boot drive left plugged in, which is found before the stick: a
 # system of its own, that says so.
 mkdir -p $work/decoy/root $work/decoy/fs
