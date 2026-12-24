@@ -1062,7 +1062,30 @@ check "the stick was repaired at boot, after the crash" on 'journalctl -b -u par
 check "and is writable: it is watched and not read-only" on 's=$(paritas system stick); echo "$s" | grep -Eq "^stick +/dev/sd[a-z]+1, .* free of" || { echo "$s"; exit 1; }'
 check "the server did not complain of it" on '! paritas notify list | grep -q "USB stick is"'
 check "format disk 2 too" on 'paritas format disk2 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk2 | grep -q xfs'
+echo "== shares: placing files, and the recycle bin"
+check "every way of placing files works" on 'for a in most-free fill-up least-used; do for k in yes no; do paritas share set tryout --allocation $a --keep-together $k > /dev/null; mountpoint -q /mnt/user/tryout && echo x > /mnt/user/tryout/x || { echo "$a, kept together: $k"; paritas share list; exit 1; }; umount /mnt/user/tryout; done; done; paritas share set tryout > /dev/null; paritas share remove tryout --delete-files > /dev/null'
+on 'paritas share set binned --smb public --recycle 30 > /dev/null; mkdir -p /mnt/disk2/binned/far; for i in 1 2; do echo $i > /mnt/disk2/binned/far/$i.txt; done; chmod -R a+rwX /mnt/disk*/binned; sleep 1'
+smb_binned() { smbclient -p $smb_port -N //127.0.0.1/binned -c "$1" > $work/smb.out 2>&1 || true; }
+smb_binned 'cd far; del 1.txt'
+on 'paritas share set binned --keep-together yes > /dev/null; sleep 1'
+smb_binned 'cd far; del 2.txt'
+kept_in_bin() { on 'test "$(cat /mnt/user/binned/.recycle/far/1.txt)$(cat /mnt/user/binned/.recycle/far/2.txt)" = 12 && ! ls /mnt/user/binned/far/*.txt 2> /dev/null' || { cat $work/smb.out; on 'find /mnt/disk*/binned; tail -5 /var/log/samba/log.smbd'; false; }; }
+check "what is deleted over the network is kept, folders kept together or not" kept_in_bin
+check "and put back" on 'paritas share bin binned --restore .recycle/far | grep -q "2 files put back" && test "$(cat /mnt/user/binned/far/2.txt)" = 2'
+smb_binned 'cd far; del 2.txt'
+check "or emptied" on 'test -f /mnt/user/binned/.recycle/far/2.txt && paritas share bin binned --empty | grep -q "is empty: 1 file" && ! ls -A /mnt/disk*/binned/.recycle 2> /dev/null | grep -q far && paritas share remove binned --delete-files > /dev/null'
+check "a share is renamed, with its files on every disk" on 'paritas share set naming --smb public --recycle 7 > /dev/null; echo one > /mnt/disk1/naming/a; mkdir -p /mnt/disk2/naming; echo two > /mnt/disk2/naming/b; paritas share rename naming "New Name" | grep -q "is New Name now" && test "$(cat "/mnt/user/New Name/a" "/mnt/user/New Name/b" | tr -d "\n")" = onetwo && ! ls -d /mnt/disk*/naming /mnt/user/naming 2> /dev/null && paritas share list | grep -A3 "^New Name" | grep -q "SMB public" && ! paritas share rename "New Name" media 2> /dev/null'
+check "but not while it is in use" on 'sleep 60 < "/mnt/user/New Name/a" & sleep 1; ! paritas share rename "New Name" other > /tmp/out 2>&1; kill %1; grep -q "in use by sleep" /tmp/out && test -f "/mnt/user/New Name/a" && paritas share list | grep -A3 "^New Name" | grep -q "SMB public" && sleep 1 && paritas share remove "New Name" --delete-files > /dev/null || { cat /tmp/out; paritas share list; false; }'
+echo "== a filesystem is checked and repaired"
+check "disk 2 is in order" on 'paritas fsck disk2 > /tmp/out && grep -q "is in order" /tmp/out && mountpoint -q /mnt/disk2 || { cat /tmp/out; false; }'
+# A part of its bookkeeping is lost, as a bad write leaves it.
+on 'echo safe > /mnt/disk2/safe.txt; sync; echo 3 > /proc/sys/vm/drop_caches; d=$(findmnt -no SOURCE /mnt/disk2); b=$(xfs_info /mnt/disk2 | sed -n "s/^data .*bsize=\([0-9]*\).*/\1/p"); a=$(xfs_info /mnt/disk2 | sed -n "s/.*agsize=\([0-9]*\) blks.*/\1/p"); dd if=/dev/zero of=$d bs=$b seek=$((a * 2)) count=1 conv=notrunc oflag=direct 2> /dev/null'
+check "damage is found, and left alone" on '! paritas fsck disk2 > /tmp/out 2>&1; grep -q "is damaged. Nothing was changed" /tmp/out && paritas notify list | grep -q "Disk 2: filesystem damaged" || { cat /tmp/out; false; }'
+check "and repaired" on 'paritas fsck disk2 --repair > /tmp/out 2>&1 && grep -q "checked and repaired" /tmp/out && mountpoint -q /mnt/disk2 && test "$(cat /mnt/disk2/safe.txt)" = safe && paritas fsck disk2 | grep -q "is in order" || { tail -20 /tmp/out; false; }'
+check "and parity agrees with the repair" on 'rm /mnt/disk2/safe.txt; paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep "^check  *last" && break; sleep 1; done; paritas status | grep "^check  *last" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
+check "the time servers can be chosen" on 'paritas system set --time-servers "192.0.2.1, ntp.example.com" > /dev/null && grep -qx "NTP=192.0.2.1 ntp.example.com" /etc/systemd/timesyncd.conf.d/paritas.conf && test $(wc -l < /boot/config/timeservers) = 2 && ! paritas system set --time-servers "a b/c" 2> /dev/null'
 check "its settings are backed up to the array" on 'paritas system backup | grep -q "backed up to /mnt/disk1/.paritas/stick-backups/stick-" && tar -tf "$(ls /mnt/disk1/.paritas/stick-backups/stick-*.tar | tail -n 1)" | grep -qx config/paritas/shares.json'
+check "only the shares are restored from it, and used at once" on 'cp /boot/config/hostname /tmp/name; paritas share set later --smb public > /dev/null; paritas share set media --allocation fill-up > /dev/null; b=$(ls /mnt/disk1/.paritas/stick-backups/stick-*.tar | tail -n 1); paritas system restore "$b" --only shares --yes > /tmp/out && ! grep -q "restart" /tmp/out && paritas share list | grep -A3 "^media" | grep -q most-free && cmp /boot/config/hostname /tmp/name && ! grep -q "\"later\"" /boot/config/paritas/shares.json && paritas share remove later --delete-files > /dev/null || { cat /tmp/out; paritas share list; false; }'
 check "on every data disk" on 'ls /mnt/disk2/.paritas/stick-backups/stick-*.tar > /dev/null && paritas system stick | grep -q "and 1 copy(ies) on other disks"'
 check "but not again while they are the same" on 'paritas system backup | grep -q "not changed"'
 check "the backups are root's only" on 'test "$(stat -c %a /mnt/disk1/.paritas/stick-backups)" = 700'

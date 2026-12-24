@@ -55,6 +55,7 @@ at `/boot` (root only), and maps `config/` into the system:
 | `config/network/*.network`, `*.netdev` | `/etc/systemd/network/` | copied in, over the default; the web page writes `10-paritas.network`, and for VLANs `11-paritas-…` and `12-paritas-…` |
 | `config/hostname` | the host name | read at boot (default `paritas`) |
 | `config/timezone` | `/etc/localtime`, `/etc/timezone` | read at boot (default `UTC`) |
+| `config/timeservers` | `/etc/systemd/timesyncd.conf.d/paritas.conf` | one per line, read at boot (without it, Debian's) |
 | `config/logs/` | each boot's warnings and errors, and its whole log (see below) | written by `paritas-logs.service` |
 
 Then the services start: the array (`paritas serve --wait 120

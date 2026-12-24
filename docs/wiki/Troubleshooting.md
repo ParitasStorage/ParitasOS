@@ -32,6 +32,13 @@
 firmware, with Broadcom's program that you download. Changing IR to IT has to be done
 from a UEFI shell, with Broadcom's UEFI program.
 
+## A disk does not mount
+
+Its page (**Storage › Array**, then the disk's name) says why, under *Filesystem*. This can follow a
+power cut. **Check** looks without changing anything; **Repair…** puts right what is damaged. If the
+disk's files can still be read, copy what matters first. Parity does not help here: it protects
+against a disk that fails, and has the damage too.
+
 ## The array does not stop
 
 Something uses it: a console in a folder there, a file open on a computer. The message
@@ -57,7 +64,8 @@ On the server's own screen, or over SSH, run `paritas web-password`.
 ## A file is gone
 
 Deleted in the **File Explorer** less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
-the network: from a backup. If there is none, stop writing to that disk at once, and read
+the network: if the share has a recycle bin, open it from the **Shares** page, choose the file and
+**Put Back**. Otherwise, from a backup. If there is none, stop writing to that disk at once, and read
 about PhotoRec in [Packages](Packages.md).
 
 ## Ask for help

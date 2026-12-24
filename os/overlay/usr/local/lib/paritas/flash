@@ -165,6 +165,15 @@ if [ -s $cfg/timezone ]; then
   fi
 fi
 
+# The time servers chosen, one per line; the usual ones without the file.
+if [ -s $cfg/timeservers ]; then
+  servers=$(tr -c 'A-Za-z0-9.:-' ' ' < $cfg/timeservers | tr -s ' ' | sed 's/^ //; s/ $//')
+  if [ -n "$servers" ]; then
+    mkdir -p /etc/systemd/timesyncd.conf.d
+    printf '[Time]\nNTP=%s\nFallbackNTP=\n' "$servers" > /etc/systemd/timesyncd.conf.d/paritas.conf
+  fi
+fi
+
 # Root's password, as its hash (set from the web page or with
 # `paritas system root-password`).
 if [ -s $cfg/users/root ]; then

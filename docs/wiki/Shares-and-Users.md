@@ -17,11 +17,17 @@ macOS and Linux computers open it over the network. On the server it is at
 - **Network:** SMB for Windows, macOS and Linux; NFS mostly for other Linux
   servers.
 
+A **recycle bin** (**Edit…**, under *Network*) keeps what is deleted over the network for the days you
+choose. It is worth turning on for every share that people work in. It does not keep what is
+overwritten, and is no backup.
+
+A share is renamed in **Edit…** too. Whoever uses it opens it by its new name.
+
 **Count sizes** tells how much each share holds, and on which disks. It looks at every folder, so it
 can take minutes, and it wakes disks that sleep.
 
-Deleting a share can keep its files or delete them too. Deleted files cannot be
-got back: parity does not help.
+Deleting a share can keep its files or delete them too. Its recycle bin goes with it,
+and parity does not bring them back.
 
 ## Who may use it
 
