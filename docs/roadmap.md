@@ -23,18 +23,24 @@ change, M a feature with its page and tests, L several of those.
 
 ## 0.5.0: When Something Goes Wrong
 
-0.4.0 was the rehearsal (released 2026-12-23, privately). One more private release before the beta
-has what someone needs when files are gone or a disk does not mount, and the security fixes since.
+Released 2026-12-24 (UTC), privately: a recycle bin for shares, checking and repairing a disk's
+filesystem, restoring parts of a settings backup, renaming a share, choosing the time servers,
+*Fill evenly* made to work, and the security review's fixes. The ZimaBoard runs it.
 
-| What | State |
-| --- | --- |
-| A recycle bin for shares, for what is deleted over SMB | Built, in test |
-| Checking and repairing a disk's filesystem | Built, in test |
-| Restoring only parts of a settings backup | Built, in test |
-| Renaming a share | Built, in test |
-| Choosing the time servers | Built, in test |
-| *Fill evenly* works: such shares never mounted | Built, in test |
-| The update, a disk change and a week of use on the ZimaBoard | To do |
+## 0.6.0: What Real Use Shows
+
+The last private release before the beta. It stays small: what a week of ordinary use on the
+ZimaBoard turns up comes first, then what people would miss early. A part that turns out large
+waits until after the beta rather than holding it up.
+
+| What | Entry | Size | State |
+| --- | --- | --- | --- |
+| Fixes from real use: the week on the ZimaBoard, and changing a disk there | | | To do |
+| A disk change goes on after a restart, instead of beginning again | *Changing a disk is a first version* | M | To do |
+| The cache's disk in the Dashboard's disk list | *The Dashboard's disk list leaves out the cache* | S | To do |
+| Telling when a container has a newer image | *Docker is a first version* | M | To do |
+| A `.env` file beside a project's Compose file, for its passwords | *Docker is a first version* | S | To do |
+| Windows 11 in a virtual machine: a TPM | *Virtual machines are a first version* | M | To do |
 
 ## 0.9.9: The Beta
 
@@ -50,6 +56,7 @@ Before strangers have it:
 
 | What | State |
 | --- | --- |
+| A safer first setup: a code shown on the server's screen is needed to choose the first password (*The first password is whoever's comes first*) | To do |
 | The source code of the Debian packages comes with each release, as their licenses ask | Done |
 | Known vulnerabilities in the crates: none left (`zip` and `time` raised), looked up at every change and weekly | Done |
 | A security review of what the network reaches: logging in, uploads, files, the console, names given to programs | Done 2026-12-23; its four findings fixed. **A second person should do it again** |
@@ -87,7 +94,6 @@ Nothing new: what the beta shows to be wrong, put right.
 | Damaged files mended from parity | *Silent damage is found, not mended* | M |
 | Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
 | A bad block in doubt after a crash is not trusted | *Corrections trust parity* | M |
-| A changed disk goes on after a restart | *Changing a disk is a first version* | M |
 
 ## 1.2.0: A Second Copy
 
@@ -123,8 +129,7 @@ is built on repairs, snapshots and backups that are there already.
 What people coming from another system miss first, and small things that add up. They go into
 whichever release is next, those the beta's testers ask for before the others:
 
-- Windows 11 in a virtual machine (a TPM), importing a disk of one (*Virtual machines
-  are a first version*); telling of updates for containers (*Docker is a first version*).
+- Importing a virtual machine's disk (*Virtual machines are a first version*).
 - *Emptying a disk is a first version*, *Only one fixed address*.
 - OS: *Docker and QEMU are in every image*, *The IPv4 link-local address changes at every
   boot*, *Two sticks written from one image file are alike*, *A stick cannot be rewritten
