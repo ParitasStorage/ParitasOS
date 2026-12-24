@@ -19,7 +19,8 @@
 - *Boot drive:* everything on it is erased, and it stays plugged in for years. The system takes
   about 0.6 GB for each version, and keeps up to three during an update. Take 16 GB or more if
   Docker's data is to be on it.
-- *Disks:* an array always has a parity disk, so one disk alone is not enough. They can be of any size. They must be empty, or hold nothing you need. Disks on USB work, but their
+- *Disks:* a parity disk and at least one data disk, of any size. You can begin with data disks alone, even just
+  one, but until you add a parity disk, a disk that fails takes its files with it. They must be empty, or hold nothing you need. Disks on USB work, but their
   cables and enclosures fail more often than disks do.
 - *Network:* Wi-Fi cannot be used yet.
 - You also need another computer, to make the USB drive and open the web page.

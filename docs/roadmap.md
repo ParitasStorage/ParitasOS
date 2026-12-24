@@ -145,13 +145,18 @@ Nothing new: what the beta shows to be wrong, put right.
 | Damaged files mended from parity | *Silent damage is found, not mended* | M |
 | Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
 | The server can be restarted, or crash, while the shares only wait | *A server that dies takes the shares with it* | M |
-| Parity in doubt is made anew as soon as it can be | *Parity in doubt is recomputed only at a start* | M |
-| An array of data disks alone, one or more, and parity added later: for who begins with one disk, or empties an old NAS before its disks are free. Said to be unprotected wherever its state is shown, and asked about before it is made | *An array needs a parity disk from the start* | L |
-| Memory measured with 8, 16 and 24 disks | *Memory grows with the number of data disks* | S |
 
-Before an array without parity is built, to be settled: what tells after a crash where parity may be
-wrong once it is added, as that is kept on the parity disks; whether the last parity disk can be taken
-out again; and a new format version for it, so that releases before it refuse it.
+**Done for it, on the branch `development`:**
+
+- An array of data disks alone, with parity added later: for who begins with one disk, or empties an old NAS
+  before its disks are free. It is said to be unprotected wherever its state is shown.
+- A disk that does not mount is tried again, and told of.
+- Parity a crash left in doubt is made anew as soon as every disk is back, without a restart.
+- A disk that comes back is shown as coming back, without a button to replace it.
+- A disk's page shows its temperatures of the last three days.
+- An image written to a disk is read back and compared.
+- A clock set by hand stays right while the server is off.
+- The included stacks use the server's time zone.
 
 ## 1.2.0: A Second Copy
 

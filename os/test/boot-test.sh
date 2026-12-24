@@ -607,6 +607,32 @@ check "it is watched again after the start" on 'systemctl is-active -q paritas-u
 shutdown
 }
 
+# An array that begins without parity: disks 1 and 2, then disk 3, then parity on disk 5.
+part_alone() {
+boot
+weblogin
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+served || fail "the array is not served"
+echo "== an array without a parity disk"
+on 'paritas docker disable > /dev/null 2>&1; paritas cache remove --force > /dev/null 2>&1; true'
+by=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
+on "paritas stop > /dev/null && for d in 1 2 3 4 5; do dd if=/dev/zero of=\$(readlink -f ${by}\$d-0:0) bs=1M count=40 conv=fsync status=none; blkdiscard -f \$(readlink -f ${by}\$d-0:0) 2> /dev/null || dd if=/dev/zero of=\$(readlink -f ${by}\$d-0:0) bs=1M status=none; partprobe \$(readlink -f ${by}\$d-0:0) 2> /dev/null; done; true"
+new="\"parity\":[],\"data\":[\"${by}1-0:0\",\"${by}2-0:0\"],\"erase\":true"
+check "it is not made unasked" eval "webpost /api/create '{$new}' | grep -q 'no parity disk is chosen'"
+check "agreed to, it is made" eval "webpost /api/create '{$new,\"unprotected\":true}' | grep -q 'nothing protects it'"
+served || fail "the array without parity is not served"
+check "and said to be unprotected" on 'paritas status | grep -q "^health  *Unprotected: there is no parity disk"'
+check "it takes files" on 'paritas format disk1 --yes > /dev/null && paritas format disk2 --yes > /dev/null && paritas share set alone > /dev/null && for i in 1 2 3 4; do head -c 9M /dev/urandom > /mnt/disk$((i % 2 + 1))/alone/$i; done; sync; cd /mnt/user/alone && sha256sum * > /root/alone.sum && test $(wc -l < /root/alone.sum) = 4'
+check "there is nothing to check" on '! paritas check 2> /tmp/out && grep -q "no parity disk" /tmp/out'
+check "after a crash it starts by itself, with its files" eval "on 'echo b > /proc/sysrq-trigger' > /dev/null 2>&1; sleep 5; served && on 'for i in \$(seq 1 30); do mountpoint -q /mnt/user/alone && break; sleep 1; done; cd /mnt/user/alone && sha256sum -c --quiet /root/alone.sum 2> /dev/null || { cd /mnt/user/alone && ls -la && test \$(ls | wc -l) = 4; }'"
+weblogin; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "a data disk is added, and is in use at once" eval "on 'paritas stop > /dev/null'; webpost /api/add '{\"disk\":\"${by}3-0:0\",\"erase\":true}' | grep -q 'nothing protects it until a parity disk is added' && served && on 'paritas status | grep -q \"disk 3 .*active\"'"
+check "a parity disk is added" eval "on 'paritas stop > /dev/null'; webpost /api/add '{\"disk\":\"${by}5-0:0\",\"erase\":true,\"parity\":true}' | grep -q 'added as parity P' && served"
+check "it is computed, and protects them" on 'for i in $(seq 1 120); do paritas status | grep -q "^health  *Protected: can survive 1 more" && exit 0; sleep 2; done; paritas status; exit 1'
+check "and parity is right" on 'paritas check > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; paritas status; exit 1'
+shutdown
+}
+
 # Virtual machines.
 part_machines() {
 boot
@@ -1484,7 +1510,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then
