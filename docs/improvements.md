@@ -27,12 +27,17 @@ public ones have (*Releases can be protected only once the repositories are
 public*); the branding GitHub takes only then: each repository's social
 preview (its `social.png`, uploaded in *Settings › General*), and the
 organisation's page (`brand/org-profile.md`, as `profile/README.md` of a
-public repository named `.github`); a release candidate installed the way a
+public repository named `.github`); the live demo, which the README links to (*Settings ›
+Pages*, source *GitHub Actions*, then run the *Demo* workflow); a release candidate installed the way a
 user would, from the installer's list and then the web page's, over the internet (*Releases
 cannot be read while the repository is private*); then 0.9.9, marked as a pre-release.
 
 ## OS image and USB stick
 
+- **The static demo and the films are made by hand** (added 2026-12-23): `demo/index.html` and
+  `docs/wiki/images/` are made again when someone thinks of it; `tools/demo/test.mjs` says that the
+  demo is out of date, but no workflow runs it. The *Demo* workflow, which puts it on GitHub
+  Pages, could make it too: then it need not be kept in the repository at all.
 - **Two sticks written from one image file are alike.** Which drive with
   Paritas on it the system comes from is told by its volume ID (2026-12-23;
   before, the first found was taken, and a board started an older system from

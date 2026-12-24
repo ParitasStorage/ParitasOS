@@ -36,6 +36,8 @@ may use it:
 For the last two, add people on **Users** first. More in
 [Shares and Users](Shares-and-Users.md).
 
+![New share: a name, Private under Network, and a user who may read and write](images/new-share.webp)
+
 ## 4. Open it from your computer
 
 - *Windows*: type `\\paritas\<share>` in File Explorer's address bar.
@@ -57,3 +59,18 @@ or a push service, and choose **Send a test**. See
 - Have a [cache](Cache.md), if you have an SSD.
 - Connect a [UPS](UPS-and-Power.md).
 - Download the settings once: **Settings › Boot Disk**.
+
+## A certificate of your own
+
+Your browser warns about the page because the server made its certificate itself. If you own a
+domain, you can end that:
+
+1. Get a certificate for a name such as `nas.example.com`, for example from Let's Encrypt with a
+   program that proves the name through DNS. The server need not be reachable from the internet.
+2. Have that name lead to the server's address in your network, in your router or DNS.
+3. **Settings › System › Certificate › Use Your Own…**: choose the certificate (`fullchain.pem`)
+   and its key (`privkey.pem`).
+4. Open the page by that name.
+
+Paritas tells you three weeks before it ends. Put the new one in the same way, or have a script do
+it over SSH with `paritas certificate set`.

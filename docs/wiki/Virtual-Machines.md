@@ -13,9 +13,12 @@ must support it, and that must be on in the BIOS (*Intel VT-x* or *AMD-V/SVM*):
    used.
 4. Start it, and open its **Screen** on its page.
 
+![A machine for Windows is named and added, started, and its screen shown](images/virtual-machine.webp)
+
 **Windows** does not see the disk while it is being installed? Choose *Windows* as
-what it runs when you make the machine. Windows 11 also asks for a TPM, which
-machines do not have yet.
+what it runs when you make the machine. Windows 11 also asks for Secure Boot and a TPM:
+a new machine for Windows has both, and one you made before gets them under **Edit… ›
+Firmware**. Keep the machine's disk and its TPM together: they are in one folder.
 
 **Guest tools** make shutting down cleanly work, and show the machine's address:
 its page helps you to install them.

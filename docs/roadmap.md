@@ -29,18 +29,36 @@ filesystem, restoring parts of a settings backup, renaming a share, choosing the
 
 ## 0.6.0: What Real Use Shows
 
-The last private release before the beta. It stays small: what a week of ordinary use on the
-ZimaBoard turns up comes first, then what people would miss early. A part that turns out large
-waits until after the beta rather than holding it up.
+What people would miss early, and what a week of ordinary use on the ZimaBoard turns up. A part
+that turns out large waits rather than holding it up.
 
-| What | Entry | Size | State |
-| --- | --- | --- | --- |
-| Fixes from real use: the week on the ZimaBoard, and changing a disk there | | | To do |
-| A disk change goes on after a restart, instead of beginning again | *Changing a disk is a first version* | M | To do |
-| The cache's disk in the Dashboard's disk list | *The Dashboard's disk list leaves out the cache* | S | To do |
-| Telling when a container has a newer image | *Docker is a first version* | M | To do |
-| A `.env` file beside a project's Compose file, for its passwords | *Docker is a first version* | S | To do |
-| Windows 11 in a virtual machine: a TPM | *Virtual machines are a first version* | M | To do |
+| What | State |
+| --- | --- |
+| Fixes from real use: the week on the ZimaBoard, and changing a disk there | To do |
+| A disk change goes on after a restart, instead of beginning again | Built, in test |
+| The cache's disk in the Dashboard's disk list | Built, in test |
+| Telling when a container has a newer image | Built, in test |
+| A `.env` file beside a project's Compose file, for its passwords | Built, in test |
+| Windows 11 in a virtual machine: Secure Boot and a TPM | Built, in test; Windows itself to be tried |
+| A certificate of one's own for the web page | Built, in test |
+
+## 0.7.0: A Second Copy
+
+Parity covers a disk that fails, not theft, a fire or a file deleted for good. The last private
+release before the beta has the simplest second copy, a safer way in, and what is left over from
+0.6.0. Mirror Backup (1.2.0) goes further: versions, encryption, a server of a friend's.
+
+| What | Entry | Size |
+| --- | --- | --- |
+| File transfers on a schedule, with a history, and a warning when one fails | *File transfers are a first version* | M |
+| Settings backed up to another computer too | *Stick backups stay on the server* | S |
+| Logging in with a code from an authenticator app besides the password | *One web password, no users* | S |
+| Shares for Time Machine (to be tried with a Mac) | *SMB permissions are share-wide* | S |
+| Two cache disks that mirror each other | *The cache is a first version* | M |
+| App templates put the passwords they make up in the `.env` file | *Docker is a first version* | S |
+| The Console can be turned off | *The Console is a first version* | S |
+| A virtual machine made from an existing disk image | *Virtual machines are a first version* | S |
+| The web page's certificate gotten and renewed by Paritas (Let's Encrypt), for a domain of the user's | *The web certificate is made here, or brought* | M |
 
 ## 0.9.9: The Beta
 
@@ -56,7 +74,7 @@ Before strangers have it:
 
 | What | State |
 | --- | --- |
-| A safer first setup: a code shown on the server's screen is needed to choose the first password (*The first password is whoever's comes first*) | To do |
+| A safer first setup: a code shown on the server's screen is needed to choose the first password | Built, in test: comes with 0.6.0 |
 | The source code of the Debian packages comes with each release, as their licenses ask | Done |
 | Known vulnerabilities in the crates: none left (`zip` and `time` raised), looked up at every change and weekly | Done |
 | A security review of what the network reaches: logging in, uploads, files, the console, names given to programs | Done 2026-12-23; its four findings fixed. **A second person should do it again** |
@@ -99,9 +117,7 @@ Nothing new: what the beta shows to be wrong, put right.
 
 | What | Entry | Size |
 | --- | --- | --- |
-| Two cache disks that mirror each other | *The cache is a first version* | M |
 | Mirror Backup: pairing, schedule, encryption, versions, restoring | *No Mirror Backup* | L |
-| Settings backed up to the other server too | *Stick backups stay on the server* | S |
 
 It comes after snapshots, as a mirror is made from one.
 
@@ -110,9 +126,8 @@ It comes after snapshots, as a mirror is made from one.
 | What | Entry | Size |
 | --- | --- | --- |
 | Several people on the web page, with less than all rights | *One web password, no users*, *Every file is the administrator's* | L |
-| The Console can be turned off | *The Console is a first version* | S |
-| A certificate browsers trust | *The web certificate is self-signed*, *Remote access is Tailscale only* | M |
-| Groups of users; Time Machine | *SMB permissions are share-wide* | M |
+| Tailscale's own certificate for the server's name there | *Remote access is Tailscale only* | S |
+| Groups of users | *SMB permissions are share-wide* | S |
 
 ## 1.4.0: Locked
 
@@ -129,7 +144,6 @@ is built on repairs, snapshots and backups that are there already.
 What people coming from another system miss first, and small things that add up. They go into
 whichever release is next, those the beta's testers ask for before the others:
 
-- Importing a virtual machine's disk (*Virtual machines are a first version*).
 - *Emptying a disk is a first version*, *Only one fixed address*.
 - OS: *Docker and QEMU are in every image*, *The IPv4 link-local address changes at every
   boot*, *Two sticks written from one image file are alike*, *A stick cannot be rewritten

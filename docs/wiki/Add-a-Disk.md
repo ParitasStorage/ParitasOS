@@ -31,6 +31,8 @@ smartctl -l selftest /dev/sdX # the result, afterwards
 5. The array starts by itself. On **Storage › Array**, choose **Format…** for the
    new disk.
 
+![Assign Disks: the array is stopped, the new disk chosen in the empty slot and added; the array starts, and the disk is folded in](images/add-disk.webp)
+
 It can be used right away. In the background it is *folded in*: added to
 parity, piece by piece. **The files on the new disk are protected once that is
 done**; those on the others are protected the whole time.

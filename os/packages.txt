@@ -75,9 +75,11 @@ docker-compose
 
 # Virtual machines, run by paritas serve while the array is started, their
 # disks on a data disk: QEMU, its disk tool, and the machines' firmware
-# (UEFI, BIOS, starting from the network). About 28 MB in the image.
+# (UEFI, BIOS, starting from the network). About 28 MB in the image. swtpm is
+# a machine's TPM, which Windows 11 asks for.
 qemu-system-x86
 qemu-utils
 ovmf
+swtpm
 seabios
 ipxe-qemu

@@ -1,0 +1,11 @@
+# The code to set up a new server with (see paritas-setup-code.service): shown
+# once paritas-web has made it, and taken away once a password is chosen.
+[Unit]
+Description=The setup code on the console: watch for it
+After=paritas-flash.service
+
+[Path]
+PathChanged=/etc/paritas/web-password.code
+
+[Install]
+WantedBy=multi-user.target

@@ -127,7 +127,8 @@ echo "$version" > "$stick/paritas/version"
 # GRUB's modules and tools; and containerd's debugging client (ctr) and
 # old shims (Docker 26 uses runc-v2's); and QEMU's other emulators and
 # helpers, its firmware for other processors, and UEFI firmware variants
-# that paritas serve does not use (it uses OVMF_CODE_4M and OVMF_VARS_4M).
+# that paritas serve does not use (it uses OVMF_CODE_4M and OVMF_VARS_4M, and for Secure Boot
+# OVMF_CODE_4M.secboot and OVMF_VARS_4M.ms).
 rm -f "$root"/boot/vmlinuz-* "$root"/boot/initrd.img-*
 leave_out=(
   usr/lib/grub usr/share/grub usr/lib/shim
@@ -135,7 +136,7 @@ leave_out=(
   usr/bin/qemu-system-i386 usr/bin/qemu-system-x86_64-microvm
   usr/bin/qemu-storage-daemon usr/bin/qemu-nbd usr/bin/qemu-io
   usr/bin/qemu-pr-helper usr/bin/qemu-vmsr-helper usr/lib/qemu/qemu-bridge-helper
-  usr/share/ovmf/OVMF.fd usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+  usr/share/ovmf/OVMF.fd
   usr/share/OVMF/OVMF_CODE_4M.secboot.strictnx.fd
   usr/share/qemu/skiboot.lid usr/share/qemu/slof.bin usr/share/qemu/trace-events-all
 )
@@ -144,7 +145,7 @@ for p in "${leave_out[@]}"; do
 done
 for p in "$root"/usr/bin/grub-* "$root"/usr/sbin/grub-* \
   "$root"/usr/share/qemu/{openbios,u-boot,hppa-firmware,palcode}* \
-  "$root"/usr/share/OVMF/OVMF_VARS_4M.*.fd; do
+  "$root"/usr/share/OVMF/OVMF_VARS_4M.snakeoil.fd; do
   leave_out+=("${p#"$root"/}")
 done
 leave_out+=(boot/grub var/cache/apt var/lib/apt/lists)

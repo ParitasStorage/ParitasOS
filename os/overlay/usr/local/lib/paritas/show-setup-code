@@ -1,0 +1,23 @@
+#!/bin/sh
+# Shows the setup code on the console's login screens, or takes it away once
+# it is of no use (see paritas-setup-code.service). agetty prints what is in
+# /etc/issue.d after /etc/issue, and draws its screen again when told to.
+set -u
+code=/etc/paritas/web-password.code
+shown=/etc/issue.d/paritas-setup.issue
+if [ -s "$code" ] && [ ! -s /etc/paritas/web-password ]; then
+  mkdir -p "${shown%/*}"
+  # Only what a code is made of: agetty reads escapes.
+  {
+    echo "To set up this server, open the web interface and give it this code:"
+    echo
+    echo "    $(head -c 40 "$code" | tr -cd 'A-Za-z0-9-')"
+    echo
+  } > "$shown.new"
+  mv "$shown.new" "$shown"
+elif [ -e "$shown" ]; then
+  rm -f "$shown"
+else
+  exit 0
+fi
+agetty --reload || true

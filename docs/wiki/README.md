@@ -20,6 +20,10 @@ with 0.9.9. Then, once:
    cd out/wiki && git add -A && git commit -m "From docs/wiki" && git push
    ```
 
+The moving pictures in `images/` are filmed from the web page's demo, by
+[`tools/pictures`](../../tools/pictures/README.md): when a page they show changes, they are filmed
+again.
+
 A page that is about something new in the web page or the command line is
 changed in the same pull request. Its words (*Storage › Assign Disks*) are
 those on the page.

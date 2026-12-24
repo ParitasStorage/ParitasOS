@@ -11,6 +11,8 @@ on. It runs while the array is started.
 - **Docker › Stacks › Add Stack…**: paste a Docker Compose file, as most apps give
   one in their instructions.
 
+![A template is found by a word, named and deployed, and its stack runs](images/docker-app.webp)
+
 A *stack* is all the containers of one app, with their settings in one Compose
 file.
 
@@ -19,13 +21,16 @@ file.
 - Your files: a share, such as `/mnt/user/media`.
 - The app's own settings: a folder in a share of its own, such as
   `/mnt/user/appdata/<app>`.
+- Passwords: under **Edit… › Variables and passwords**, as `DB_PASSWORD=…`. In the Compose
+  file, write `${DB_PASSWORD}`. Then you can show that file to others.
 
 Then reinstalling the app loses nothing.
 
 ## Keep it up to date
 
-A stack's page updates it: the new image is downloaded, and the containers are
-started again. Read the app's own notes before a large update. **Docker › Images ›
+Paritas looks for newer images every day, tells you, and marks the stack **Update
+available**. **Update** on the stack's page gets them: the new image is downloaded, and the
+containers are started again. Nothing is updated by itself. Read the app's own notes before a large update. **Docker › Images ›
 Clean Up…** removes what is left behind.
 
 ## When an app does not work

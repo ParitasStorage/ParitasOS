@@ -61,6 +61,12 @@ several disks are frequent causes: all their disks go at once.
 
 On the server's own screen, or over SSH, run `paritas web-password`.
 
+## My browser warns about the certificate
+
+Paritas made it itself, so no browser knows it. Choosing to go on is fine in your own
+network. To be rid of the warning, [use a certificate of your
+own](First-Setup.md#a-certificate-of-your-own).
+
 ## A file is gone
 
 Deleted in the **File Explorer** less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over

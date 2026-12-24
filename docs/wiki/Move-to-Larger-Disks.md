@@ -14,6 +14,8 @@ No data disk can use more than the smallest parity disk holds. So parity comes f
 3. Choose the new disk. Check its model and serial number: it is erased.
 4. Choose **Change parity P**.
 
+![Change beside Parity P: a larger disk is chosen, and the copy begins while the old disk stays in use](images/larger-disk.webp)
+
 It takes a few hours for each 4 TB or so. The page shows how far it is, and a notification
 says when it is done. Then the old disk is free: take it out, or use it as a data disk.
 
@@ -32,8 +34,9 @@ free backup.
 
 ## Good to know
 
-- **A restart or a power cut ends the copy.** Nothing is lost, and the old disk goes on as
-  before, but the copy has to be started again. Choose a time when the server can stay on.
+- **A restart or a power cut does no harm.** The old disk stays in use, and the copy goes on
+  where it was once the server is back. Leave the new disk plugged in until it is done: if the
+  array runs without it, the copy has to be started again.
 - The new disk has to be at least as large as the old one. Two disks sold as the same size can
   differ a little.
 - The same works for a disk of the same size that is **getting worse**:

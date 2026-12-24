@@ -59,6 +59,9 @@ pass() {
   last=$SECONDS
 }
 fail() {
+  # The emulated computer stops where it is when it cannot write its disks.
+  local room=$(df -m --output=avail "$work" | tail -1)
+  [ "$room" -gt 1500 ] || echo "--- only $room MiB are free for the test's disks: it needs about 10 GiB a part"
   echo "FAIL: $1"
   if on true 2> /dev/null; then
     echo "--- failed units, and the Paritas logs"
@@ -182,16 +185,18 @@ on() {
   sshed "exec bash -c $(printf %q "$*")"
 }
 sshed() {
-  ssh -q -i $work/key -p $ssh_port -o UserKnownHostsFile=$work/known_hosts \
-    -o StrictHostKeyChecking=${STRICT:-accept-new} -o ConnectTimeout=5 -o BatchMode=yes \
+  ssh -o LogLevel=ERROR -i $work/key -p $ssh_port -o UserKnownHostsFile=$work/known_hosts \
+    -o StrictHostKeyChecking=${STRICT:-accept-new} -o ConnectTimeout=${CONNECT:-30} -o BatchMode=yes \
     root@127.0.0.1 "$@"
 }
 shutdown() {
-  on poweroff || true
+  # Should it take long, the serial console says what for.
+  on 'systemd-run -q --expand-environment=no --unit=slow-stop --property=DefaultDependencies=no --property=IgnoreOnIsolate=yes sh -c "sleep 60; while :; do { echo; echo \"== still stopping\"; systemctl list-jobs --no-pager | grep -v waiting; journalctl -b -u paritas -n 25 --no-pager -o short-precise; ps -eo pid,stat,wchan:24,etimes,args | grep -v \"\\[\" | tail -40; for p in \$(pidof paritas); do for t in /proc/\$p/task/*; do echo \"\$p \$(cat \$t/comm) \$(cat \$t/wchan)\"; done; done | sort | uniq -c; } > /dev/ttyS0 2>&1; sleep 45; done"; systemctl poweroff' || true
   for i in $(seq 1 120); do
     kill -0 $qemu 2> /dev/null || { qemu=; return 0; }
     sleep 2
   done
+  tail -150 "$work/serial.log" | grep -A140 -m1 "still stopping" || true
   fail "did not power off"
 }
 web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"; }
@@ -346,6 +351,32 @@ web /api/login -c $work/other -H 'Origin: https://localhost' -H 'Content-Type: a
 webpost /api/password '{"current":"web test pass","new":"another test pass"}' > $work/changed.json
 check "changing the web password on the page ends other logins, not this one" eval "grep -q 'every other login ended' $work/changed.json && web /api/status -b $work/other | grep -q 'log in first' && web /api/status -b $work/cookies | grep -q running"
 webpost /api/password '{"current":"another test pass","new":"web test pass"}' > /dev/null
+# A certificate of the administrator's own, signed by an authority made here.
+( cd $work && for n in ca nas; do openssl ecparam -name prime256v1 -genkey -noout -out $n.key; done
+  openssl req -x509 -new -key ca.key -subj "/CN=Test CA" -days 30 -out ca.pem
+  openssl req -new -key nas.key -subj "/CN=nas.test" -out nas.csr
+  echo "subjectAltName=DNS:nas.test" > nas.ext
+  openssl x509 -req -in nas.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 10 -extfile nas.ext -out nas.pem ) > /dev/null 2>&1
+trusted() { curl -s --cacert $work/ca.pem --resolve nas.test:$https_port:127.0.0.1 https://nas.test:$https_port/ > $work/trusted.html && grep -q '<title>' $work/trusted.html; }
+page() { web / > $work/page.html && grep -q '<title>' $work/page.html; }
+pem() { python3 -c 'import json, sys; print(json.dumps({"pem": "".join(open(f).read() for f in sys.argv[1:])}))' "$@"; }
+own_cert() { webpost /api/certificate "$(pem "$@")"; }
+refused() { own_cert $work/nas.pem | grep -q 'no key in it' && own_cert $work/nas.pem $work/ca.key | grep -q 'does not belong' && ! trusted; }
+check "a certificate without its key, or with another's, is refused" refused
+taken() { own_cert $work/nas.pem $work/nas.key | grep -q 'your certificate now, for nas.test, signed by Test CA' && trusted && web /api/certificate -b $work/cookies | grep -q '"own":true'; }
+check "one's own is used at once, and browsers trust it" taken
+secret() { on 'test $(stat -c %a /boot/config/state/web-own.pem) = 600' && ! web /api/certificate -b $work/cookies | grep -q PRIVATE; }
+check "it is on the stick, for root only, and the page never gives its key" secret
+again() { on 'systemctl restart paritas-web'; for i in $(seq 1 20); do trusted && return 0; sleep 1; done; return 1; }
+check "it is used after a restart too" again
+broken() { on 'cp /boot/config/state/web-own.pem /tmp/own.pem; echo broken > /var/lib/paritas/web-own.pem'; sleep 4; page && ! trusted; }
+check "one broken on the stick does not keep the page away" broken
+put_back() { on 'paritas certificate set /tmp/own.pem | grep -q nas.test && paritas certificate show | grep -q "signed by *Test CA"' && sleep 4 && trusted; }
+check "the command line puts it back, without a restart" put_back
+gone() { on 'paritas certificate remove > /dev/null && ! test -e /boot/config/state/web-own.pem' && sleep 4 && ! trusted && page; }
+check "and removes it" gone
+weblogin || fail "log in to the web page again"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 web /api/update/upload -b $work/cookies -H 'Origin: https://localhost' -H "X-Paritas-CSRF: $csrf" -H 'Content-Type: application/zip' --data-binary @$zip > $work/upload.json || true
 check "a release uploaded on the web page is taken" eval "grep -q installing $work/upload.json || { cat $work/upload.json; false; }"
 check "and installed" on 'for i in $(seq 1 150); do paritas system update | grep -q "^last .* done" && exit 0; sleep 2; done; paritas system update; exit 1'
@@ -383,16 +414,19 @@ check "the array is served" served
 check "no watchdog outside a new version's try" on '! journalctl -b -u paritas-trial-watchdog | grep -q armed'
 # A new system that hangs during its try (here, the watchdog's script on a
 # made-up try, with a short limit): the watchdog restarts the board.
+this_start=$(on 'cat /proc/sys/kernel/random/boot_id')
 on 'printf "paritas_trial=2\n" > /tmp/trying && systemd-run --unit=hang-test /usr/local/lib/paritas/trial-watchdog /tmp/trying 10' > /dev/null
-gone=no
-for i in $(seq 1 30); do on true 2> /dev/null || { gone=yes; break; }; sleep 3; done
-[ $gone = yes ] && pass "a system that hangs during its try is restarted by the watchdog" \
-  || fail "the watchdog did not restart the system"
-started=$SECONDS
-until on true 2> /dev/null; do
-  [ $((SECONDS - started)) -lt $boot_timeout ] || fail "no SSH after the watchdog's restart"
-  sleep 5
-done
+# Another start is another ID, however soon it answers again.
+restarted() {
+  local id
+  for i in $(seq 1 60); do
+    id=$(CONNECT=5 on 'cat /proc/sys/kernel/random/boot_id' 2> /dev/null) || id=
+    [ -n "$id" ] && [ "$id" != "$this_start" ] && return 0
+    sleep 3
+  done
+  return 1
+}
+check "a system that hangs during its try is restarted by the watchdog" restarted
 check "and it starts again" on 'test "$(cut -d. -f1 /proc/uptime)" -lt 600'
 check "the array is served" served
 }
@@ -483,7 +517,7 @@ big=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
 on 'find /mnt/user/media -type f -name "*.bin" -exec sha256sum {} + > /run/before.sums; touch /run/writing
   cat > /run/writer <<"END"
 n=0
-while [ -e /run/writing ]; do n=$((n + 1)); head -c 300K /dev/urandom > /mnt/user/media/live-$((n % 40)); sleep 0.05; done
+while [ -e /run/writing ]; do n=$((n + 1)); [ -e /run/paused ] || head -c 300K /dev/urandom > /mnt/user/media/live-$((n % 40)); sleep 0.05; done
 END
   nohup sh /run/writer > /dev/null 2>&1 &'
 # changed MEMBER: waits for the change, and that nothing was unprotected.
@@ -494,12 +528,34 @@ for i in $(seq 1 600); do
   echo "$s" | grep -q "^changing" || break
   sleep 0.3
 done
-paritas notify list | grep -q "$1 is on its new disk"
+for i in $(seq 1 20); do paritas notify list | grep -q "$1 is on its new disk" && exit 0; sleep 0.5; done
+paritas status; exit 1
 END
 sshed 'cat > /run/changed' < $work/changed
 check "a smaller disk is refused, and one that is not blank" on '! paritas swap P '${big}6-0:0' --erase 2> /dev/null; ! paritas swap P /dev/sd_none 2> /dev/null'
-check "parity is changed for a larger disk, protected all the while" on 'paritas swap P '${big}7-0:0' | grep -q "being copied" && bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 3\.0 GiB  active"'
-check "a data disk too" on 'n=$(paritas status | sed -n "s/^ *disk \([0-9]\) .* active.*/\1/p" | head -1); echo $n > /run/changed-disk; paritas swap disk$n '${big}8-0:0' > /dev/null && bash /run/changed "Disk $n" && paritas status | grep -E "^ *disk $n .* [23]\.[0-9] GiB  active"'
+# Cut short twice: the copy goes on, from where it was. Slowed for that, or it
+# would be done before it could be.
+monitor "block_set_io_throttle d7 0 0 80000000 0 0 0"
+cat > $work/goes-on << 'END'
+copied() { paritas status | sed -n "s/^changing .*: \([0-9]*\)\.[0-9]*%, .*/\1/p"; }
+for i in $(seq 1 100); do n=$(copied); [ "${n:-0}" -ge "$1" ] && break; sleep 0.2; done
+[ "${n:-0}" -ge "$1" ] || { echo "it did not come to $1%"; paritas status; exit 1; }
+touch /run/paused; sleep 0.3
+before=$(journalctl -b -u paritas | grep -c "from where it was")
+if [ "$2" = kill ]; then systemctl kill -s KILL paritas; else paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk1 || break; sleep 1; done
+  paritas scan | grep -q "being filled to become parity P" || { paritas scan; exit 1; }; paritas start > /dev/null; fi
+for i in $(seq 1 90); do [ "$(journalctl -b -u paritas | grep -c "from where it was")" -gt "$before" ] && mountpoint -q /mnt/user/media && paritas status 2> /dev/null | grep -q "^health .*survive 1 more" && break; sleep 1; done
+rm /run/paused
+journalctl -b -u paritas | grep "from where it was" | tail -1
+[ "$(journalctl -b -u paritas | grep -c "from where it was")" -gt "$before" ]
+END
+sshed 'cat > /run/goes-on' < $work/goes-on
+check "a larger parity disk is copied to" on 'paritas swap P '${big}7-0:0' | grep -q "being copied"'
+check "the copy goes on after the array was stopped" on 'bash /run/goes-on 10 stop'
+check "and after the server was killed" on 'bash /run/goes-on 25 kill'
+monitor "block_set_io_throttle d7 0 0 0 0 0 0"
+check "parity is changed for a larger disk, protected all the while" on 'bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 3\.0 GiB  active"'
+check "a data disk too" on 'n=$(paritas status | sed -n "s/^ *disk \([0-9]\) .* active.*/\1/p" | head -1); echo $n > /run/changed-disk; paritas swap disk$n '${big}8-0:0' > /tmp/swapped 2>&1 && bash /run/changed "Disk $n" && paritas status | grep -E "^ *disk $n .* [23]\.[0-9] GiB  active" || { echo "n=$n"; cat /tmp/swapped; paritas status; false; }'
 check "its room is there once the array was started again" on 'rm /run/writing; sleep 1; n=$(cat /run/changed-disk); paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n || break; sleep 1; done; paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n && mountpoint -q /mnt/user/media && break; sleep 1; done; df -h /mnt/disk$n; test $(df --output=size -B1M /mnt/disk$n | tail -1) -gt 2000'
 check "the disks they replaced are not called members any more" on 'paritas scan > /tmp/scan; test $(grep -c " array " /tmp/scan) = $(paritas status | grep -cE "^ +(disk|parity) .* active") && ! grep -q "replaced since" /tmp/scan || { cat /tmp/scan; paritas status; false; }'
 check "the files are as they were" on 'sha256sum --quiet -c /run/before.sums'
@@ -540,7 +596,7 @@ mounted || fail "the array is not served"
 echo "== virtual machines"
 check "they are off at first" on 'paritas vm list | grep -q "^machines   off" && ! paritas vm create probe 2> /dev/null'
 check "turned on, on disk 1" on 'paritas vm enable --on disk1 | grep -q "are on" && paritas vm list | grep -q "^disks on   disk 1"'
-check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"nics\":[{\"network\":\"private\"}],\"autostart\":true}}' | grep -q 'is made'"
+check "one is made from the web page" eval "webpost /api/vms/save '{\"new\":true,\"spec\":{\"name\":\"probe\",\"cpus\":1,\"memory_mib\":128,\"disk_gib\":8,\"uefi\":false,\"nics\":[{\"network\":\"private\"}],\"autostart\":true}}' > $work/made.json; grep -q 'is made' $work/made.json || { cat $work/made.json; false; }"
 check "its disk takes no space yet" on 'f=/mnt/disk1/vms/probe/disk.qcow2; qemu-img info $f | grep -q "virtual size: 8 GiB" && test $(du -k $f | cut -f1) -lt 2048'
 check "it starts, in a unit of its own" on 'paritas vm start probe && systemctl is-active -q paritas-vm-probe.service && ! systemctl status paritas.service | grep -q qemu-system'
 check "with next to nothing of the system" on 'p=$(systemctl show -P MainPID paritas-vm-probe.service) && grep -q "^CapEff:.*0000000000000002$" /proc/$p/status && ! nsenter -t $p -m sh -c "touch /etc/probe" 2> /dev/null'
@@ -572,6 +628,8 @@ check "it is taken from it" on 'paritas vm set probe --usb none > /dev/null && !
 check "one goes on the local network, with a link of its own" on 'paritas vm create onlan --bios --disk 1 --memory 64 --cpus 1 > /dev/null && paritas vm start onlan && ip -br link | grep -q "^pvml.*@enp0s" && paritas vm force-off onlan && paritas vm remove onlan --delete-disk && ! test -e /mnt/disk1/vms/onlan'
 check "one has several network cards: on a VLAN, a trunk, and private" on 'paritas vm create cards --bios --disk 1 --memory 64 --cpus 1 --network lan,vlan=30 --network lan,trunk,model=intel --network private > /dev/null && paritas vm start cards && ip -d link show enp0s3.30 | grep -q "vlan protocol 802.1Q id 30" && [ $(ip -br link | grep -cE "^pvml.*@enp0s3(\.30)?@?") = 2 ] && ip -br link | grep -q "^pvml.*@enp0s3.30" && ip -br link | grep -q "^pvmt.*2 " && ip -d link show enp0s3 | grep -q PROMISC && paritas vm list | grep -A3 "^cards" | grep -q "now through enp0s3.30"'
 check "and its links go with it" on 'paritas vm force-off cards && paritas vm remove cards --delete-disk > /dev/null; ip -br link; ! ip -br link | grep -q "^pvml"'
+check "one with Secure Boot and a TPM starts, the TPM kept with its disk" on 'paritas vm create sec --secure --disk 1 --memory 256 --cpus 1 --network none > /dev/null && paritas vm start sec && pgrep -f "^/usr/bin/swtpm socket --tpm2" > /dev/null; for i in $(seq 1 20); do test -s /mnt/disk1/vms/sec/tpm/tpm2-00.permall && break; sleep 1; done; ls -la /mnt/disk1/vms/sec /mnt/disk1/vms/sec/tpm; test -s /mnt/disk1/vms/sec/tpm/tpm2-00.permall && test -s /mnt/disk1/vms/sec/uefi-vars-secure.fd || { journalctl -u paritas-vm-sec -n 20 --no-pager; false; }'
+check "the TPM ends with it, and is there again" on 'paritas vm force-off sec > /dev/null; for i in $(seq 1 10); do pgrep -f "^/usr/bin/swtpm" > /dev/null || break; sleep 1; done; ! pgrep -f "^/usr/bin/swtpm" && paritas vm start sec > /dev/null && pgrep -f "^/usr/bin/swtpm" > /dev/null && paritas vm force-off sec > /dev/null && paritas vm remove sec --delete-disk > /dev/null && ! test -e /mnt/disk1/vms/sec'
 check "one with UEFI starts too" on 'paritas vm create uefi --disk 1 --memory 128 --cpus 1 --network none > /dev/null && paritas vm start uefi && paritas vm force-off uefi && paritas vm remove uefi --delete-disk > /dev/null'
 # The disc for Windows is 837 MiB, and the test has no internet: a small
 # file in its place.
@@ -699,8 +757,14 @@ check "plain HTTP is sent to HTTPS" eval "curl -s -o /dev/null -w '%{http_code} 
 check "the page asks for the first password" eval "web /api/session | grep -q '\"password_set\":false'"
 # Set up from the web page, as an administrator would: the first password,
 # then the array.
-check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q '\"logged_in\":true'"
-check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\"}' | grep -q 'already set'"
+check "the setup code is on the stick" on 'for i in $(seq 1 20); do test -s /boot/config/paritas/web-password.code && break; sleep 1; done; test $(wc -m < /boot/config/paritas/web-password.code) = 10'
+setup_code=$(on 'cat /boot/config/paritas/web-password.code')
+on_screen() { for i in $(seq 1 20); do grep -q "^ *$setup_code" $work/serial.log && return 0; sleep 1; done; return 1; }
+check "and on the server's own screen" on_screen
+check "the first password is not chosen without it" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\",\"code\":\"ABCD-EFGH\"}' | grep -q 'not the code' && web /api/session | grep -q '\"password_set\":false'"
+check "the first web password is chosen on the page" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\",\"code\":\"$setup_code\"}' | grep -q '\"logged_in\":true'"
+check "then the code is gone, from the stick and the screen" on 'test ! -e /boot/config/paritas/web-password.code && for i in $(seq 1 20); do test ! -e /etc/issue.d/paritas-setup.issue && exit 0; sleep 1; done; exit 1'
+check "and only once" eval "web /api/setup -H 'Content-Type: application/json' -d '{\"password\":\"other pass 2\",\"code\":\"$setup_code\"}' | grep -q 'already set'"
 check "log in to the web page" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' > $work/login.json && grep -q csrf $work/login.json"
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 check "no array yet: the web page says so" eval "web /api/status -b $work/cookies | grep -q '\"running\":false'"
@@ -828,6 +892,33 @@ check "with its programs in the container" on 'p=$(pgrep -f "^/usr/bin/sleep 777
 webpost /api/console/close "{\"id\":\"$inside\"}" > /dev/null
 check "closing it ends them, and the container goes on" on 'for i in $(seq 1 20); do pgrep -f "^/usr/bin/sleep 777" > /dev/null || break; sleep 1; done; ! pgrep -f "^/usr/bin/sleep 777" && ! grep -lz "^PARITAS_CONSOLE=[0-9a-f-]*$" /proc/[0-9]*/environ 2> /dev/null | grep -q . && docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx running'
 check "a container that does not run has none" eval "webpost /api/console/open '{\"cols\":80,\"rows\":24,\"container\":\"nobody\"}' | grep -q error"
+
+# Newer images: a registry here, which the server reaches as its own.
+python3 "$(dirname "$0")/registry.py" > $work/registry.port &
+others+=($!)
+for i in $(seq 1 20); do [ -s $work/registry.port ] && break; sleep 0.3; done
+ssh -q -N -i $work/key -p $ssh_port -o UserKnownHostsFile=$work/known_hosts -o BatchMode=yes \
+  -R 127.0.0.1:5000:127.0.0.1:$(cat $work/registry.port) root@127.0.0.1 &
+others+=($!)
+check "an image is pushed to a registry" on 'docker tag paritas-test:1 127.0.0.1:5000/app:1; for i in $(seq 1 20); do docker push -q 127.0.0.1:5000/app:1 > /tmp/push 2>&1 && exit 0; sleep 1; done; cat /tmp/push; exit 1'
+cat > $work/app.yaml <<'EOF'
+services:
+  app:
+    image: 127.0.0.1:5000/app:1
+    command: ["/usr/bin/bash", "-c", "echo \"it says $${GREETING}\"; exec /usr/bin/sleep infinity"]
+    environment:
+      GREETING: ${GREETING}
+EOF
+on 'cat > /tmp/app.yaml; echo "GREETING=not for the page" > /tmp/app.env' < $work/app.yaml
+check "a project has its variables beside its Compose file" on 'paritas compose set app /tmp/app.yaml --env /tmp/app.env > /dev/null; for i in $(seq 1 60); do paritas compose logs app 2> /dev/null | grep -q "it says not for the page" && break; sleep 1; done; paritas compose logs app | grep -q "it says not for the page" && test "$(ls -A /boot/config/paritas/compose/app | sort | xargs)" = ".env compose.yaml" && ! paritas compose show app | grep -q "not for" || { ls -A /boot/config/paritas/compose/app; paritas compose list; false; }'
+named() { web /api/docker -b $work/cookies > $work/docker.json; grep -q '"variables":\["GREETING"\]' $work/docker.json && ! grep -q 'not for the page' $work/docker.json && web '/api/docker/env?name=app' -b $work/cookies | grep -q 'not for the page'; }
+check "the web page names them, and gives them only when asked" named
+check "there is no newer image yet" on 'paritas docker updates > /tmp/updates 2>&1; grep -q "^no newer images$" /tmp/updates || { cat /tmp/updates; false; }'
+check "a newer one is pushed" on 'c=$(docker create paritas-test:1 /usr/bin/bash) && docker commit -m newer $c 127.0.0.1:5000/app:1 > /dev/null && docker rm $c > /dev/null && docker push -q 127.0.0.1:5000/app:1 > /dev/null'
+check "it is found, while the container is of the old one" on 'paritas docker updates > /tmp/updates 2>&1; paritas compose list > /tmp/list; grep -q "^1 image has a newer one" /tmp/updates && grep -q "^  127.0.0.1:5000/app:1$" /tmp/updates && grep -q "^app: .*newer images are there" /tmp/list && ! grep -q "^sleeper: .*newer" /tmp/list || { cat /tmp/updates /tmp/list; false; }'
+check "the server tells of it by itself, once" on 'for i in $(seq 1 90); do paritas notify list | grep -q "A container has a newer image" && break; sleep 1; done; test $(paritas notify list | grep -c "A container has a newer image") = 1'
+check "an update uses it, and then it is not newer any more" on 'paritas compose update app > /dev/null; for i in $(seq 1 60); do paritas compose list | grep -q "^app: 1 of 1 container(s) running$" && exit 0; sleep 1; done; paritas compose list; exit 1'
+check "the project goes, with its variables" on 'paritas compose remove app > /dev/null; docker image rm -f 127.0.0.1:5000/app:1 > /dev/null; paritas docker prune > /dev/null; ! test -e /boot/config/paritas/compose/app'
 
 echo "== packages"
 check "iperf3 is offered, and not in the image" on 'paritas package list | grep -q "^iperf3 .*not installed" && ! command -v iperf3 > /dev/null'

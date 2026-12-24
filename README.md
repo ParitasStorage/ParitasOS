@@ -14,12 +14,19 @@ page, and runs Docker containers and virtual machines. If you know Unraid, you
 will feel at home; Paritas is free software (GPL-3.0), with no license to buy
 and no account to make.
 
+[Live demo](https://paritasstorage.github.io/ParitasOS/) ·
 [Get started](#getting-started) ·
 [Test the beta](#beta-testers-wanted) ·
 [What has been tested](#what-has-been-tested) ·
 [Questions](#questions) ·
 [Roadmap](docs/roadmap.md) ·
 [User guide](docs/wiki/Home.md)
+
+![A look around the web page: the dashboard with the disks drawn in their server, the array, the shares, apps to install and virtual machines](docs/wiki/images/tour.webp)
+
+*The web page, with a made-up server. **[Look around in the live
+demo](https://paritasstorage.github.io/ParitasOS/)**: nothing to install, and nothing in it can
+break.*
 
 ## What It Does
 
@@ -67,14 +74,14 @@ A security problem is reported [privately](SECURITY.md) instead.
 
 Every change passes all of this before it is kept:
 
-- **About 380 checks on a started system.** The image that is released starts in a virtual
+- **Over 400 checks on a started system.** The image that is released starts in a virtual
   machine with USB disks, more than ten times over, and is used through its web page, command
   line and network: arrays made, disks pulled and replaced, crashes, settings restored to a new
   USB drive, updates that fail and go back, containers, virtual machines, file transfers.
-- **Over 400 tests of the programs themselves**, among them the parity engine's: written to
+- **Over 450 tests of the programs themselves**, among them the parity engine's: written to
   while disks fail, return, cannot be read or stop answering, and cut off at the worst moments,
   with parity worked out again by separate code and compared.
-- **31 tests of the web page** in a real browser.
+- **45 tests of the web page** in a real browser.
 
 On real hardware, a ZimaBoard (a small Intel board) with USB drives and its built-in eMMC:
 

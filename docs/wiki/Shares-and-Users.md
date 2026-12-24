@@ -21,6 +21,8 @@ A **recycle bin** (**Edit…**, under *Network*) keeps what is deleted over the 
 choose. It is worth turning on for every share that people work in. It does not keep what is
 overwritten, and is no backup.
 
+![Opening a share's recycle bin from the Shares page, ticking what is in it, and Put Back](images/recycle-bin.webp)
+
 A share is renamed in **Edit…** too. Whoever uses it opens it by its new name.
 
 **Count sizes** tells how much each share holds, and on which disks. It looks at every folder, so it

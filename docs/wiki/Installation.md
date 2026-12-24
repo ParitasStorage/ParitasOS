@@ -55,8 +55,14 @@ reads the drive back after writing it.
    same network, or `https://<name>.local` if you gave it a name.
 
 **Your browser warns about the certificate.** That is expected: the server made
-it itself, as your router's page would. Choose to go on. The server's own
-screen shows its fingerprint, if you want to compare it.
+it itself, as your router's page would. Choose to go on. To compare its
+fingerprint first, log in as `root` on the server's own screen and run
+`paritas certificate show`. You can also [use a certificate of your
+own](First-Setup.md#a-certificate-of-your-own) later.
+
+**The page asks for a setup code?** Then the drive was made without a password:
+from the image file, or with another program. The code is on the server's own
+screen, and in `config/paritas/web-password.code` on the drive.
 
 **The page does not open?** The server's screen shows its addresses: try
 `https://` and one of those. More in [Troubleshooting](Troubleshooting.md).

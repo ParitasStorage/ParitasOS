@@ -16,6 +16,10 @@ when working in `runtime/`, follow `runtime/AGENTS.md` too.
 - `tools/release/`: publishing a release (`.github/workflows/release.yml`
   builds, signs and publishes one from a version tag); `tools/deps/`: the dependency
   list.
+- `demo/index.html`: the web page's demo as one file, and `docs/wiki/images/`: the
+  moving pictures. Both are made from the runtime's page, by `tools/demo/` and
+  `tools/pictures/`; never change one by hand, and make them again when the page
+  they show changes.
 - `brand/`: the logos and pictures of all the project's repositories, drawn
   by `brand/make.py`; never change one by hand.
 - `docs/os.md` (the OS guide), `docs/adr/`, `docs/improvements.md`.

@@ -109,9 +109,15 @@ The defaults:
   waits at most 20 seconds for one interface to be up. The console's login
   screen shows the addresses.
 - **Web interface:** `https://<address>/` or `https://paritas.local/`;
-  `http://` is sent to it. The first visit chooses the administrator
-  password (or `paritas web-password` on the console or over SSH); the
-  page shows nothing about the system until you log in. Browsers such as Edge and Chrome do not open
+  `http://` is sent to it. Paritas Installer sets the administrator password as
+  it makes the stick. Without one, the page asks for the **setup code** to choose it: the
+  console's login screen shows the code
+  (`paritas-setup-code.service`, through `/etc/issue.d`), and it is on the
+  stick, in `config/paritas/web-password.code`, for a server without a
+  screen. It is gone once there is a password. `paritas web-password` on the
+  console or over SSH sets one without it. The
+  page shows nothing about the system until you log in. Your own certificate is used once it is
+  given (*Settings › System*, `paritas certificate`), kept in `config/state/web-own.pem`. Browsers such as Edge and Chrome do not open
   a `.local` name that has only an IPv6 link-local address: cabled straight
   to a computer, use the IPv4 link-local address shown on the console.
 - **Clock:** set by NTP (systemd-timesyncd) when there is internet. A
@@ -167,7 +173,8 @@ interfaces (`docker*`, `br-*`, `veth*`) alone.
 ## Virtual machines
 
 The image has Debian's QEMU (`qemu-system-x86`, `qemu-utils`), with UEFI
-(`ovmf`) and BIOS (`seabios`) firmware for the machines. As with Docker,
+(`ovmf`, also with Secure Boot) and BIOS (`seabios`) firmware for the machines, and `swtpm`, the
+TPM of those that have one. As with Docker,
 `paritas serve` starts those set to once the array is started, and shuts
 them down before stopping it; they are made and run from the web page or
 `paritas vm` (see [the CLI guide](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)).
@@ -177,7 +184,8 @@ and their disks on a data disk, in its `vms` folder.
 Each runs in a transient unit, `paritas-vm-<name>.service`
 (`journalctl -u` has what QEMU said), with a read-only system, only its own
 folder to write to, and one capability, to read disc images whoever owns
-them. The links made for them have names starting with `pvm`, which the
+them. A machine's TPM is a program in the same unit, its memory in the machine's folder
+(`tpm/`). The links made for them have names starting with `pvm`, which the
 wired network's DHCP leaves alone: `pvm0` is the private network's bridge,
 made with the first machine on it by files in `/run/systemd/network`
 (systemd-networkd gives out its addresses); `pvmt…` a machine's link on it, `pvml…` one on the local network
@@ -646,7 +654,7 @@ On the dev VM (Debian 13), as root:
   releases, a server is set up with each, updated to this image, and taken back, with its
   files, shares, users, settings and parity checked each time. The image must
   be signed, with its zip beside it. Needs
-  `qemu-system-x86 ovmf mtools curl smbclient`.
+  `qemu-system-x86 ovmf mtools curl smbclient openssl python3`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on
   a loop device: its refusals, writing a stick from the zip with saved
   settings, updating it from the folder while keeping them, and then boots

@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `61e002ad5fe60525588d2bed19b216dfd08f9ce5`. Its crates are listed in
+at commit `51a9875fa008a5197c4e40d9fb3d13dbfd991ac1`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -155,8 +155,8 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 300 packages from
-190 source packages. **Asked for** marks those named in
+From the image built as 0.1.0: 335 packages from
+214 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
 
@@ -197,6 +197,7 @@ the source package.
 | ethtool | 1:6.14.2-1 | ethtool | 1:6.14.2-1 | yes |
 | fdisk | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 | yes |
 | findutils | 4.10.0-3 | findutils | 4.10.0-3 |  |
+| fio | 3.39-1 | fio | 3.39-1 |  |
 | firmware-amd-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-bnx2x | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | firmware-intel-graphics | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
@@ -208,6 +209,7 @@ the source package.
 | firmware-realtek | 20250410-2 | firmware-nonfree | 20250410-2 | yes |
 | fuse3 | 3.17.2-3 | fuse3 | 3.17.2-3 |  |
 | gcc-14-base | 14.2.0-19 | gcc-14 | 14.2.0-19 |  |
+| gddrescue | 1.29-1 | gddrescue | 1.29-1 |  |
 | gettext-base | 0.23.1-2 | gettext | 0.23.1-2 |  |
 | grep | 3.11-4 | grep | 3.11-4 |  |
 | grub2-common | 2.12-9+deb13u4 | grub2 | 2.12-9+deb13u4 |  |
@@ -248,6 +250,8 @@ the source package.
 | libavahi-common-data | 0.8-16 | avahi | 0.8-16 |  |
 | libavahi-core7 | 0.8-16 | avahi | 0.8-16 |  |
 | libblkid1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
+| libboost-iostreams1.83.0 | 1.83.0-4.2 | boost1.83 | 1.83.0-4.2 |  |
+| libboost-thread1.83.0 | 1.83.0-4.2 | boost1.83 | 1.83.0-4.2 |  |
 | libbpf1 | 1:1.5.0-3 | libbpf | 1.5.0-3 |  |
 | libbrlapi0.8 | 6.7-3.1+deb13u5 | brltty | 6.7-3.1+deb13u5 |  |
 | libbrotli1 | 1.1.0-2+deb13u1 | brotli | 1.1.0-2+deb13u1 |  |
@@ -263,6 +267,7 @@ the source package.
 | libcbor0.10 | 0.10.2-2 | libcbor | 0.10.2-2 |  |
 | libcom-err2 | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 |  |
 | libcrypt1 | 1:4.4.38-1 | libxcrypt | 1:4.4.38-1 |  |
+| libcryptsetup12 | 2:2.7.5-2 | cryptsetup | 2:2.7.5-2 |  |
 | libcups2t64 | 2.4.10-3+deb13u2 | cups | 2.4.10-3+deb13u2 |  |
 | libdaemon0 | 0.14-7.1+b3 | libdaemon | 0.14-7.1 |  |
 | libdaxctl1 | 81-1 | ndctl | 81-1 |  |
@@ -282,12 +287,19 @@ the source package.
 | libfdt1 | 1.7.2-2+b1 | device-tree-compiler | 1.7.2-2 |  |
 | libffi8 | 3.4.8-2 | libffi | 3.4.8-2 |  |
 | libfido2-1 | 1.15.0-1+b1 | libfido2 | 1.15.0-1 |  |
+| libfmt10 | 10.1.1+ds1-4 | fmtlib | 10.1.1+ds1-4 |  |
 | libfreetype6 | 2.13.3+dfsg-1+deb13u2 | freetype | 2.13.3+dfsg-1+deb13u2 |  |
 | libfuse3-4 | 3.17.2-3 | fuse3 | 3.17.2-3 |  |
 | libgcc-s1 | 14.2.0-19 | gcc-14 | 14.2.0-19 |  |
+| libgcrypt20 | 1.11.0-7+deb13u1 | libgcrypt20 | 1.11.0-7+deb13u1 |  |
+| libgfapi0 | 11.1-6 | glusterfs | 11.1-6 |  |
+| libgfrpc0 | 11.1-6 | glusterfs | 11.1-6 |  |
+| libgfxdr0 | 11.1-6 | glusterfs | 11.1-6 |  |
 | libglib2.0-0t64 | 2.84.4-3~deb13u5 | glib2.0 | 2.84.4-3~deb13u5 |  |
+| libglusterfs0 | 11.1-6 | glusterfs | 11.1-6 |  |
 | libgmp10 | 2:6.3.0+dfsg-3 | gmp | 2:6.3.0+dfsg-3 |  |
 | libgnutls30t64 | 3.8.9-3+deb13u4 | gnutls28 | 3.8.9-3+deb13u4 |  |
+| libgpg-error0 | 1.51-4 | libgpg-error | 1.51-4 |  |
 | libgssapi-krb5-2 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
 | libhogweed6t64 | 3.10.1-1 | nettle | 3.10.1-1 |  |
 | libibverbs1 | 56.1-1 | rdma-core | 56.1-1 |  |
@@ -298,7 +310,9 @@ the source package.
 | libip6tc2 | 1.8.11-2 | iptables | 1.8.11-2 |  |
 | libiperf0 | 3.18-2+deb13u2 | iperf3 | 3.18-2+deb13u2 |  |
 | libjansson4 | 2.14-2+b3 | jansson | 2.14-2 |  |
+| libjemalloc2 | 5.3.0-3 | jemalloc | 5.3.0-3 |  |
 | libjpeg62-turbo | 1:2.1.5-4 | libjpeg-turbo | 1:2.1.5-4 |  |
+| libjson-c5 | 0.18+ds-1 | json-c | 0.18+ds-1 |  |
 | libk5crypto3 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
 | libkeyutils1 | 1.6.3-6 | keyutils | 1.6.3-6 |  |
 | libklibc | 2.0.14-1 | klibc | 2.0.14-1 |  |
@@ -309,18 +323,21 @@ the source package.
 | libldap2 | 2.6.10+dfsg-1 | openldap | 2.6.10+dfsg-1 |  |
 | libldb2 | 2:2.11.0+samba4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
 | liblmdb0 | 0.9.31-1+b2 | lmdb | 0.9.31-1 |  |
+| libltdl7 | 2.5.4-4 | libtool | 2.5.4-4 |  |
 | liblz4-1 | 1.10.0-4 | lz4 | 1.10.0-4 |  |
 | liblzma5 | 5.8.1-1+deb13u2 | xz-utils | 5.8.1-1+deb13u2 |  |
 | liblzo2-2 | 2.10-3+b1 | lzo2 | 2.10-3 |  |
 | libmd0 | 1.1.0-2+b1 | libmd | 1.1.0-2 |  |
 | libmnl0 | 1.0.5-3 | libmnl | 1.0.5-3 |  |
 | libmount1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
+| libnbd0 | 1.22.2-1+b1 | libnbd | 1.22.2-1 |  |
 | libncurses6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | libncursesw6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | libndctl6 | 81-1 | ndctl | 81-1 |  |
 | libnetfilter-conntrack3 | 1.1.0-1 | libnetfilter-conntrack | 1.1.0-1 |  |
 | libnettle8t64 | 3.10.1-1 | nettle | 3.10.1-1 |  |
 | libnfnetlink0 | 1.0.2-3 | libnfnetlink | 1.0.2-3 |  |
+| libnfs14 | 5.0.2-1+deb13u1 | libnfs | 5.0.2-1+deb13u1 |  |
 | libnfsidmap1 | 1:2.8.3-1 | nfs-utils | 1:2.8.3-1 |  |
 | libnftnl11 | 1.2.9-1 | libnftnl | 1.2.9-1 |  |
 | libnl-3-200 | 3.7.0-2 | libnl3 | 3.7.0-2 |  |
@@ -328,7 +345,10 @@ the source package.
 | libnl-route-3-200 | 3.7.0-2 | libnl3 | 3.7.0-2 |  |
 | libnspr4 | 2:4.36-1 | nspr | 2:4.36-1 |  |
 | libnss3 | 2:3.110-1+deb13u5 | nss | 2:3.110-1+deb13u5 |  |
+| libntfs-3g89t64 | 1:2022.10.3-5+deb13u3 | ntfs-3g | 1:2022.10.3-5+deb13u3 |  |
 | libnuma1 | 2.0.19-1 | numactl | 2.0.19-1 |  |
+| libnutscan2 | 2.8.1-5+deb13u1 | nut | 2.8.1-5+deb13u1 |  |
+| libnvme1t64 | 1.13-2 | libnvme | 1.13-2 |  |
 | libp11-kit0 | 0.25.5-3 | p11-kit | 0.25.5-3 |  |
 | libpam0g | 1.7.0-5 | pam | 1.7.0-5 |  |
 | libpam-modules | 1.7.0-5 | pam | 1.7.0-5 |  |
@@ -345,6 +365,8 @@ the source package.
 | libpython3.13-minimal | 3.13.5-2+deb13u5 | python3.13 | 3.13.5-2+deb13u5 |  |
 | libpython3.13-stdlib | 3.13.5-2+deb13u5 | python3.13 | 3.13.5-2+deb13u5 |  |
 | libpython3-stdlib | 3.13.5-1 | python3-defaults | 3.13.5-1 |  |
+| librados2 | 18.2.7+ds-1+deb13u1 | ceph | 18.2.7+ds-1+deb13u1 |  |
+| librbd1 | 18.2.7+ds-1+deb13u1 | ceph | 18.2.7+ds-1+deb13u1 |  |
 | librdmacm1t64 | 56.1-1 | rdma-core | 56.1-1 |  |
 | libreadline8t64 | 8.2-6 | readline | 8.2-6 |  |
 | libreiserfscore0t64 | 1:3.6.27-9 | reiserfsprogs | 1:3.6.27-9 |  |
@@ -373,8 +395,10 @@ the source package.
 | libtinfo6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | libtirpc3t64 | 1.3.6+ds-1 | libtirpc | 1.3.6+ds-1 |  |
 | libtirpc-common | 1.3.6+ds-1 | libtirpc | 1.3.6+ds-1 |  |
+| libtpms0 | 0.9.2-3.2 | libtpms | 0.9.2-3.2 |  |
 | libudev1 | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 |  |
 | libunistring5 | 1.3-2 | libunistring | 1.3-2 |  |
+| libupsclient6t64 | 2.8.1-5+deb13u1 | nut | 2.8.1-5+deb13u1 |  |
 | liburcu8t64 | 0.15.2-2 | liburcu | 0.15.2-2 |  |
 | liburing2 | 2.9-1 | liburing | 2.9-1 |  |
 | libusb-1.0-0 | 2:1.0.28-1 | libusb-1.0 | 2:1.0.28-1 |  |
@@ -402,11 +426,16 @@ the source package.
 | mokutil | 0.7.2-1 | mokutil | 0.7.2-1 |  |
 | mount | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | nano | 8.4-1+deb13u1 | nano | 8.4-1+deb13u1 | yes |
+| ncdu | 1.22-1 | ncdu | 1.22-1 |  |
 | ncurses-base | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | ncurses-bin | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
 | netbase | 6.5 | netbase | 6.5 |  |
 | nfs-common | 1:2.8.3-1 | nfs-utils | 1:2.8.3-1 |  |
 | nfs-kernel-server | 1:2.8.3-1 | nfs-utils | 1:2.8.3-1 | yes |
+| ntfs-3g | 1:2022.10.3-5+deb13u3 | ntfs-3g | 1:2022.10.3-5+deb13u3 |  |
+| nut-client | 2.8.1-5+deb13u1 | nut | 2.8.1-5+deb13u1 |  |
+| nut-server | 2.8.1-5+deb13u1 | nut | 2.8.1-5+deb13u1 |  |
+| nvme-cli | 2.13-2 | nvme-cli | 2.13-2 |  |
 | openssh-client | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 |  |
 | openssh-server | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 | yes |
 | openssh-sftp-server | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 |  |
@@ -427,6 +456,7 @@ the source package.
 | qemu-system-data | 1:10.0.13+ds-0+deb13u1 | qemu | 1:10.0.13+ds-0+deb13u1 |  |
 | qemu-system-x86 | 1:10.0.13+ds-0+deb13u1 | qemu | 1:10.0.13+ds-0+deb13u1 | yes |
 | qemu-utils | 1:10.0.13+ds-0+deb13u1 | qemu | 1:10.0.13+ds-0+deb13u1 | yes |
+| rclone | 1.60.1+dfsg-4 | rclone | 1.60.1+dfsg-4 |  |
 | readline-common | 8.2-6 | readline | 8.2-6 |  |
 | rpcbind | 1.2.7-1 | rpcbind | 1.2.7-1 |  |
 | runc | 1.1.15+ds1-2+b4 | runc | 1.1.15+ds1-2 |  |
@@ -444,18 +474,23 @@ the source package.
 | shim-unsigned | 16.1-2~deb13u1 | shim | 16.1-2~deb13u1 |  |
 | smartmontools | 7.4-3 | smartmontools | 7.4-3 | yes |
 | sqv | 1.3.0-3+b2 | rust-sequoia-sqv | 1.3.0-3 |  |
+| swtpm | 0.7.1-1.5 | swtpm | 0.7.1-1.5 | yes |
+| swtpm-libs | 0.7.1-1.5 | swtpm | 0.7.1-1.5 |  |
 | systemd | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 |  |
 | systemd-resolved | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | systemd-sysv | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | systemd-timesyncd | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | sysvinit-utils | 3.14-4 | sysvinit | 3.14-4 |  |
 | tar | 1.35+dfsg-3.1 | tar | 1.35+dfsg-3.1 |  |
+| testdisk | 7.2-0.1 | testdisk | 7.2-0.1 |  |
 | tini | 0.19.0-3+b8 | tini | 0.19.0-3 |  |
+| tmux | 3.5a-3 | tmux | 3.5a-3 |  |
 | tzdata | 2026f-0+deb13u1 | tzdata | 2026f-0+deb13u1 | yes |
 | ucf | 3.0052 | ucf | 3.0052 |  |
 | udev | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | usbutils | 1:018-2 | usbutils | 1:018-2 | yes |
 | util-linux | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 | yes |
+| uuid-runtime | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | wireless-regdb | 2026.09.03-1~deb13u1 | wireless-regdb | 2026.09.03-1~deb13u1 | yes |
 | xfsprogs | 6.13.0-2+deb13u1 | xfsprogs | 6.13.0-2+deb13u1 | yes |
 | zlib1g | 1:1.3.dfsg+really1.3.1-1+deb13u1 | zlib | 1:1.3.dfsg+really1.3.1-1+deb13u1 |  |

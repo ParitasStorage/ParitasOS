@@ -11,7 +11,9 @@ can also be edited here by hand, with the server off.
 
   paritas/          Paritas settings: shares (shares.json), web password,
                     where notifications are sent (notify.json, with the
-                    mail password and push tokens)
+                    mail password and push tokens). While no web password
+                    is set, web-password.code has the code the web page
+                    asks for to choose one (also on the server's screen)
   state/            the web interface's HTTPS certificate and key, the
                     notifications kept (notifications.json), and each
                     disk's health history (health/, one file per disk)

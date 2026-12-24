@@ -1,0 +1,13 @@
+# While no web password is set, the page asks for a code that only someone at
+# the server can read: paritas-web keeps it on the stick, and the console's
+# login screen shows it.
+[Unit]
+Description=The setup code on the console
+After=paritas-flash.service paritas-setup-code.path
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/paritas/show-setup-code
+
+[Install]
+WantedBy=multi-user.target

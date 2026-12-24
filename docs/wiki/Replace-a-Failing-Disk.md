@@ -30,6 +30,8 @@ parity if you want all of it used.
 3. Put the new disk in, and choose **Look for new disks**.
 4. Choose the new disk, and **Replace and rebuild**.
 
+![Replace beside the missing disk: the new disk is chosen, erasing it confirmed, and the rebuild begins](images/replace-disk.webp)
+
 The shares stay available while it is rebuilt. It takes as long as reading the
 whole disk: roughly two hours for each terabyte or less. A notification tells
 you when it is done.
