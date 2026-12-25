@@ -76,11 +76,11 @@ A security problem is reported [privately](SECURITY.md) instead.
 
 Every change passes all of this before it is kept:
 
-- **Over 500 checks on a started system.** The image that is released starts in a virtual
+- **Over 590 checks on a started system.** The image that is released starts in a virtual
   machine with USB disks, more than ten times over, and is used through its web page, command
   line and network: arrays made, disks pulled and replaced, crashes, settings restored to a new
   USB drive, updates that fail and go back, containers, virtual machines, file transfers.
-- **Over 450 tests of the programs themselves**, among them the parity engine's: written to
+- **Over 500 tests of the programs themselves**, among them the parity engine's: written to
   while disks fail, return, cannot be read or stop answering, and cut off at the worst moments,
   with parity worked out again by separate code and compared.
 - **64 tests of the web page** in a real browser.
@@ -93,8 +93,10 @@ On real hardware, a ZimaBoard (a small Intel board) with USB drives and its buil
 - A USB hub failing with several of the array's disks on it, disks unplugged and put back.
 - A disk taken out of the array while it was in use, and one changed for a larger one.
 - A 1 TB USB hard disk as parity and as the cache, which spins down when idle.
-- Updates from one version to the next, and starting from a new USB drive.
-- Paritas Installer writing USB drives on Windows.
+- Updates from one version to the next, and starting from a new USB drive. The update to 0.9.9 came over the
+  internet; 923 files compared after it were the same.
+- Paritas Installer writing USB drives on Windows, with an earlier build. The one to download now, 0.1.0-rc.2, was
+  started there, and has not written a drive yet.
 
 **Not tested yet**, beyond simulation: everything under *Most wanted* above. No one outside the
 project has reviewed the parity engine. Both are what the beta is for.
@@ -255,8 +257,8 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 ## Roadmap
 
 The larger things to come, those that keep files safe first. The whole plan,
-release by release, is in [docs/roadmap.md](docs/roadmap.md). Next are 0.9.9, the beta, and
-1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
+release by release, is in [docs/roadmap.md](docs/roadmap.md). 0.9.9, the beta, is out since
+2026-12-25. Next is 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot

@@ -51,7 +51,7 @@ A Mac can keep its backups here. Make a **private** share for it, choose who may
 backups. On the Mac, open **System Settings › General › Time Machine**, choose the share, and sign in
 as that user.
 
-This has not been tried with many versions of macOS yet. After the first backup, open it on the
+This has not been tried with a real Mac yet. After the first backup, open it on the
 Mac and restore a file, to be sure that it works for you.
 
 ## Tips
