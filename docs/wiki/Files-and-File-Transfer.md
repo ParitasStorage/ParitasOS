@@ -53,6 +53,8 @@ at that time, the copy is made once it is back. Only what is new or changed is c
   sent on. It holds password hashes and keys, so keep it where only you can read it.
 - The password for the other computer is kept on the boot drive for this, readable by root only.
   With **Make a Key**, none is needed.
+- The copy there is *not encrypted*, and has one version of each file. For a friend's Paritas server,
+  [Mirror Backup](Mirror-Backup.md) is being built.
 
 ## Move from an old NAS
 

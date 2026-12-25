@@ -13,5 +13,6 @@ gone afterwards. **Tools › Packages** has a choice of tools that stay, tried w
 | GNU ddrescue | Copy what can be read from a failing disk. |
 | TestDisk and PhotoRec | Find lost partitions and deleted files. |
 | Tailscale, rclone, NUT, lego | Installed by *Remote Access*, *File Transfer*, *UPS* and *Certificate* when needed. |
+| restic | Installed by [Mirror Backup](Mirror-Backup.md) when needed. |
 
 Use them in **Tools › Console**. Everything else runs best in [Docker](Docker.md).

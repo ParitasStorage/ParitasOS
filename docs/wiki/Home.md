@@ -34,6 +34,7 @@ drive, give it disks of any size, and manage everything from a web page.
 | check that all is well | [Parity Checks and Disk Health](Parity-Checks-and-Disk-Health.md) |
 | share a folder with my family | [Shares and Users](Shares-and-Users.md) |
 | get back what was deleted or overwritten | [Snapshots](Snapshots.md) |
+| keep a copy at a friend's, or in another place | [Mirror Backup](Mirror-Backup.md) |
 | copy files from my old NAS | [Files and File Transfer](Files-and-File-Transfer.md) |
 | reach my files from away | [Remote Access](Remote-Access.md) |
 | install an app, such as Jellyfin or Immich | [Docker](Docker.md) |

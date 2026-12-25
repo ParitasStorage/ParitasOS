@@ -42,7 +42,9 @@ for files, and any one of the four may fail.
 
 **Parity is not a backup.** Delete a file, and parity is updated with it: the
 file is gone. The same goes for ransomware, a mistake, theft, fire and a power
-surge. Keep another copy of what you cannot replace, best in another place.
+surge. Keep another copy of what you cannot replace, best in another place: by a
+[scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself) or, once it is finished,
+[Mirror Backup](Mirror-Backup.md). [Snapshots](Snapshots.md) undo a mistake, and are no backup either.
 
 ## The words on the page
 

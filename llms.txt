@@ -6,7 +6,8 @@ Key facts:
 
 - Not RAID and not ZFS: every file lies whole on one data disk, and each data disk has its own XFS, Btrfs or ext4 filesystem, readable on any Linux computer. If more disks fail than parity covers, only the files on those disks are lost.
 - A parity disk must be at least as large as the largest data disk. Disks can be added, replaced, taken out and changed for larger ones while the array stays protected.
-- Minimum: a 64-bit Intel or AMD processor with 2 cores and UEFI, 4 GB of memory, a USB drive of 8 GB, two disks, and a wired network. Recommended: 4 cores, 8 GB of memory (16 GB or more with virtual machines), a USB drive of 16 to 32 GB, three or more disks on SATA, SAS or NVMe, an SSD as a cache, and 1 Gbit/s. ARM, Wi-Fi and PCs without UEFI are not supported.
+- Minimum: a 64-bit Intel or AMD processor with 2 cores and UEFI, 4 GB of memory, a USB drive of 8 GB, two disks (one, without protection, until a parity disk is added), and a wired network. Recommended: 4 cores, 8 GB of memory (16 GB or more with virtual machines), a USB drive of 16 to 32 GB, three or more disks on SATA, SAS or NVMe, an SSD as a cache, and 1 Gbit/s. ARM, Wi-Fi and PCs without UEFI are not supported.
+- Snapshots of shares, also as *Previous Versions* in Windows; files that were damaged silently are repaired from parity.
 - Shares over SMB and NFS, Time Machine among them; an SSD cache, on two disks if wanted; file transfers to other computers on a schedule; Tailscale for remote access; notifications by email and push; UPS support through NUT; file checksums against silent damage.
 - Installed with Paritas Installer, a program for Windows, macOS and Linux that writes the USB drive.
 - Independent project, not affiliated with Lime Technology (Unraid).

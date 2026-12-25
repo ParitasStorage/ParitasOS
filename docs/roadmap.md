@@ -199,6 +199,11 @@ Nothing new: what the beta shows to be wrong, put right.
 
 It comes after snapshots, as a mirror is made from one.
 
+**Begun, on the branch `development`:** a server takes in the encrypted copies of others, by `paritas mirror
+receive`: each server has a login and a folder of its own, and can add copies, not change or remove them. The
+sending side, the web page, restoring and removing old versions are still to be done. How it will be used is in
+[the guide](wiki/Mirror-Backup.md), and why it is restic in the runtime's `docs/adr/0006-mirror-backup.md`.
+
 ## 1.3.0: Who May Do What
 
 | What | Entry | Size |

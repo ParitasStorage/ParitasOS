@@ -32,8 +32,8 @@ break.*
 
 | | |
 | --- | --- |
-| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Add a disk, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
-| **Looking after files** | Scheduled parity checks that name the files at a mismatch, checksums that find silent damage and repair from parity, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
+| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Begin with one disk, and add parity later. Add a disk while the shares are in use, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
+| **Looking after files** | Snapshots of shares, also as *Previous Versions* in Windows. Scheduled parity checks that name the files at a mismatch, checksums that find silent damage and repair from parity, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
 | **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
 | **Apps** | Docker, with Compose stacks, 31 ready-made ones to choose from, and registries of your own. Virtual machines (KVM), one with Home Assistant ready made, with their screen in the browser, and USB and PCI devices passed through. |
 | **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |
@@ -222,6 +222,9 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
   in files nobody opens, while parity can still mend them. A scheduled check
   only reports. If it finds that parity disagrees with the data, look for the
   cause first (memory, a cable, a disk) and repair parity after that.
+- **Turn on snapshots** for what people work in (*Shares › Edit…*). They bring back what was deleted,
+  overwritten or encrypted by ransomware, which parity does not. They are on the same disks, so they are
+  no backup.
 - **Remember what waits on the cache.** Parity does not protect it: on one disk, new
   files have no second copy until the mover has run, and shares kept on the
   cache never do. Give it two disks that mirror each other, or do not use it
@@ -255,11 +258,10 @@ The larger things to come, those that keep files safe first. The whole plan,
 release by release, is in [docs/roadmap.md](docs/roadmap.md). Next are 0.9.9, the beta, and
 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
 
-- **Share Snapshots**: a share as it was an hour, a day or a week ago, taken
-  by itself as often as you choose, and as many kept as you choose.
-- **Mirror Backup**: shares copied by themselves to another Paritas server,
+- **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
-  read them. Copying to another computer on a schedule is there already (*File
+  read them. A server can take in such copies already, by the command line; sending them is being
+  built. Copying to another computer on a schedule is there (*File
   Transfer*), as is a private network between two homes (*Remote Access*); Mirror
   Backup adds the pairing, the encryption and the versions.
 - **Encrypted array**: disks that give nothing away when sent back or stolen.
