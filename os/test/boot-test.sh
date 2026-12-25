@@ -383,6 +383,15 @@ refused() { own_cert $work/nas.pem | grep -q 'no key in it' && own_cert $work/na
 check "a certificate without its key, or with another's, is refused" refused
 taken() { own_cert $work/nas.pem $work/nas.key | grep -q 'your certificate now, for nas.test, signed by Test CA' && trusted && web /api/certificate -b $work/cookies | grep -q '"own":true'; }
 check "one's own is used at once, and browsers trust it" taken
+# The page itself stands in for a push service at home: it refuses what is sent, but over TLS.
+own_authority() {
+  on 'cat > /tmp/ca.pem' < $work/ca.pem
+  on 'cp /etc/hosts /tmp/hosts; echo "127.0.0.1 nas.test" >> /etc/hosts; paritas notify push add webhook --url https://nas.test/ > /dev/null
+    paritas notify test > /tmp/before 2>&1; paritas notify trust /tmp/ca.pem > /dev/null && paritas notify test > /tmp/after 2>&1; paritas notify show > /tmp/shown
+    paritas notify push remove 1 > /dev/null; paritas notify trust --off > /dev/null; cat /tmp/hosts > /etc/hosts
+    grep -q "not trusted" /tmp/before && ! grep -q "not trusted" /tmp/after && grep -qE "answered 4|refused|not found" /tmp/after || { cat /tmp/before /tmp/after; exit 1; }'
+}
+check "a push service whose certificate is of one's own authority" own_authority
 secret() { on 'test $(stat -c %a /boot/config/state/web-own.pem) = 600' && ! web /api/certificate -b $work/cookies | grep -q PRIVATE; }
 check "it is on the stick, for root only, and the page never gives its key" secret
 again() { on 'systemctl restart paritas-web'; for i in $(seq 1 20); do trusted && return 0; sleep 1; done; return 1; }

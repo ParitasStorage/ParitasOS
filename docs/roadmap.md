@@ -157,6 +157,8 @@ Nothing new: what the beta shows to be wrong, put right.
 - An image written to a disk is read back and compared.
 - A clock set by hand stays right while the server is off.
 - The included stacks use the server's time zone.
+- A registry that is busy for a moment is asked again.
+- Mail and push: a certificate authority of one's own.
 
 ## 1.2.0: A Second Copy
 
@@ -200,8 +202,7 @@ order:
    readings are not kept*, *Notifications that could not be sent are given up after a day*.
 5. **Docker and machines:** live use of resources, Docker's data on the cache or moved with it; OS:
    *Docker and QEMU are in every image*.
-6. *Emptying a disk is a first version*, *Only one fixed address*, *No erasing from Paritas*, *Mail and
-   push TLS trust only the public authorities*.
+6. *Emptying a disk is a first version*, *Only one fixed address*, *No erasing from Paritas*.
 
 ## Later
 
