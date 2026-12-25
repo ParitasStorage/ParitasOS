@@ -17,7 +17,19 @@ Those backups are in the same case as the drive. Have the settings sent to anoth
 Write down which disk is in which slot, too: the serial numbers on **Storage › Array ›
 Assignment**.
 
-## The drive failed, or is about to
+## A new drive while the old one works
+
+USB drives wear out. Make a new one while the old one is fine, or have a second one in a drawer:
+
+1. Put another USB drive in, of 8 GB or more. What is on it will be lost.
+2. Open **Settings › Boot Disk**, and under *A New Boot Drive* choose it and **Make a Copy…**.
+   The server goes on meanwhile.
+3. When it is ready, shut the server down, take the old drive out, and start.
+
+It has the system and every setting. What you change later is only on the drive in use, so make a
+copy again now and then if you keep one in a drawer.
+
+## The drive failed
 
 The array is not affected: the disks know that they belong together.
 
@@ -33,7 +45,6 @@ If you have a backup file, the installer can put it on the new drive instead.
 ## Things to know
 
 - Do not take the drive out while the server runs.
-- Leave no older Paritas drive plugged in. Newer versions start from the right one, but
-  it saves confusion.
+- Leave no second Paritas drive plugged in when the server starts.
 - A new server with your old disks works: move the disks and the USB drive over, and
   start.

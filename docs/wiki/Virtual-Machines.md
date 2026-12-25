@@ -14,6 +14,10 @@ the address it is at. This is the full Home Assistant, with add-ons and its own 
 - Give it 4 GB of memory if you can; 2 GB is the least.
 - A Zigbee or Z-Wave stick: shut the machine down, and choose the stick under **Edit… › USB devices**.
 
+*If its page does not come back after several power cuts:* Home Assistant OS counts starts that were
+cut short, and after some it waits in a rescue mode. Open the machine's screen (**VMs**, then the
+machine), press **Ctrl+D**, and it goes on as before. A [UPS](UPS-and-Power.md) spares you that.
+
 ## Make one yourself
 
 1. Put the installer's `.iso` file into a share.
@@ -36,6 +40,9 @@ Firmware**. Keep the machine's disk and its TPM together: they are in one folder
 
 **Guest tools** make shutting down cleanly work, and show the machine's address:
 its page helps you to install them.
+
+**VMs › Virtual Machines** shows how much of the server's processor and memory each takes now. The memory a
+machine once used it keeps until it is shut down.
 
 ## Give it hardware
 

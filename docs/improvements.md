@@ -33,13 +33,11 @@ information, the repositories made public, releases protected, the live demo, th
   `docs/wiki/images/` are made again when someone thinks of it; `tools/demo/test.mjs` says that the
   demo is out of date, but no workflow runs it. The *Demo* workflow, which puts it on GitHub
   Pages, could make it too: then it need not be kept in the repository at all.
-- **A stick cannot be rewritten from Paritas itself.** The image has no
-  `sfdisk` (Debian's `fdisk` package) or `paritas-usb`, though the system
-  runs from RAM and could rewrite its own stick (as done by hand for the
-  test board on 2026-12-17, with both copied in): a way to move to a
-  larger or new stick, or to fix the partition of one written from the
-  image file, without a second computer.
-
+- **A copy of the stick is as old as the day it was made** (2026-12-25). *Settings › Boot Disk* makes
+  another drive a copy of the one in use, while the server runs. What is changed after that is on the one in
+  use only: a second drive could be left in, and be kept up to date, so that the server starts
+  from it when the first fails. Two with the same name are told apart by the boot loader only as far as
+  the firmware says which one it started, so that has to be made certain first.
 - **The stick grows by rewriting its filesystem** (done 2026-12-21: a
   stick written from the image grows to fill itself at its first start).
   The files are copied to memory and back, not resized in place, so a

@@ -121,7 +121,7 @@ boot() {
   for d in 1 2 3 4 5; do
     case " $* " in *" $d "*) continue ;; esac
     disks+=(-drive if=none,id=d$d,format=raw,file=$work/disk$d.img
-      -device usb-storage,bus=xhci.0,port=$((d < 5 ? d : d + 1)),drive=d$d,serial=DISK$d)
+      -device usb-storage,id=usb$d,bus=xhci.0,port=$((d < 5 ? d : d + 1)),drive=d$d,serial=DISK$d)
   done
   disks+=(-drive if=none,id=d6,format=raw,file=$work/disk6.img
     -device usb-uas,id=uas6,bus=xhci.0,port=7
@@ -167,6 +167,13 @@ time.sleep(0.5)
 m.sendall(sys.argv[2].encode() + b"\n")
 time.sleep(1)
 END
+}
+# Pulls one of the disks 1 to 4 out of its USB port, and plugs it in again.
+pull() { monitor "device_del usb$1"; }
+plug() {
+  # The machine forgot its file with it.
+  monitor "drive_add 0 if=none,id=d$1,format=raw,file=$work/disk$1.img"
+  monitor "device_add usb-storage,id=usb$1,bus=xhci.0,port=$1,drive=d$1,serial=DISK$1"
 }
 # What the machine's processors and timers are doing, when it does not start:
 # its kernel was seen to freeze before init, for no reason found yet.
@@ -316,6 +323,7 @@ echo "== seventh boot: updates"
 boot
 check "the array is served" served
 check "the version running is shown" on 'paritas system update | grep -q "^running "'
+check "scheduled parity checks keep to hours" on 'paritas check --every 45 --hours 1:00-6:00 | grep -q "every 45 days, from 01:00 to 06:00 only" && ! paritas check --hours 6-7 2> /dev/null && paritas check --every 30 > /dev/null && paritas status | grep "^check" | grep -q "from 01:00 to 06:00 only" && grep -q "06:00" /var/lib/paritas/parity-checks.json && paritas check --hours any | grep -q "at any time"'
 check "the disks' self-tests are scheduled" on 'paritas smart schedule --every 60 | grep -q "every 60 days" && ! paritas smart schedule --every 3 2> /dev/null && grep -q 60 /var/lib/paritas/self-tests.json'
 # A release list served here, as GitHub would serve it: a newer version,
 # and a test release newer still.
@@ -392,6 +400,23 @@ own_authority() {
     grep -q "not trusted" /tmp/before && ! grep -q "not trusted" /tmp/after && grep -qE "answered 4|refused|not found" /tmp/after || { cat /tmp/before /tmp/after; exit 1; }'
 }
 check "a push service whose certificate is of one's own authority" own_authority
+# A mail server at home, here: it speaks TLS on one port, and STARTTLS on another.
+( cd $work && openssl ecparam -name prime256v1 -genkey -noout -out mail.key
+  openssl req -new -key mail.key -subj "/CN=mail.test" -out mail.csr
+  openssl x509 -req -in mail.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 10 -extfile <(echo "subjectAltName=DNS:mail.test") -out mail.pem ) > /dev/null 2>&1
+python3 "$(dirname "$0")/mail.py" $work/mail.pem $work/mail.key $work/mail.txt > $work/mail.ports &
+others+=($!)
+for i in $(seq 1 50); do [ -s $work/mail.ports ] && break; sleep 0.1; done
+mailed() { # SECURITY PORT
+  rm -f $work/mail.txt
+  on 'cp /etc/hosts /tmp/hosts; echo "10.0.2.2 mail.test" >> /etc/hosts; paritas notify email --server mail.test --port '$2' --security '$1' --from nas@example.com --to me@example.com > /dev/null
+    paritas notify test > /tmp/before 2>&1; paritas notify trust /tmp/ca.pem > /dev/null && paritas notify test > /tmp/after 2>&1
+    paritas notify email --off > /dev/null; paritas notify trust --off > /dev/null; cat /tmp/hosts > /etc/hosts
+    grep -q "not trusted" /tmp/before && ! grep -q "not trusted" /tmp/after || { cat /tmp/before /tmp/after; exit 1; }' &&
+    test "$(grep -c "^Subject: .*Test notification" $work/mail.txt)" = 1 || { cat $work/mail.txt; false; }
+}
+check "a mail server's too" mailed tls $(cut -d' ' -f1 $work/mail.ports)
+check "also one that begins without TLS" mailed starttls $(cut -d' ' -f2 $work/mail.ports)
 secret() { on 'test $(stat -c %a /boot/config/state/web-own.pem) = 600' && ! web /api/certificate -b $work/cookies | grep -q PRIVATE; }
 check "it is on the stick, for root only, and the page never gives its key" secret
 again() { on 'systemctl restart paritas-web'; for i in $(seq 1 20); do trusted && return 0; sleep 1; done; return 1; }
@@ -524,7 +549,7 @@ damage() {
 damage X
 check "a parity check names the file" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && paritas status | grep -q "damaged: " && break; sleep 2; done; paritas status | grep -A3 "^check"; paritas status | grep -qF "may be damaged: $(cat /run/silent-file)" && ! paritas status | grep -q "not known on"'
 check "and its notification does" on 'for i in $(seq 1 10); do paritas notify list | grep -qF "$(cat /run/silent-file)" && break; sleep 1; done; paritas notify list | grep -qF "$(cat /run/silent-file)"'
-check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
+check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do sleep 2; paritas checksums show | grep -q "^comparing" || break; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
 check "the web page shows both" eval "weblogin && web /api/checksums -b $work/cookies | grep -q 'silent.bin' && web /api/status -b $work/cookies | grep -q 'silent.bin'"
 mended='for i in $(seq 1 60); do paritas checksums show | grep -q "being repaired" || break; sleep 1; done; paritas checksums show'
 check "it is repaired from parity" on 'f=$(cat /run/silent-file); test "$(dd if=$f bs=1 count=1 status=none)" = X && paritas checksums mend $f > /dev/null; '"$mended"'; ! paritas checksums show | grep -q "^damaged: " && test "$(dd if=$f bs=1 count=1 status=none)" = S && paritas notify list | grep -q "it was repaired from parity (4.0 KiB were wrong)" || { paritas notify list | head -5; false; }'
@@ -533,10 +558,10 @@ check "and parity agrees again" on "$agrees"
 # Damaged again, and parity made to agree with that: it cannot give the file back.
 damage X
 on 'paritas check --policy rewrite > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && break; sleep 2; done
-  paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done'
-check "where parity agrees with the damage, nothing is written" on 'f=$(cat /run/silent-file); before=$(sha256sum < $f); paritas checksums mend $f > /dev/null; '"$mended"' | grep -q "not repaired: parity and the other disks do not give its old contents back" && test "$(sha256sum < $f)" = "$before"'
+  paritas checksums start > /dev/null; for i in $(seq 1 90); do sleep 2; paritas checksums show | grep -q "^comparing" || break; done'
+check "where parity agrees with the damage, nothing is written" on 'f=$(cat /run/silent-file); before=$(sha256sum < $f); paritas checksums mend $f > /dev/null; '"$mended"' | grep -q "not repaired: parity and the other disks do not give its old contents back" && test "$(sha256sum < $f)" = "$before" || { paritas checksums show; paritas status | grep -A3 "^check"; dd if=$f bs=1 count=1 status=none; journalctl -u paritas -n 12 --no-pager -o short; false; }'
 damage S
-check "put right by hand, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
+check "put right by hand, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do sleep 2; paritas checksums show | grep -q "^comparing" || break; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
 on 'paritas check --policy rewrite > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && break; sleep 2; done'
 check "and parity agrees once more" on "$agrees"
 
@@ -596,6 +621,23 @@ monitor "block_set_io_throttle d7 0 0 0 0 0 0"
 check "parity is changed for a larger disk, protected all the while" on 'bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 3\.0 GiB  active"'
 check "a data disk too" on 'n=$(paritas status | sed -n "s/^ *disk \([0-9]\) .* active.*/\1/p" | head -1); echo $n > /run/changed-disk; paritas swap disk$n '${big}8-0:0' > /tmp/swapped 2>&1 && bash /run/changed "Disk $n" && paritas status | grep -E "^ *disk $n .* [23]\.[0-9] GiB  active" || { echo "n=$n"; cat /tmp/swapped; paritas status; false; }'
 check "its room is there once the array was started again" on 'rm /run/writing; sleep 1; n=$(cat /run/changed-disk); paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n || break; sleep 1; done; paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n && mountpoint -q /mnt/user/media && break; sleep 1; done; df -h /mnt/disk$n; test $(df --output=size -B1M /mnt/disk$n | tail -1) -gt 2000'
+# That disk is 4 GiB, of which 3 are used, as parity has no more. With parity on
+# one as large, the rest of it can be used too: made ready while the shares are
+# used, also over a crash, and there after the next start.
+truncate -s 4G $work/disk9.img
+wide="if=none,id=d9,format=raw,discard=unmap,detect-zeroes=unmap,file=$work/disk9.img"
+monitor "drive_add 0 $wide"
+monitor "device_add usb-storage,id=big9,bus=spareusb.0,port=3,drive=d9,serial=DISK9"
+more+=(-drive $wide -device usb-storage,bus=spareusb.0,port=3,drive=d9,serial=DISK9)
+check "a data disk cannot grow past parity" on 'n=$(cat /run/changed-disk); paritas grow disk$n 2>&1 | grep -q "as large as the smallest parity disk"; ! paritas grow P 2> /dev/null'
+check "parity is changed for a disk as large as the data disk" on 'for i in $(seq 1 30); do ls /dev/disk/by-id/ | grep -q "DISK9-0:0$" && break; sleep 1; done; paritas swap P '${big}9-0:0' > /dev/null && bash /run/changed "Parity P" && paritas status | grep -E "^ *parity P .* 4\.0 GiB  active"'
+check "and the data disk can use the rest of its own then" on 'paritas notify list | grep -q "can use more of its disk"'
+monitor "block_set_io_throttle d8 0 0 60000000 0 0 0"
+check "it is made ready while the shares are used" on 'n=$(cat /run/changed-disk); paritas grow disk$n | grep -q "being made ready" && ! paritas grow disk$n 2> /dev/null && head -c 3M /dev/urandom > /mnt/user/media/grown.bin && sha256sum /mnt/user/media/grown.bin > /run/grown.sum; for i in $(seq 1 60); do paritas status | grep -Eq "^growing .* [1-9][0-9.]*%, " && exit 0; sleep 0.3; done; paritas status; exit 1'
+check "it goes on after the server was killed" on 'systemctl kill -s KILL paritas; sleep 2; for i in $(seq 1 90); do mountpoint -q /mnt/user/media && paritas status 2> /dev/null | grep -q "^growing" && exit 0; sleep 1; done; paritas status; exit 1'
+monitor "block_set_io_throttle d8 0 0 0 0 0 0"
+check "nothing is larger before the array was started again" on 'n=$(cat /run/changed-disk); for i in $(seq 1 240); do paritas status | grep -q "^growing .*ready to be larger" && break; sleep 0.5; done; paritas status | grep "^growing .*ready to be larger" && test $(blockdev --getsize64 /dev/ublkb$((n - 1))) -lt 3300000000'
+check "its room and its filesystem are there after that" on 'n=$(cat /run/changed-disk); paritas stop > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n || break; sleep 1; done; paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/disk$n && mountpoint -q /mnt/user/media && break; sleep 1; done; df -h /mnt/disk$n; test $(df --output=size -B1M /mnt/disk$n | tail -1) -gt 3500 && paritas notify list | grep -q "Disk $n is larger" && ! paritas status | grep -q "^growing" && sha256sum --quiet -c /run/grown.sum'
 check "the disks they replaced are not called members any more" on 'paritas scan > /tmp/scan; test $(grep -c " array " /tmp/scan) = $(paritas status | grep -cE "^ +(disk|parity) .* active") && ! grep -q "replaced since" /tmp/scan || { cat /tmp/scan; paritas status; false; }'
 check "the files are as they were" on 'sha256sum --quiet -c /run/before.sums'
 check "and parity agrees with all of it" on 'paritas check > /dev/null; for i in $(seq 1 240); do paritas status | grep -q "^check  *last finished just now: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
@@ -641,14 +683,37 @@ check "it is not made unasked" eval "webpost /api/create '{$new}' | grep -q 'no 
 check "agreed to, it is made" eval "webpost /api/create '{$new,\"unprotected\":true}' | grep -q 'nothing protects it'"
 served || fail "the array without parity is not served"
 check "and said to be unprotected" on 'paritas status | grep -q "^health  *Unprotected: there is no parity disk"'
-check "it takes files" on 'paritas format disk1 --yes > /dev/null && paritas format disk2 --yes > /dev/null && paritas share set alone > /dev/null && for i in 1 2 3 4; do head -c 9M /dev/urandom > /mnt/disk$((i % 2 + 1))/alone/$i; done; sync; cd /mnt/user/alone && sha256sum * > /root/alone.sum && test $(wc -l < /root/alone.sum) = 4'
+check "it takes files" on 'paritas format disk1 --yes > /dev/null && paritas format disk2 --yes > /dev/null && paritas share set alone > /dev/null && for i in 1 2 3 4; do head -c 9M /dev/urandom > /mnt/disk$((i % 2 + 1))/alone/$i; done; sync; cd /mnt/user/alone && sha256sum * > /boot/config/alone.sum && sync && test $(wc -l < /boot/config/alone.sum) = 4'
 check "there is nothing to check" on '! paritas check 2> /tmp/out && grep -q "no parity disk" /tmp/out'
-check "after a crash it starts by itself, with its files" eval "on 'echo b > /proc/sysrq-trigger' > /dev/null 2>&1; sleep 5; served && on 'for i in \$(seq 1 30); do mountpoint -q /mnt/user/alone && break; sleep 1; done; cd /mnt/user/alone && sha256sum -c --quiet /root/alone.sum 2> /dev/null || { cd /mnt/user/alone && ls -la && test \$(ls | wc -l) = 4; }'"
+sums='for i in $(seq 1 60); do mountpoint -q /mnt/user/alone && cd /mnt/user/alone && sha256sum -c --quiet /boot/config/alone.sum > /tmp/sums 2>&1 && exit 0; cd /; sleep 2; done; cat /tmp/sums; paritas status; paritas notify list | head -12; exit 1'
+told=$(on 'paritas notify list | grep -ci parity' || true)
+pull 2
+check "a disk is pulled out: its files are away, those of the other are not" on 'for i in $(seq 1 60); do paritas status | grep -q "disk 2 .*missing" && break; sleep 1; done; paritas status | grep -q "^health  *Disk 2 is missing" && ! dd if=/dev/zero of=/mnt/disk2/alone/no bs=4K count=1 conv=fsync 2> /dev/null && head -c 1M /dev/urandom > /mnt/user/alone/meanwhile && test -s /mnt/disk1/alone/meanwhile && rm /mnt/user/alone/meanwhile || { paritas status; false; }'
+plug 2
+check "plugged in again, it is used again, with its files" on "$sums"
+check "and is written to" on 'echo x > /mnt/disk2/alone/again && sync /mnt/disk2/alone/again && rm /mnt/disk2/alone/again && paritas status | grep -q "^health  *Unprotected: there is no parity disk"'
+check "and nothing was said to be protected, or made from parity" on "paritas notify list | grep -i parity | head -5; test \$(paritas notify list | grep -i parity | grep -vc 'has no parity disk') -le $told"
+pull 2
+check "stopped without it, the array waits for it" on 'for i in $(seq 1 60); do paritas status | grep -q "disk 2 .*missing" && break; sleep 1; done; paritas stop > /dev/null; ! paritas start 2> /tmp/out && grep -q "there is no parity disk to stand in for it" /tmp/out || { cat /tmp/out; false; }'
+plug 2
+check "and starts with it there again" on 'for i in $(seq 1 30); do paritas start > /dev/null 2>&1 && break; sleep 1; done; '"$sums"
+# (In the background: a connection cut by the crash may never end.)
+check "after a crash it starts by itself, with its files" eval "on '(sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &'; sleep 6; served && on 'for i in \$(seq 1 30); do mountpoint -q /mnt/user/alone && break; sleep 1; done; cd /mnt/user/alone && sha256sum -c --quiet /boot/config/alone.sum'"
 weblogin; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 check "a data disk is added, and is in use at once" eval "on 'paritas stop > /dev/null'; webpost /api/add '{\"disk\":\"${by}3-0:0\",\"erase\":true}' | grep -q 'nothing protects it until a parity disk is added' && served && on 'paritas status | grep -q \"disk 3 .*active\"'"
 check "a parity disk is added" eval "on 'paritas stop > /dev/null'; webpost /api/add '{\"disk\":\"${by}5-0:0\",\"erase\":true,\"parity\":true}' | grep -q 'added as parity P' && served"
 check "it is computed, and protects them" on 'for i in $(seq 1 120); do paritas status | grep -q "^health  *Protected: can survive 1 more" && exit 0; sleep 2; done; paritas status; exit 1'
 check "and parity is right" on 'paritas check > /dev/null; for i in $(seq 1 60); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; paritas status; exit 1'
+# more_parity SERIAL NAME N: that disk becomes parity NAME, and N disks may fail
+# then.
+more_parity() {
+  local new=$(on 'readlink -f "$(ls /dev/disk/by-id/*'"$1"'* | grep -v part | head -1)"')
+  webpost /api/add "{\"disk\":\"$new\",\"erase\":true,\"parity\":true}" | grep -q "added as parity $2" || return 1
+  served && on 'for i in $(seq 1 150); do paritas status | grep -q "^health  *Protected: can survive '$3' more" && exit 0; sleep 2; done; paritas status; exit 1'
+}
+check "a second parity disk is added" more_parity DISK4 Q 2
+check "and a third" more_parity HARDDISK_*-7-0:0 3 3
+check "three disks are gone at once, two of them with files: every file is there" on 'for i in $(seq 1 30); do mountpoint -q /mnt/user/alone && break; sleep 1; done; cd /mnt/user/alone && sha256sum * > /run/alone.sum && test $(wc -l < /run/alone.sum) -ge 4 && sync && for m in "disk 1" "disk 2" "parity P"; do d=$(paritas status | sed -n "s/^ *$m .*\/dev\/\(sd[a-z]*\) .*/\1/p" | head -1); test -n "$d" && echo 1 > /sys/block/$d/device/delete || exit 1; done; echo 3 > /proc/sys/vm/drop_caches; sha256sum -c --quiet /run/alone.sum && for i in $(seq 1 30); do paritas status | grep -q "^health  *Unprotected" && exit 0; sleep 1; done; paritas status; journalctl -u paritas -n 40 --no-pager -o short-precise; dmesg | tail -25; exit 1'
 shutdown
 }
 
@@ -673,7 +738,27 @@ check "parity agrees" on 'paritas check > /dev/null; for i in $(seq 1 120); do p
 check "a server that cannot be kept up is given up, its devices with it" on 'mkdir -p /run/systemd/system/paritas.service.d; printf "[Unit]\nStartLimitBurst=2\n" > /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas
   for k in 1 2 3 4; do p=$(systemctl show -P MainPID paritas); [ "$p" = 0 ] || kill -9 $p; for i in $(seq 1 50); do q=$(systemctl show -P MainPID paritas); { [ "$q" != 0 ] && [ "$q" != "$p" ]; } || systemctl is-failed -q paritas && break; sleep .1; done; sleep 2; done
   for i in $(seq 1 20); do ls /sys/block | grep -q ublkb || break; sleep 1; done; systemctl is-failed paritas; ls /sys/block | grep ublkb; mount | grep mergerfs; systemctl is-failed -q paritas && ! ls /sys/block | grep -q ublkb && ! mount | grep -q mergerfs'
-check "started again, all is there" on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/crashes && break; sleep 1; done; sleep 2; test $(ls /mnt/user/crashes | wc -l) -gt 2'
+check "started again, all is there" on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/crashes && break; sleep 1; done; sleep 2; test $(ls /mnt/user/crashes | wc -l) -gt 2 || { journalctl -u paritas -n 25 --no-pager -o cat; paritas status | head -20; false; }'
+shutdown
+}
+
+# Another drive becomes a copy of the stick, and the server starts from it.
+part_newstick() {
+echo "== a new boot drive, made by the server itself"
+truncate -s 8G $work/new.img; more=(-device virtio-scsi-pci,id=new,addr=0x12 -drive if=none,id=newstick,format=raw,discard=unmap,file=$work/new.img -device scsi-hd,bus=new.0,drive=newstick,serial=NEWSTICK)
+boot
+mounted || fail "the array is not served"
+new='d=$(readlink -f /dev/disk/by-id/*NEWSTICK); '
+check "it does not become one unasked, nor does a disk of the array" on "$new"'! paritas system copy-stick $d 2> /tmp/a && grep -q -- "--confirm" /tmp/a && ! paritas system copy-stick $d --confirm yes 2> /tmp/a && grep -q "to confirm" /tmp/a && m=$(paritas scan | sed -n "s/ *array.*disk 1 .*//p" | head -1) && ! paritas system copy-stick $m --confirm $m 2> /tmp/a && cat /tmp/a && grep -q "not an unassigned disk" /tmp/a'
+check "its settings are of now" on 'paritas share set onboth > /dev/null; paritas system set --hostname newtower > /dev/null; test "$(cat /etc/hostname)" = newtower'
+check "it is copied while the server runs" on "$new"'paritas system copy-stick $d --confirm $d && for i in $(seq 1 200); do s=$(paritas system stick | grep "^copy "); echo "$s" | grep -q "ready to start from" && break; echo "$s" | grep -q "not made" && break; sleep 2; done; echo "$s"; echo "$s" | grep -q "ready to start from" && paritas notify list | grep -q "new boot drive is ready" && ! mount | grep -q new-boot-drive'
+check "every file is on it, for root only" on "$new"'mkdir -p /tmp/new && mount -o ro ${d}1 /tmp/new && diff -r /boot/paritas /tmp/new/paritas && diff -r /boot/EFI /tmp/new/EFI && test "$(blkid -o value -s LABEL ${d}1)" = PARITAS; r=$?; umount /tmp/new; exit $r'
+shutdown
+mv $work/new.img $work/stick.img; more=()
+boot
+mounted || fail "the array is not served from the new drive"
+check "the server starts from it, with every setting" on 'test "$(hostname)" = newtower && paritas share list | grep -q "^onboth" && test "$(cat /mnt/user/media/file.txt)" = kept && test $(($(findmnt -bno SIZE /boot) >> 30)) -ge 7'
+check "and keeps new ones on it" on 'paritas system set --hostname tower > /dev/null && grep -qx tower /boot/config/hostname'
 shutdown
 }
 
@@ -747,6 +832,7 @@ on 'paritas compose remove papers; paritas compose remove taken; paritas share r
 check "names are looked up without a port 53 of the server's own" on 'grep -q "^hosts:.*files.*resolve" /etc/nsswitch.conf && ! ss -lnutp | grep systemd-resolve | grep -q ":53 " && ! grep -q "127\.0\.0\.5" /etc/resolv.conf && test "$(getent hosts $(hostname) | wc -l)" -ge 1'
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
 check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
+check "what it takes is told" on 'paritas vm list | grep -qE "^  uses [0-9.]+% of the processor, [0-9.]+ [KMG]iB"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
 check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
 check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
@@ -837,6 +923,53 @@ check "a removed user's number is not given again" on 'for u in gone next; do ec
 check "an array disk without a filesystem is empty" on 'paritas status | grep -E "^ *disk 3 .*no filesystem"'
 check "one with other data is not" on 'head -c 64K /dev/urandom | dd of=/dev/ublkb2 bs=64K conv=fsync status=none && paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do paritas status | grep -qE "^ *disk 3 .*data that is not known" && exit 0; sleep 2; done; paritas status; exit 1'
 check "and is formatted only if that is asked for" on '! paritas format disk3 --yes 2> /tmp/err && grep -q "not empty" /tmp/err && paritas format disk3 --yes --erase > /dev/null && findmnt -no FSTYPE /mnt/disk3 | grep -q xfs || { cat /tmp/err; false; }'
+mounted || fail "the array is not served"
+
+echo "== a scheduled check in its hours"
+cat > $work/hours << 'END'
+f=/var/lib/paritas/parity-checks.json
+h() { date -d "$1" +%H:%M; }
+checking() { paritas status | grep "^check" | grep -q "% of "; }
+wrong() { echo "$1"; paritas status; exit 1; }
+# Due for long, with its hours an hour away.
+paritas check --every 30 --hours "$(h "+1 hour")-$(h "+2 hours")" > /dev/null
+systemctl stop paritas
+sed -i 's/"next_due": [0-9a-z]*/"next_due": 5/' $f
+systemctl start paritas
+for i in $(seq 1 90); do mountpoint -q /mnt/user/media && break; sleep 1; done
+sleep 10
+checking && wrong "it began outside its hours"
+paritas check --hours "$(h "-1 hour")-$(h "+1 hour")" > /dev/null
+for i in $(seq 1 100); do checking && break; sleep 0.2; done
+checking || wrong "it did not begin in its hours"
+paritas check --hours "$(h "+1 hour")-$(h "+2 hours")" > /dev/null
+sleep 3
+paritas status | grep "^check" | grep -q "waiting: for its hours" || wrong "it does not wait"
+paritas check --resume | grep -q "goes on now" || wrong "it does not go on"
+sleep 1
+paritas status | grep "^check" | grep -q waiting && wrong "it waits still"
+exit 0
+END
+sshed 'cat > /run/hours' < $work/hours
+# Slowed, or it would be through before it could be paused.
+for d in 1 2 3 4; do monitor "block_set_io_throttle d$d 0 0 30000000 0 0 0"; done
+check "a check that is due begins in its hours, pauses after them, and goes on if told to" on 'bash /run/hours'
+for d in 1 2 3 4; do monitor "block_set_io_throttle d$d 0 0 0 0 0 0"; done
+check "it is one of the schedule, and finds nothing wrong" on 'for i in $(seq 1 240); do paritas status | grep -q "^check  *last finished just now: 0 mismatched" && break; sleep 1; done; paritas status | grep "^check  *last finished just now: 0 mismatched" && paritas notify list | grep -q "A scheduled parity check started" && paritas check --hours any > /dev/null'
+mounted || fail "the array is not served"
+
+echo "== erasing"
+# Disk 6 is in no array, and nothing of the test needs what is on it. Its name
+# is one the kernel may give to another disk: always from its serial number.
+spare='d6=$(readlink -f "$(ls /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_*-7-0:0 | grep -v part | head -1)"); '
+check "a disk that is not in the array gets a partition and a filesystem" on "$spare"'test -b $d6 && dd if=/dev/zero of=$d6 bs=1M count=4 conv=fsync status=none && printf "label: gpt\n,64M\n,\n" | sfdisk -q $d6 && udevadm settle && p=$(lsblk -lnpo NAME $d6 | sed -n 2p) && mkfs.ext4 -q -F $p && blkid -p $p | grep -q ext4 && echo $p > /run/part6'
+check "mounted, it is not erased" on "$spare"'mkdir -p /run/mnt6 && mount $(cat /run/part6) /run/mnt6 && ! paritas erase $d6 --confirm $d6 2> /tmp/err && grep -q "in use: mounted at /run/mnt6" /tmp/err && umount /run/mnt6 || { cat /tmp/err; umount /run/mnt6; false; }'
+check "nor without its name, nor with another" on "$spare"'! paritas erase $d6 < /dev/null 2> /tmp/err && grep -q -- "--confirm" /tmp/err && ! paritas erase $d6 --confirm /dev/sdzz 2> /tmp/err && grep -q "to confirm" /tmp/err && blkid -p $(cat /run/part6) | grep -q ext4'
+check "it is blank after it is erased, and its old filesystem does not come back" on "$spare"'paritas erase $d6 --confirm $d6 | grep -q "blank now" && ! blkid -p $d6 && test $(lsblk -lno NAME $d6 | wc -l) = 1 && printf "label: gpt\n,64M\n,\n" | sfdisk -q $d6 && udevadm settle && ! blkid -p $(cat /run/part6) | grep -q ext4 && paritas erase $d6 --confirm $d6 > /dev/null; ! paritas erase $d6 --confirm $d6 2> /tmp/err && grep -q "blank already" /tmp/err'
+check "a disk of the array, the cache and the stick are not erased" on 'c=$(findmnt -no SOURCE /mnt/cache | head -1); for d in $(paritas status | sed -n "s/^ *\(disk [0-9]\|parity P\) .*\(\/dev\/sd[a-z]*\).*/\2/p") ${c:+$(lsblk -npo PKNAME $c)} $(lsblk -npo PKNAME $(findmnt -no SOURCE /boot)); do ! paritas erase $d --confirm $d > /tmp/err 2>&1 || { echo "erased $d"; exit 1; }; cat /tmp/err; done; ! paritas erase P --confirm P 2> /dev/null; for d in $(paritas status | sed -n "s/^ *\(disk [0-9]\|parity P\) .*\(\/dev\/sd[a-z]*\).*/\2/p"); do paritas scan | grep -q "^$d.* array " || exit 1; done'
+check "a data disk's filesystem in use by a program is not" on 'echo keep > /mnt/disk3/held; sleep 60 < /mnt/disk3/held & p=$!; ! paritas erase disk3 --confirm disk3 2> /tmp/err; r=$?; kill $p; grep -q "in use by" /tmp/err && test $r = 0 && findmnt -no FSTYPE /mnt/disk3 | grep -q xfs && test "$(cat /mnt/disk3/held)" = keep || { cat /tmp/err; false; }'
+check "it is erased, and formatted anew" on 'paritas erase disk3 --confirm disk3 | grep -q "format it anew" && ! mountpoint -q /mnt/disk3 && paritas status | grep -E "^ *disk 3 .*no filesystem" && paritas format disk3 --yes --filesystem ext4 > /dev/null && findmnt -no FSTYPE /mnt/disk3 | grep -q ext4 && ! test -e /mnt/disk3/held && paritas erase disk3 --confirm disk3 > /dev/null && paritas format disk3 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk3 | grep -q xfs'
+check "and parity agrees with it" on 'paritas check > /dev/null; for i in $(seq 1 240); do paritas status | grep -q "^check  *last finished just now: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
 mounted || fail "the array is not served"
 
 echo "== two-step login, and the Console off"
@@ -1159,15 +1292,16 @@ check "delete them from the web page" eval "webpost /api/files/op '{\"op\":{\"ki
 # Add the fourth disk from the web page, once parity is computed.
 check "parity is computed" on 'for i in $(seq 1 120); do paritas status | grep -q "can survive 1 more" && exit 0; sleep 5; done; exit 1'
 d4=$(disk DISK4)
-check "a disk is not added while the array runs" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'while the array is stopped'"
 check "stop the array from the web page" eval "webpost /api/stop '{}' | grep -q done"
 # Closing a disk written to makes udev look at it again, which can make its
 # partitions anew; Paritas's udev rule then makes them read-only again.
 check "a stopped array's data disk is read-only outside Paritas" on "udevadm settle && test \"\$(blockdev --getro ${d2dev}2)\" = 1 && test \"\$(blockdev --getro ${d2dev})\" = 0 && mkdir -p /tmp/m && { ! mount ${d2dev}2 /tmp/m 2> /dev/null || { o=\$(findmnt -no OPTIONS /tmp/m | cut -d, -f1); umount /tmp/m; test \"\$o\" = ro; }; }"
-check "add the fourth disk from the web page" eval "webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'added as disk 3'"
-check "the array starts again by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
-check "with the new disk" on 'paritas status | grep -q "disk 3 "'
-check "and the files" on 'sleep 3; test "$(cat /mnt/user/media/file.txt)" = kept'
+# Refused by what the disks say: the array is not started for it, so their
+# superblocks stay as they are.
+check "a disk too small is refused without opening the array" on 'for i in $(seq 1 30); do paritas status 2>&1 | grep -q "with the array stopped" && break; sleep 1; done; gens() { paritas scan | grep -o " gen [0-9]*"; }; before=$(gens); truncate -s 12M /run/tiny.img; l=$(losetup -f --show /run/tiny.img); ! paritas add $l --erase 2> /tmp/err; r=$?; losetup -d $l; cat /tmp/err; after=$(gens); grep -q "too small" /tmp/err && test $r = 0 && test -n "$before" && test "$after" = "$before" || { echo "$r; before:" $before "; after:" $after; paritas scan; false; }'
+check "start it again" eval "webpost /api/start '{}' > /dev/null; served && on 'for i in \$(seq 1 30); do mountpoint -q /mnt/user/media && exit 0; sleep 1; done; exit 1'"
+check "add the fourth disk from the web page, the array in use" eval "on 'p=\$(systemctl show -P MainPID paritas); echo \$p > /tmp/pid; (while [ ! -e /tmp/enough ]; do cat /mnt/user/media/file.txt || echo gone >> /tmp/gone; sleep .1; done > /dev/null 2>&1 &)'; webpost /api/add '{\"disk\":\"$d4\"}' | grep -q 'added as disk 3'"
+check "with the new disk, and nobody noticed" on 'touch /tmp/enough; paritas status | grep -q "disk 3 " && test -b /dev/ublkb2 && test ! -e /tmp/gone && test "$(cat /mnt/user/media/file.txt)" = kept && paritas status | grep -q "served by process"'
 check "the new disk is folded into parity" on 'for i in $(seq 1 120); do paritas status | grep -q "disk 3 .*active" && exit 0; sleep 5; done; exit 1'
 
 echo "== Docker"
@@ -1212,6 +1346,8 @@ webpost /api/console/input "{\"id\":\"$inside\",\"data\":\"/usr/bin/cat /data/he
 sleep 4
 web "/api/console/output?id=$inside&from=0" -b $work/cookies --max-time 3 > $work/inside.txt || true
 check "a container has a console" eval "tr -d '\r' < $work/inside.txt | grep -q '^started' && grep -q 'b=5' $work/inside.txt || { cat -v $work/inside.txt; false; }"
+check "what it takes is told" eval "web /api/usage -b $work/cookies | grep -qE '\"containers\":\{\"[0-9a-f]{12}\":\{(\"cpu\":[0-9]+,)?\"memory\":[1-9]'"
+check "and what the server was doing: processor, memory, network and disks" eval "web '/api/history?range=hour' -b $work/cookies > $work/history.json; grep -qE '\"now\":\{\"cpu\":[0-9]+,\"memory\":[0-9]+,\"read\":[0-9]+,\"received\":[0-9]+,\"sent\":[0-9]+,\"written\":[0-9]+\}' $work/history.json || { head -c 400 $work/history.json; false; }"
 check "with its programs in the container" on 'p=$(pgrep -f "^/usr/bin/sleep 777") && grep -q docker /proc/$p/cgroup'
 webpost /api/console/close "{\"id\":\"$inside\"}" > /dev/null
 check "closing it ends them, and the container goes on" on 'for i in $(seq 1 20); do pgrep -f "^/usr/bin/sleep 777" > /dev/null || break; sleep 1; done; ! pgrep -f "^/usr/bin/sleep 777" && ! grep -lz "^PARITAS_CONSOLE=[0-9a-f-]*$" /proc/[0-9]*/environ 2> /dev/null | grep -q . && docker inspect -f {{.State.Status}} sleeper-sleeper-1 | grep -qx running'
@@ -1531,7 +1667,9 @@ check "damage is found, and left alone" on '! paritas fsck disk2 > /tmp/out 2>&1
 check "and repaired" on 'paritas fsck disk2 --repair > /tmp/out 2>&1 && grep -q "checked and repaired" /tmp/out && mountpoint -q /mnt/disk2 && test "$(cat /mnt/disk2/safe.txt)" = safe && paritas fsck disk2 | grep -q "is in order" || { tail -20 /tmp/out; false; }'
 check "and parity agrees with the repair" on 'rm /mnt/disk2/safe.txt; paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep "^check  *last" && break; sleep 1; done; paritas status | grep "^check  *last" | grep -q ": 0 mismatched byte(s)" || { paritas status; false; }'
 check "the time servers can be chosen" on 'paritas system set --time-servers "192.0.2.1, ntp.example.com" > /dev/null && grep -qx "NTP=192.0.2.1 ntp.example.com" /etc/systemd/timesyncd.conf.d/paritas.conf && test $(wc -l < /boot/config/timeservers) = 2 && ! paritas system set --time-servers "a b/c" 2> /dev/null'
-# Two minutes ahead, and back.
+# Two minutes ahead, and back. (The login of before the restart does not count any more.)
+weblogin || fail "log in to the web page"
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 clock_set() { webpost /api/system/clock "{\"time\":$(($(date +%s) + $1))}" | grep -q 'clock set to' && on 'd=$(($(date +%s) - $(cat /sys/class/rtc/rtc0/since_epoch))); test $d -ge -2 && test $d -le 2'; }
 on 'systemctl stop systemd-timesyncd; rm -f /run/systemd/timesync/synchronized'
 check "set by hand, the hardware clock is set too" clock_set 120
@@ -1568,7 +1706,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash newstick}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then
@@ -1587,11 +1725,19 @@ side() {
   runs[$1]=$!
   [ "$together" = yes ] || wait ${runs[$1]} || true
 }
-for p in "${parts[@]}"; do side $p $p; done
+# So many as fit in memory at a time: each machine has its own, and its disks
+# are in memory too if TMPDIR is. A host that runs out kills some of them.
+room() {
+  local each=$(( (${BOOT_TEST_MEMORY:-3072} + 2048) * 1024 ))
+  while [ "$together" = yes ] && [ -n "$(jobs -rp)" ] && [ "$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)" -lt $((each * 2)) ]; do sleep 5; done
+}
+for p in "${parts[@]}"; do room; side $p $p; sleep 20; done
 for old in ${BOOT_TEST_FROM:-}; do
   p=from-$(basename "$old" .img.xz)
   parts+=("$p")
+  room
   side "$p" older "$(realpath "$old")"
+  sleep 20
 done
 bad=
 for p in "${parts[@]}"; do

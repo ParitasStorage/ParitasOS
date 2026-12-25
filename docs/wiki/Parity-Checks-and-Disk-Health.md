@@ -9,6 +9,10 @@ One runs by itself every 30 days. Change that, or start one, on **Storage ›
 Settings**. The shares stay available: the check slows down while they are used, can
 be paused, and goes on after a restart.
 
+**Only at night:** beside the schedule, choose **Change…**, then **Only in quiet hours**. The check
+that runs by itself then pauses in the morning and goes on the next night, until it is through. One that you
+start runs at any time.
+
 **If it finds mismatches:** a few after a hard power cut are parity that was not
 written in time. Otherwise, find the cause first: look at every disk's health, the
 cables, and test the memory. Then run a check that repairs. A check that only

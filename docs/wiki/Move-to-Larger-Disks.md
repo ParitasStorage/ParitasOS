@@ -34,6 +34,22 @@ The new room is there once the array was **stopped and started** (*Storage › A
 The old data disk still has its files, as they were. Keep it on a shelf for a while: it is a
 free backup.
 
+## A disk you have already may have room left
+
+A data disk that was larger than parity when it was put in is used only as far as parity went.
+Once parity is on larger disks, the rest can be used too, without a new disk and without moving
+a file:
+
+1. Open the disk's page (**Storage › Array**, then the disk's name). Under **Use All of This
+   Disk**, choose **Grow**. *Move to a Larger Disk* names such disks as well.
+2. The rest of the disk is written full of zeros in the background. That takes about two hours for
+   each TB; the shares can be used, and everything stays protected.
+3. When a notification says that it can be larger, **stop and start the array** once
+   (*Storage › Array*). The new room is there.
+
+A restart or a power cut in between does no harm: it goes on where it was. **Stop** on the same
+page ends it, and the disk stays as large as it is.
+
 ## Good to know
 
 - **A restart or a power cut does no harm.** The old disk stays in use, and the copy goes on

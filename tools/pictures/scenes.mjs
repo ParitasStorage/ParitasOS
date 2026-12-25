@@ -60,17 +60,32 @@ export const scenes = {
     },
   },
 
+  snapshots: {
+    async before(d) {
+      await d.go('shares');
+      await d.until('document.querySelector("[data-share-snapshots=media]")');
+      // Its file is in the folder shown first, as a deleted one is found.
+      await d.js('window.addEventListener("hashchange", () => { if (/^#\\/files\\/snapshots%2Fmedia\\/[^/]*$/.test(location.hash)) setTimeout(() => { location.hash += "/photos/2024"; }, 900); })');
+    },
+    async film(f) {
+      await f.shot(900);
+      await f.click('[data-share-snapshots=media]', 'document.querySelectorAll("#snapshots-rows tr").length > 5', 1400);
+      await f.click(['#snapshots-rows a', 'Open'], '/before-the-storm/.test(document.getElementById("fb-list").innerText)', 1000);
+      await f.click('#fb-list [data-index="0"] input[type=checkbox]', '!document.querySelector("[data-fb-act=putback]").hidden');
+      await f.click('[data-fb-act="putback"]', '/photos/.test(document.getElementById("fb-queue").innerText)', 1500);
+    },
+  },
+
   'add-disk': {
     async before(d) {
       await whole(d);
       await d.go('storage/assign');
-      await d.until('!document.getElementById("assign-stop").hidden');
+      await d.until('[...document.querySelectorAll("#assign-slots select")].some((s) => !s.disabled)');
     },
     async film(f) {
       await f.shot(1100);
-      await f.click('#assign-stop', '!lastStatus.running && [...document.querySelectorAll("#assign-slots select")].some((s) => !s.disabled)', 900);
-      await f.choose('#assign-slots select:not([disabled])', 'Demo HDD 10TB');
-      await f.click('#assign-apply', 'lastStatus.running', 1000);
+      await f.choose('#assign-slots select[data-assign-new=data]', 'Demo HDD 10TB');
+      await f.click('#assign-apply', '/Folding/.test(document.getElementById("assign-slots").innerText)', 1000);
       await f.lapse(8, 900, 260);
     },
   },

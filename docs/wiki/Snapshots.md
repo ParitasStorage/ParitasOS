@@ -27,6 +27,8 @@ Now**. One made by hand stays until you remove it.
 - **In Windows:** right-click a file or folder in the share, then **Properties › Previous Versions**.
 - **On the server:** they are in `/mnt/snapshots/<share>`, a folder for each, named by its time in UTC.
 
+![Opening a snapshot of a share, ticking a photo that was deleted since, and Put Back](images/snapshots.webp)
+
 Over the network everyone finds in a snapshot what they may open in the share, and nobody can change
 it.
 

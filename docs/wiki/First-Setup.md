@@ -64,6 +64,9 @@ or a push service, and choose **Send a test**. See
 - Turn on [two-step login](#two-step-login).
 - Have your files [copied to another computer](Files-and-File-Transfer.md#a-second-copy-by-itself).
 
+The Dashboard's **Activity** shows how busy the server is: its processor, memory, network and disks, over
+the last hour or 24 hours. It begins anew when the server restarts.
+
 ## Two-step login
 
 Logging in to the web page then takes your password and a code from an app on your phone. Someone

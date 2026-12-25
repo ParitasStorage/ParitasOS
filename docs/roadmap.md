@@ -163,6 +163,16 @@ Nothing new: what the beta shows to be wrong, put right.
 - A registry that is busy for a moment is asked again.
 - Mail and push: a certificate authority of one's own.
 - The cache's disks test themselves on the schedule too.
+- A data disk that was larger than parity can use the rest of itself once parity is larger.
+- Scheduled parity checks keep to quiet hours: they pause outside them, and go on the next night.
+- The page takes up to six parity disks, as the command does.
+- A new boot drive is made by the server itself, as a copy of the one in use, while it runs.
+- A disk is added while the shares stay in use: the array is not stopped for it.
+- A disk that cannot be added is refused at once, without the array being opened for it.
+- A disk that is not in the array, or a data disk's filesystem, is erased from the page: its name has to be
+  typed, and a disk in use is refused.
+- The Dashboard shows the processor, the memory, the network and the disks over the last hour or day; what each
+  container and virtual machine takes of the processor and the memory is shown where they are listed.
 
 ## 1.2.0: A Second Copy
 
@@ -196,17 +206,14 @@ They go into whichever release is next, those the beta's testers ask for before 
 order:
 
 1. **Keeping disks in use:** *Changing a disk is a first version* (a new disk that comes late), *A
-   failed mount is tried once*, *A replacement disk's extra space is unused*, *A larger data disk's extra
-   space waits for larger parity*, *Disks are added only with the array stopped*.
-2. **The boot stick:** OS: *The boot loader is replaced in place*, *A stick cannot be rewritten from
-   Paritas itself*; *The stick's wear is not followed over time*, *The clock is not written to the
-   hardware clock*.
+   replacement disk's extra space is unused*.
+2. **The boot stick:** OS: *The boot loader is replaced in place*, *A copy of the stick is as old as the day it was
+   made*; *The stick's wear is not followed over time*.
 3. **Power:** telling the UPS to cut its power (*The UPS support is a first version*).
-4. **Seeing more:** history on the Dashboard (*The Dashboard is fixed*), *Temperatures between health
-   readings are not kept*, *Notifications that could not be sent are given up after a day*.
-5. **Docker and machines:** live use of resources, Docker's data on the cache or moved with it; OS:
+4. **Being told:** *Notifications that could not be sent are given up after a day*.
+5. **Docker and machines:** Docker's data on the cache or moved with it; OS:
    *Docker and QEMU are in every image*.
-6. *Emptying a disk is a first version*, *Only one fixed address*, *No erasing from Paritas*.
+6. *Emptying a disk is a first version*, *Only one fixed address*.
 
 ## Later
 

@@ -22,10 +22,11 @@ protection until the disk is replaced.
 | --- | --- |
 | P | 1 |
 | P and Q | 2 |
+| up to six | as many as there are |
 
 With more than about six data disks, or very large ones, two parity disks are
 worth it: a rebuild reads every other disk from end to end, and that is when a
-second weak one shows.
+second weak one shows. A third is for arrays of twenty disks and more.
 
 ## Sizes
 

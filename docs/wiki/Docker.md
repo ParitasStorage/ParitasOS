@@ -33,6 +33,12 @@ file.
 
 Then reinstalling the app loses nothing.
 
+## What an app takes
+
+**Docker › Containers** shows how much of the server's processor and memory each container takes, while you
+look. A container that is stopped shows a dash. For the whole server over the last hour or day, see
+**Activity** on the Dashboard.
+
 ## Graphics
 
 Jellyfin, Plex and Immich can use the server's Intel or AMD graphics to convert video, and Ollama to
