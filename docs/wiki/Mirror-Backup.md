@@ -3,10 +3,10 @@
 Copies of your shares on another Paritas server: a friend's, or one of your own in another place.
 They are encrypted before they leave your server, sent by themselves at night, and kept in versions.
 
-> **Not all of it is there yet.** A server can take in copies, set up on the command line. Sending
-> them, the web page for both sides, getting files back from the web page, and removing old
-> versions are being built. This page tells how it will be, and marks what is missing. Until then, use a
-> [scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself).
+> **Not all of it is there yet.** Servers can send copies and take them in, both set up on the command
+> line. It has not been tried between two real servers yet, so do not rely on it alone. Getting files back
+> with Paritas itself, removing old versions, and the web page are being built. Until then, make a
+> [scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself) too.
 
 ## What It Is For
 
@@ -32,9 +32,9 @@ They are encrypted before they leave your server, sent by themselves at night, a
 
 You trust your friend to *keep* the copies, not to keep them secret.
 
-## On the Server That Keeps the Copies
+All commands on this page are for **Tools › Console**, or for SSH.
 
-For now this is done in **Tools › Console**, or over SSH.
+## On the Server That Keeps the Copies
 
 **1. Make a share for the copies alone.** On **Shares**, choose **New share…**, call it `backups`, say, and
 under *Network* leave SMB at *Not shared*. The copies lie in a folder *Mirror Backups*, which only
@@ -71,16 +71,36 @@ copies stay, unless you add `--delete`.
 
 ## On the Server That Sends
 
-*Not there yet.* It will go like this:
+**1. Accept the invitation.** Paste the whole text when it asks for it, as one line, and press Enter:
 
-1. **Accept the invitation:** paste the whole text. Your server looks for the other one, checks that it
-   is the one of the invitation, and makes the copies ready.
-2. **Write down the key**, and type it back (see below).
-3. **Choose the shares**, and for each the days and the time, and how fast it may send at most.
+```sh
+paritas mirror accept
+```
 
-Each run copies the share as it was at one moment, from a snapshot, so files that change meanwhile are
-whole. That needs disks with XFS or Btrfs. A run that is cut short goes on the next time, and you are told
-when one fails.
+Your server looks for the other one, checks that it is the one of the invitation, and makes it ready.
+
+**2. Write down the key**, and type it back. [Why](#the-key) is told below. Nothing is sent before that.
+
+```sh
+paritas mirror key
+paritas mirror key --enter
+```
+
+**3. Choose the shares.** This one is sent every night at two, and now for the first time:
+
+```sh
+paritas mirror send photos --at 02:00 --now
+```
+
+`--days sat,sun` chooses the days. `--limit 1000` sends at most 1000 KiB a second, so that the rest of the
+home can go on using the connection. If you send to more than one server, `--to` says which.
+
+**4. Look how it went:** `paritas mirror show`, and `paritas mirror versions photos` for the versions that are
+there. You are told when a run fails.
+
+Each run copies the share as it was at one moment, from a snapshot that is removed afterwards. Disks with
+ext4 have none: there, files that change during the run may be caught half-way. A run that is cut short goes
+on from there the next time.
 
 ## The Key
 
@@ -103,7 +123,7 @@ soon forgotten, and one letter copied wrong is found now, not after the fire.
 
 - The letters I, L, O and U are never in it, as they are easily read as others. A mistyped key is
   almost always noticed.
-- While your server works, it can show you the key again.
+- While your server works, `paritas mirror key` shows the key again.
 - **The key is in the [backups of the settings](The-Boot-Drive.md#backups-of-the-settings), too.** Do not keep
   such a backup with the friend who has your copies: they could read them then.
 
@@ -130,8 +150,8 @@ server that comes in its place or from another one. The first copy is made anew.
 come back from the array's disks, with the key and the other server in them.
 
 **Your server is lost, and you have a backup of its settings.** Put it on the new server with a
-recovery drive. It knows the key and the other server again. *Getting files back on the web page is not
-there yet:* a file, a folder or a whole share, from any version.
+recovery drive. It knows the key and the other server again, and `paritas mirror versions` lists what is
+there. *Getting the files back with Paritas is not there yet:* until then, do it as below.
 
 **Your server is lost, and you have only the key.** That is enough. Your friend's server gives you the
 folder with your copies, and restic opens it with the key, as below.

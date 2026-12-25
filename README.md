@@ -260,8 +260,8 @@ release by release, is in [docs/roadmap.md](docs/roadmap.md). Next are 0.9.9, th
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
-  read them. A server can take in such copies already, by the command line; sending them is being
-  built. Copying to another computer on a schedule is there (*File
+  read them. The command line does it already, not yet tried between two real servers; getting files back with
+  Paritas itself, and the web page, are being built. Copying to another computer on a schedule is there (*File
   Transfer*), as is a private network between two homes (*Remote Access*); Mirror
   Backup adds the pairing, the encryption and the versions.
 - **Encrypted array**: disks that give nothing away when sent back or stolen.
