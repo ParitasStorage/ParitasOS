@@ -574,7 +574,7 @@ for n in 7 8; do
   monitor "drive_add 0 if=none,id=d$n,format=raw,file=$work/disk$n.img"
   monitor "device_add usb-storage,id=big$n,bus=spareusb.0,port=$((n - 6)),drive=d$n,serial=DISK$n"
   more+=(-drive if=none,id=d$n,format=raw,file=$work/disk$n.img
-    -device usb-storage,bus=spareusb.0,port=$((n - 6)),drive=d$n,serial=DISK$n)
+    -device usb-storage,id=big$n,bus=spareusb.0,port=$((n - 6)),drive=d$n,serial=DISK$n)
 done
 check "two larger disks are plugged in" on 'for i in $(seq 1 30); do ls /dev/disk/by-id/ | grep -q "DISK7-0:0$" && ls /dev/disk/by-id/ | grep -q "DISK8-0:0$" && exit 0; sleep 1; done; lsusb; exit 1'
 big=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
@@ -665,6 +665,38 @@ check "with its battery nearly empty, the server turns itself off" test -z "$qem
 boot 3
 check "having told why, and stopped the array cleanly" on 'paritas notify list | grep -q "shutting down: the power is out" && ! journalctl -b -u paritas | grep -qi "not stopped cleanly"'
 check "it is watched again after the start" on 'systemctl is-active -q paritas-ups-driver paritas-ups || systemctl is-active -q paritas-ups; paritas ups show | grep -q "shuts down at 40% charge"'
+
+echo "== every data disk is gone at once"
+# One more data disk and a second parity disk, on the spare USB controller:
+# one of them in the port of the old parity disk, which nothing uses any more.
+monitor "device_del big7"
+for n in 10 11; do
+  truncate -s $((n == 11 ? 5 : 1))G $work/disk$n.img
+  monitor "drive_add 0 if=none,id=d$n,format=raw,file=$work/disk$n.img"
+  monitor "device_add usb-storage,id=big$n,bus=spareusb.0,port=$((n == 11 ? 1 : 4)),drive=d$n,serial=DISK$n"
+done
+on 'for i in $(seq 1 30); do ls /dev/disk/by-id/ | grep -q "DISK10-0:0$" && ls /dev/disk/by-id/ | grep -q "DISK11-0:0$" && break; sleep 1; done'
+# settled N: waits until the array is served, survives N disks, and has none
+# that is still being added.
+settled() { served && on 'for i in $(seq 1 150); do s=$(paritas status); echo "$s" | grep -q "^health  *Protected: can survive '$1' more" && ! echo "$s" | grep -qE "^changing|folding|rebuilding" && exit 0; sleep 2; done; paritas status; exit 1'; }
+check "another data disk" eval "on 'paritas stop > /dev/null; paritas add $(disk DISK10) --erase' && settled 1"
+check "and a second parity disk" eval "on 'paritas stop > /dev/null; paritas add $(disk DISK11) --erase --parity' && settled 2"
+cat > $work/all-gone << 'END'
+names=$(paritas status | sed -n "s/^ *\(disk [0-9]*\) .* active .*/\1/p" | tr -d " ")
+[ "$(echo "$names" | wc -l)" = 2 ] || { paritas status; exit 1; }
+for d in $names; do findmnt /mnt/$d > /dev/null || paritas format $d --yes || exit 1; done
+for d in $names; do mkdir -p /mnt/$d/media && head -c 20M /dev/urandom > /mnt/$d/media/gone-$d.bin || exit 1; done
+sync; cd /mnt/user/media && find . -type f | sort | xargs -d "\n" sha256sum > /run/gone.sums && [ "$(grep -c gone-disk /run/gone.sums)" = 2 ] || exit 1
+devices=$(paritas status | sed -n "s/^ *disk [0-9]* .*\/dev\/\(sd[a-z]*\) .*/\1/p")
+[ "$(echo "$devices" | wc -l)" = 2 ] || { paritas status; exit 1; }
+for d in $devices; do echo 1 > /sys/block/$d/device/delete; done
+echo 3 > /proc/sys/vm/drop_caches
+sha256sum -c --quiet /run/gone.sums || { paritas status; journalctl -u paritas -n 40 --no-pager; exit 1; }
+for i in $(seq 1 30); do paritas status | grep -q "^health  *Unprotected" && exit 0; sleep 1; done
+paritas status; exit 1
+END
+sshed 'cat > /run/all-gone' < $work/all-gone
+check "every file is there, from parity alone" on 'bash /run/all-gone'
 shutdown
 }
 
@@ -674,6 +706,27 @@ boot
 weblogin
 csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
 served || fail "the array is not served"
+
+echo "== copies of other servers are taken in"
+check "not before that is chosen" on 'paritas mirror receive show | grep -q "are not taken in" && ! command -v restic > /dev/null && ! paritas mirror receive invite Ann 2> /dev/null'
+check "it is turned on, with its package" on 'paritas share set safe --cache no > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/user/safe && break; sleep 1; done; paritas mirror receive on --share safe --room 1 | grep -q "in the share safe" && paritas mirror receive show | grep -q "are taken in" && ! paritas package remove restic 2> /dev/null'
+check "without powers, and with nothing else in sight" on 'p=$(systemctl show -P MainPID paritas-mirror-receiving); grep -q "^CapEff:.*0000000000000000$" /proc/$p/status && ls "/proc/$p/root/mnt/user/safe/Mirror Backups" > /dev/null && ! ls /proc/$p/root/mnt/disk1 2> /dev/null && ! ls /proc/$p/root/etc/paritas 2> /dev/null | grep -q .'
+on 'paritas mirror receive invite "Ann'"'"'s" 2> /dev/null' > $work/invitation
+invited() { # KEY: what the invitation says, as the other server reads it.
+  python3 -c 'import base64,json,sys; t="".join(open(sys.argv[1]).read().split()).split(".",1)[1]; print(json.loads(base64.urlsafe_b64decode(t+"="*(-len(t)%4))[:-4])[sys.argv[2]])' $work/invitation $1
+}
+login=$(invited name) pass=$(invited password)
+check "an invitation says where, and no more than once" eval "invited addresses | grep -q '10\.0\.2\.15' && ! on 'cat /etc/paritas/mirror-receiving.json /run/paritas/mirror-receiving/logins' | grep -q -- '$pass'"
+# The other server, here: it knows the name in the certificate by its own list of names.
+on "mkdir -p /run/ann && cd /run/ann && cp /run/paritas/mirror-receiving/certificate.pem . && echo '127.0.0.1 mirror.paritas.internal' >> /etc/hosts && echo a-key > key && mkdir films && head -c 20M /dev/urandom > films/one && echo hello > films/two
+  printf 'export RESTIC_REST_USERNAME=$login RESTIC_REST_PASSWORD=$pass RESTIC_PASSWORD_FILE=/run/ann/key RESTIC_CACHE_DIR=/run/ann/cache\nr() { timeout 60 restic --cacert /run/ann/certificate.pem -r rest:https://mirror.paritas.internal:8480/$login/ \"\$@\"; }\n' > env"
+check "the certificate is the one of the invitation" eval "test \"\$(on 'openssl x509 -in /run/ann/certificate.pem -outform der | sha256sum | cut -c1-64')\" = $(invited certificate)"
+check "a copy is taken in" on '. /run/ann/env; for i in $(seq 1 30); do r init > /tmp/out 2>&1 && break; sleep 2; done; cd /run/ann && r backup films > /tmp/out 2>&1 && paritas mirror receive show | grep -q "Ann.s .*sends here" || { cat /tmp/out; paritas mirror receive show; journalctl -u paritas-mirror-receiving -n 10 --no-pager; false; }'
+check "nobody here can read it, nor open it over the network" on 'cd "/mnt/user/safe/Mirror Backups" && test -s */config && ! grep -rq hello . && case $(stat -c %a .) in *00) ;; *) exit 1 ;; esac; cd /; ! setpriv --reuid=nobody --regid=users --clear-groups ls "/mnt/user/safe/Mirror Backups" 2> /dev/null && setpriv --reuid=nobody --regid=users --clear-groups ls /mnt/user/safe > /dev/null'
+check "the sender cannot remove it" on '. /run/ann/env; r forget latest > /tmp/out 2>&1; grep -q 403 /tmp/out && r snapshots 2> /dev/null | grep -q "^1 snapshots"'
+check "it stops with the array, and comes back with it" on 'paritas stop > /dev/null && ! systemctl is-active -q paritas-mirror-receiving && paritas start > /dev/null; for i in $(seq 1 60); do systemctl is-active -q paritas-mirror-receiving && break; sleep 1; done; . /run/ann/env; cd /run/ann; r restore latest --target back > /tmp/out 2>&1; diff -r films back/films || diff -r films back/run/ann/films || { cat /tmp/out; false; }'
+check "its login ends, and the copies stay until they are deleted" on '. /run/ann/env; ! paritas mirror receive end "Ann'"'"'s" --delete 2> /dev/null; paritas mirror receive end "Ann'"'"'s" | grep -q "sends no more" && for i in $(seq 1 40); do r snapshots 2>&1 | grep -q 401 && break; sleep 1; done; r snapshots 2>&1 | grep -q 401 && test "$(ls "/mnt/user/safe/Mirror Backups" | wc -l)" = 1'
+on 'paritas mirror receive off > /dev/null; ! systemctl is-active -q paritas-mirror-receiving; paritas share remove safe > /dev/null 2>&1; true'
 echo "== an array without a parity disk"
 on 'paritas docker disable > /dev/null 2>&1; paritas cache remove --force > /dev/null 2>&1; true'
 by=/dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_DISK
@@ -690,8 +743,10 @@ told=$(on 'paritas notify list | grep -ci parity' || true)
 pull 2
 check "a disk is pulled out: its files are away, those of the other are not" on 'for i in $(seq 1 60); do paritas status | grep -q "disk 2 .*missing" && break; sleep 1; done; paritas status | grep -q "^health  *Disk 2 is missing" && ! dd if=/dev/zero of=/mnt/disk2/alone/no bs=4K count=1 conv=fsync 2> /dev/null && head -c 1M /dev/urandom > /mnt/user/alone/meanwhile && test -s /mnt/disk1/alone/meanwhile && rm /mnt/user/alone/meanwhile || { paritas status; false; }'
 plug 2
-check "plugged in again, it is used again, with its files" on "$sums"
-check "and is written to" on 'echo x > /mnt/disk2/alone/again && sync /mnt/disk2/alone/again && rm /mnt/disk2/alone/again && paritas status | grep -q "^health  *Unprotected: there is no parity disk"'
+# Its filesystem is mounted anew, as what it was given last may be lost: until then, writes fail.
+check "plugged in again, its filesystem is mounted anew" on 'for i in $(seq 1 60); do journalctl -b -u paritas | grep -q "Disk 2 is back, and mounted anew" && exit 0; sleep 1; done; journalctl -u paritas -n 25 --no-pager; exit 1'
+check "it is used again, with its files" on "$sums"
+check "and is written to" on 'echo x > /mnt/disk2/alone/again && sync /mnt/disk2/alone/again && rm /mnt/disk2/alone/again && paritas status | grep -q "^health  *Unprotected: there is no parity disk" || { date +%T.%N; journalctl -u paritas -n 25 --no-pager -o short-precise; dmesg | tail -20; grep disk2 /proc/mounts; paritas status; false; }'
 check "and nothing was said to be protected, or made from parity" on "paritas notify list | grep -i parity | head -5; test \$(paritas notify list | grep -i parity | grep -vc 'has no parity disk') -le $told"
 pull 2
 check "stopped without it, the array waits for it" on 'for i in $(seq 1 60); do paritas status | grep -q "disk 2 .*missing" && break; sleep 1; done; paritas stop > /dev/null; ! paritas start 2> /tmp/out && grep -q "there is no parity disk to stand in for it" /tmp/out || { cat /tmp/out; false; }'
@@ -734,6 +789,13 @@ check "and once more" on "$crashed"
 check "what wrote files only waited" on 'touch /tmp/stop; for i in $(seq 1 60); do systemctl is-active -q writer || break; sleep 1; done; cat /tmp/written; grep -q " written" /tmp/written && ! grep -v " written" /tmp/written | grep -q .'
 check "nothing was unmounted" on '! dmesg | grep -qE "ublkb[0-9]*\): (Unmounting|Block device removal)" && test $(find /mnt/disk*/crashes -type f | wc -l) -gt 2'
 check "parity agrees" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; paritas status; exit 1'
+# Devices the next server cannot take over, while a container has files open on them. (Docker does not make
+# sure that what it notes of a container is on the disk: of one made seconds before, it may not know that it ran.)
+check "a container writes to a share, with a file open" on 'for i in $(seq 1 60); do docker inspect -f "{{.State.Running}}" sleeper-sleeper-1 2> /dev/null | grep -q true && break; sleep 1; done
+  docker run -d --restart unless-stopped --name holder -v /mnt/disk1/crashes:/m --entrypoint /usr/bin/bash $(docker inspect -f "{{.Image}}" sleeper-sleeper-1) -c "trap : TERM; exec 3>> /m/held; while :; do echo x >&3; sleep 0.1; done" > /dev/null && sleep 3 && test -s /mnt/disk1/crashes/held && sync'
+check "devices that are not taken over are removed, and it is started again" on 'sed -i "s/\"block_size\": *[0-9]*/\"block_size\": 1/" /run/paritas/devices.json && grep -q "\"block_size\": *1\b" /run/paritas/devices.json || exit 1; p=$(systemctl show -P MainPID paritas); kill -9 $p
+  for i in $(seq 1 90); do q=$(systemctl show -P MainPID paritas); [ "$q" != 0 ] && [ "$q" != "$p" ] && timeout 5 paritas status 2> /dev/null | grep -q "served by process $q" && mountpoint -q /mnt/user/crashes && docker ps --format "{{.Names}}" 2> /dev/null | grep -q holder && break; sleep 1; done
+  journalctl _PID=$q -o cat --no-pager | grep -q "are not taken over" && a=$(stat -c %s /mnt/disk1/crashes/held) && sleep 2 && test $(stat -c %s /mnt/disk1/crashes/held) -gt $a || { cat /run/paritas/devices.json; journalctl -u paritas -n 40 --no-pager; docker ps -a; false; }; r=$?; docker rm -f holder > /dev/null; exit $r'
 # One that crashes each time is given up: nothing waits for it then, nor writes to memory.
 check "a server that cannot be kept up is given up, its devices with it" on 'mkdir -p /run/systemd/system/paritas.service.d; printf "[Unit]\nStartLimitBurst=2\n" > /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas
   for k in 1 2 3 4; do p=$(systemctl show -P MainPID paritas); [ "$p" = 0 ] || kill -9 $p; for i in $(seq 1 50); do q=$(systemctl show -P MainPID paritas); { [ "$q" != 0 ] && [ "$q" != "$p" ]; } || systemctl is-failed -q paritas && break; sleep .1; done; sleep 2; done
@@ -1730,6 +1792,8 @@ side() {
 room() {
   local each=$(( (${BOOT_TEST_MEMORY:-3072} + 2048) * 1024 ))
   while [ "$together" = yes ] && [ -n "$(jobs -rp)" ] && [ "$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)" -lt $((each * 2)) ]; do sleep 5; done
+  # Their disks grow as they are written to: one that finds no room ends its part.
+  while [ "$together" = yes ] && [ -n "$(jobs -rp)" ] && [ "$(df --output=avail -B1M "${TMPDIR:-/var/tmp}" | tail -1)" -lt 10240 ]; do sleep 5; done
 }
 for p in "${parts[@]}"; do room; side $p $p; sleep 20; done
 for old in ${BOOT_TEST_FROM:-}; do

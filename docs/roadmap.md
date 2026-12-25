@@ -105,6 +105,23 @@ reports and certificates; guides for contributors; the Installer's release workf
 demo](https://paritasstorage.github.io/ParitasOS/); two-factor for the organisation; releases that
 wait for an approval, and version tags that cannot be moved or deleted.
 
+**Put right since 0.8.0** (2026-12-25), found by the full-system test, on the ZimaBoard and while building what
+comes later:
+
+- Several disks that vanish at the same moment (a cable, a controller, a power supply) gave read errors although
+  parity covered them all. They are made up for at the first read now.
+- What was written last to a disk that is lost for good was said to be safe. The program that waits gets an error now.
+- Disks that come back one after another are all used again, without starting the array anew; and parity that
+  was in doubt after a crash is made right as soon as every disk is back.
+- A disk that does not mount is tried again, and told of.
+- A virtual machine that does nothing takes a tenth of the processor time it took.
+- After a crash of the server, a container that had a file open on a data disk kept the array from coming back until
+  the whole server was started again. And one that Docker left running kept the array from stopping.
+- A new partition table's backup is on the disk before the first one is touched, should the power fail between.
+- A clock set by hand is kept by the server's own clock while it is off.
+- A registry that is busy for a moment is asked again; the included stacks get the server's time zone; an image
+  written to a disk is read back and compared.
+
 Nothing is left to build for it.
 
 ### To do, by the maintainer
