@@ -35,8 +35,8 @@ it.
 ## Good to Know
 
 - **They are no backup.** They are on the same disks, and go when the disks go. Keep a copy elsewhere
-  too: by a [scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself) now, or with
-  [Mirror Backup](Mirror-Backup.md) once it is finished.
+  too: by a [scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself), or with
+  [Mirror Backup](Mirror-Backup.md).
 - **They take the room of what changed since.** What you delete frees no room until the last snapshot
   that has it is gone. If a disk fills up, remove the oldest: Paritas does not do that by itself, as
   ransomware fills disks too.

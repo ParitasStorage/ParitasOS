@@ -2,11 +2,18 @@
 
 Copies of your shares on another Paritas server: a friend's, or one of your own in another place.
 They are encrypted before they leave your server, sent by themselves at night, and kept in versions.
+It is on **Tools › Mirror Backup**.
 
-> **Not all of it is there yet.** Servers can send copies and take them in, both set up on the command
-> line. It has not been tried between two real servers yet, so do not rely on it alone. Getting files back
-> with Paritas itself, removing old versions, and the web page are being built. Until then, make a
-> [scheduled file transfer](Files-and-File-Transfer.md#a-second-copy-by-itself) too.
+> **It is new.** It has not been tried between two homes yet, so do not let it be your only copy of
+> what you cannot replace. One thing is still missing: old versions are not removed, so the copies only
+> grow.
+
+| I want to… | |
+| --- | --- |
+| keep my copies at a friend's | [Go there](#keep-your-copies-at-a-friends) |
+| keep a friend's copies here | [Go there](#keep-a-friends-copies-here) |
+| get files back | [Go there](#get-files-back) |
+| begin again: my server is lost | [Go there](#your-server-is-lost) |
 
 ## What It Is For
 
@@ -17,90 +24,74 @@ They are encrypted before they leave your server, sent by themselves at night, a
 | Fire, theft, a power surge: the whole server is gone | no | no | **yes** |
 
 - **It is for what you cannot replace:** photos, documents. A home's connection sends slowly, so the
-  first copy of a large share takes days or weeks. The runs after it send only what is new.
+  first copy of a large share takes days or weeks. The runs after it send only what is new or changed.
 - **It is not a way to work on the same files in two places.** The other server keeps the
   copies closed: nobody opens or changes a file there.
 - **It is not a second server that takes over** when yours fails. You get your files back from it.
 
-## Before You Begin
-
-- Both servers need Paritas OS, with a version that has Mirror Backup.
-- They have to reach each other: in the same home network, or over
-  [Tailscale](Remote-Access.md) between two homes. **Do not open a port on the router for it**
-  (it uses 8480).
-- Agree on how much room your friend gives. Count your shares, and add some for the versions.
-
 You trust your friend to *keep* the copies, not to keep them secret.
 
-All commands on this page are for **Tools › Console**, or for SSH.
+## Before You Begin
 
-## On the Server That Keeps the Copies
+- Both servers need Paritas OS, with a version that has *Mirror Backup* under **Tools**.
+- They have to [reach each other](#how-two-homes-reach-each-other).
+- Agree on how much room your friend gives. **Shares › Count sizes** tells how large yours are; add
+  some for the versions.
 
-**1. Make a share for the copies alone.** On **Shares**, choose **New share…**, call it `backups`, say, and
-under *Network* leave SMB at *Not shared*. The copies lie in a folder *Mirror Backups*, which only
-`root` can open. But whoever may write to the share could rename that folder, so let nobody.
+## Keep Your Copies at a Friend's
 
-**2. Take copies in**, here with 2000 GiB for all of them together:
+Your friend begins, with [the next part](#keep-a-friends-copies-here), and sends you an *invitation*: a
+long text that begins with `paritas-mirror-1.`
 
-```sh
-paritas mirror receive on --share backups --room 2000
-```
+On your server, on **Tools › Mirror Backup**, under *Copies of This Server*:
 
-This installs the [package](Packages.md) that does the work, if it is not there.
+1. Choose **Enter an Invitation…**, paste the whole text, and **Connect**. Your server looks for the
+   other one, checks that it is the one of the invitation, and makes it ready.
+2. The page shows [**the key**](#the-key). Write it down or **Print** it, choose **I Have Written It
+   Down**, and type it back. Nothing is sent before that.
+3. Choose **Send a Share…**: the share, the days and the time, and how fast it may send at most. 1000 KiB
+   a second, for example, leaves the rest of the home something of the connection.
+4. **Send Now** begins at once, instead of at the next time.
 
-Choose the share with care: once there are copies in it, they stay there.
+The page shows for each share when it is sent next, and how it went last. You are told when a run fails. If the
+server was off at that time, the share is sent once it is back.
 
-**3. Invite the other server**, by any name that tells you whose it is:
+- Each run sends the share as it was at one moment, from a snapshot that is removed afterwards. Disks with
+  ext4 have none: there, files that change during the run may be caught half-way.
+- A long first copy may be interrupted, by a restart or a bad line. It goes on from there.
+- While the files of a disk are away from the shares, as when it does not mount or is being checked, nothing is
+  sent: they would seem to be deleted.
 
-```sh
-paritas mirror receive invite "Ann's"
-```
+## Keep a Friend's Copies Here
 
-This prints a long text that begins with `paritas-mirror-1.`: the *invitation*. It has the addresses of
-your server, its certificate, and a login made for that one server. It is shown this once.
+On **Tools › Mirror Backup**, under *Copies of Other Servers*:
 
-- **Send it in a way that nobody else reads.** Whoever has it can send copies to your server, though not
-  read any, nor get into anything else.
-- It is good for one day, if nobody uses it.
+1. First make a share for the copies alone: **Shares › New share…**, call it `backups`, say, and leave SMB at
+   *Not shared*. The copies lie in a folder in it that only the system can open. But whoever may write to the
+   share could rename that folder, so let nobody.
+2. Choose that share, and the room that all copies together may take. Choose the share with care: once there
+   are copies in it, they stay there. Then **Take Copies In**.
+3. Choose **Invite a Server…**, and give a name that tells you whose it is. **Make the Invitation** shows a
+   long text. It is shown this once.
+4. Send that text to your friend, **in a way that nobody else reads**. Whoever has it can send copies to your
+   server, though not read any, nor get into anything else. It is good for a day.
 
-`paritas mirror receive show` lists who was invited and who sends. `paritas mirror receive off` takes no more
-copies in, and keeps those that are there. `paritas mirror receive end "Ann's"` ends it for one server. Its
-copies stay, unless you add `--delete --yes`.
+The list shows who was only invited, and who sends. **End…** ends it for one server. Its copies stay, unless
+you tick that they are deleted too.
 
 > Think before you delete. After a fire at your friend's, yours may be the last copy there is.
 
-## On the Server That Sends
+The page shows who sends, not yet how much. **Shares › Count sizes** tells how much room the copies take. This is
+all that can be seen of them, even by looking into their folder:
 
-**1. Accept the invitation.** Paste the whole text when it asks for it, as one line, and press Enter:
+| You can see | You cannot see |
+| --- | --- |
+| how much room the copies take | what is in the files |
+| when something was sent, and how much | names of files and folders |
+| the name you gave the server | the key |
 
-```sh
-paritas mirror accept
-```
-
-Your server looks for the other one, checks that it is the one of the invitation, and makes it ready.
-
-**2. Write down the key**, and type it back. [Why](#the-key) is told below. Nothing is sent before that.
-
-```sh
-paritas mirror key
-paritas mirror key --enter
-```
-
-**3. Choose the shares.** This one is sent every night at two, and now for the first time:
-
-```sh
-paritas mirror send photos --at 02:00 --now
-```
-
-`--days sat,sun` chooses the days. `--limit 1000` sends at most 1000 KiB a second, so that the rest of the
-home can go on using the connection. If you send to more than one server, `--to` says which.
-
-**4. Look how it went:** `paritas mirror show`, and `paritas mirror versions photos` for the versions that are
-there. You are told when a run fails.
-
-Each run copies the share as it was at one moment, from a snapshot that is removed afterwards. Disks with
-ext4 have none: there, files that change during the run may be caught half-way. A run that is cut short goes
-on from there the next time.
+A server can only *add* copies. It cannot change or remove what it sent before, nor see those of another. So
+ransomware or a burglar on your friend's server cannot destroy the copies that are with you.
 
 ## The Key
 
@@ -111,50 +102,119 @@ four letters and digits:
 0000-0000-0000-0000-0000-0000-00VM
 ```
 
-**Without the key, nobody can read the copies: you neither.** There is no other way in, and nobody who
+**Without the key, nobody can read the copies, not even you.** There is no other way in, and nobody who
 could help, not your friend and not the Paritas project.
 
 Your server keeps the key too, so that it can send by itself. But the copies are for the day on which that
 server is gone, and the key on it with it. So write it down, and keep it **somewhere else than the
-server**: on paper at another place, or in a password manager that you can open without your home.
+server**: on paper at another place, or in a password manager that you can open without your home. Never
+give it to the friend who keeps the copies.
 
 **That is why you have to type it back** before the first copy is sent. A key that was only looked at is
 soon forgotten, and one letter copied wrong is found now, not after the fire.
 
 - The letters I, L, O and U are never in it, as they are easily read as others. A mistyped key is
   almost always noticed.
-- While your server works, `paritas mirror key` shows the key again.
-- **The key is in the [backups of the settings](The-Boot-Drive.md#backups-of-the-settings), too.** Do not keep
-  such a backup with the friend who has your copies: they could read them then.
+- While your server works, **Show the Key…** shows it again.
+- The key is in the [backups of the settings](The-Boot-Drive.md#backups-of-the-settings) on your disks, and in
+  one that you download. Do not give such a backup to the friend who has your copies. It is left out of
+  settings that a [scheduled transfer](Files-and-File-Transfer.md#a-second-copy-by-itself) sends to another
+  computer.
 
-## What Your Friend Can See
+## Get Files Back
 
-| They see | They do not see |
-| --- | --- |
-| how much room the copies take | what is in the files |
-| when something was sent, and how much | names of files and folders |
-| the name they gave your server | the key |
+1. On **Tools › Mirror Backup**, choose **Get Files Back…**
+2. Choose the version, by its share and its time. For one file or folder only, give its place in the
+   share, such as `holiday/beach.jpg`.
+3. Choose the share they go into, and **Get Them Back**.
 
-Your server can only *add* copies there. It cannot change or remove what it sent before. So
-ransomware or a burglar on your server cannot destroy the copies. Your friend can delete them, and
-nobody else's server sees yours.
+They are put in a new folder there, called *Restored* and the version's name. **Nothing that is there is
+overwritten.** Move them where they belong in the [File Explorer](Files-and-File-Transfer.md), which also shows
+how far it is, under *Transfers*.
 
-This also means that the copies only grow. How old versions will be removed is not decided yet.
+**Try it once** while all is well, with one file. A backup that was never read back is a hope.
 
 ## If a Server Is Lost
 
-**Your friend's server is lost.** Your files are all still with you. Accept a new invitation, from the
-server that comes in its place or from another one. The first copy is made anew.
+### Your Server Is Lost
 
-**Only your USB drive is lost.** Make a [recovery drive](The-Boot-Drive.md#the-drive-failed). The settings
-come back from the array's disks, with the key and the other server in them.
+You need the key from your paper, and your friend.
 
-**Your server is lost, and you have a backup of its settings.** Put it on the new server with a
-recovery drive. It knows the key and the other server again, and `paritas mirror versions` lists what is
-there. *Getting the files back with Paritas is not there yet:* until then, do it as below.
+1. Set up the new server as [a new one](First-Setup.md): the array, and at least one share.
+2. *Your friend*, on **Tools › Mirror Backup**, chooses **New Invitation…** beside the name of your old server.
+   (Not **Invite a Server…**: that would make a new, empty place.) The old login ends with it. Your friend sends
+   you the text.
+3. *You*, on the new server's **Tools › Mirror Backup**, choose **I Have a Key Already…**, and type the key.
+   **Do this before you enter the invitation.**
+4. Then **Enter an Invitation…**, with the new text.
+5. [Get your files back](#get-files-back), share by share.
+6. Choose **Send a Share…** again for each, so that the copies go on.
 
-**Your server is lost, and you have only the key.** That is enough. Your friend's server gives you the
-folder with your copies, and restic opens it with the key, as below.
+**You have a backup of the old server's settings, too?** A [recovery drive](The-Boot-Drive.md#the-drive-failed)
+made with it brings back the shares' settings, the users, the key and your friend's server. Make the array, and
+get your files back: no new invitation is needed. If that backup is one that was *sent by a scheduled transfer*, the key is not in it:
+choose **Forget…** beside your friend's server first, and then go on from step 2.
+
+### Only Your USB Drive Is Lost
+
+Make a [recovery drive](The-Boot-Drive.md#the-drive-failed). The settings come back from the array's disks, with
+the key and your friend's server in them.
+
+### Your Friend's Server Is Lost
+
+Your files are all still with you. Choose **Forget…** beside that server, and enter an invitation from the one that
+comes in its place, or from somebody else. The first copy is made anew, with the same key.
+
+## How Two Homes Reach Each Other
+
+In one home there is nothing to do. Between two homes, use [Tailscale](Remote-Access.md), a private network
+that needs no change to the router. **Do not open a port on the router for Mirror Backup** (it uses 8480).
+
+**Both servers are yours:** log both in to Tailscale with the same account. Then they are in one network.
+
+**The other is a friend's**, with an account of their own: the server that *keeps* the copies is shared with the
+person who *sends* them.
+
+1. Your friend opens the [Machines](https://console.tailscale.com/admin/machines) page of Tailscale's
+   administration, and in the menu of the server chooses **Share**.
+2. Your friend sends you the link. Whoever has it gets in, so treat it like a password.
+3. You open it, and accept with the account that *your server* is logged in with.
+
+The server has to be logged in to Tailscale before the invitation is made in Mirror Backup, as that holds the
+addresses the server has then. If it was not, make a new one.
+
+- A machine that was shared can answer, and cannot begin a connection to yours. That is enough here: the
+  server that sends begins. If you keep each other's copies, share both servers, one each way.
+- Through it you can reach all that the server offers there, as far as the access rules in your friend's Tailscale
+  allow it, each with its own password: the web page and the shares too.
+- The server usually keeps its address when it is shared. If yours cannot find it, look at its address in *your*
+  Tailscale: if that is another one than your friend sees, the invitation does not lead there.
+
+This is how [Tailscale describes it](https://tailscale.com/kb/1084/sharing). **It has not been tried with Mirror
+Backup yet.** Tell us how it went.
+
+## On the Command Line
+
+All of it can be done in **Tools › Console**, or over SSH:
+
+| On the server that keeps the copies | |
+| --- | --- |
+| `paritas mirror receive on --share backups --room 2000` | Take copies in, 2000 GiB at most. |
+| `paritas mirror receive invite "Ann's"` | Invite a server. |
+| `paritas mirror receive invite "Ann's" --instead-of "Ann's"` | A new invitation, for a new server in the place of the lost one. |
+| `paritas mirror receive show` | Who was invited, and who sends. |
+| `paritas mirror receive end "Ann's"` | End it for one server. Its copies stay, unless you add `--delete --yes`. |
+
+| On the server that sends | |
+| --- | --- |
+| `paritas mirror accept` | Enter an invitation. |
+| `paritas mirror key`, `paritas mirror key --enter` | Show the key; type it back, or that of an old server. |
+| `paritas mirror send photos --at 02:00 --now` | Send a share every night at two, and now too. |
+| `paritas mirror show` | How it goes. |
+| `paritas mirror versions` | The versions that are there. |
+| `paritas mirror restore 68b14297 --into photos --path holiday` | Get a folder of a version back. |
+
+The whole reference: [docs/cli.md](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md).
 
 ## Read the Copies Without Paritas
 
@@ -191,5 +251,3 @@ restic -r /media/USB/m0123456789abcdef restore 68b14297 --target restored
 ```
 
 The files are then in `restored/share`.
-
-**Try it once** while all is well, with one small share. A backup that was never read back is a hope.

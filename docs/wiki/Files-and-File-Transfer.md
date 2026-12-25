@@ -50,11 +50,12 @@ at that time, the copy is made once it is back. Only what is new or changed is c
   takes room: tidy the copy up by hand now and then.
 - *Everything in the folder* includes what you add later. *The chosen items* are only those.
 - *This server's settings* can be sent the same way: one backup for each day of the week it is
-  sent on. It holds password hashes and keys, so keep it where only you can read it.
+  sent on. It holds password hashes and keys, so keep it where only you can read it. The key of
+  [Mirror Backup](Mirror-Backup.md#the-key) is left out: have that on paper.
 - The password for the other computer is kept on the boot drive for this, readable by root only.
   With **Make a Key**, none is needed.
 - The copy there is *not encrypted*, and has one version of each file. For a friend's Paritas server,
-  [Mirror Backup](Mirror-Backup.md) encrypts it and keeps versions; it is not finished yet.
+  [Mirror Backup](Mirror-Backup.md) encrypts it and keeps versions.
 
 ## Move from an old NAS
 

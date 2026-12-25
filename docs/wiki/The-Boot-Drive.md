@@ -12,8 +12,9 @@ takes back. A restore can be of everything, or only of the shares, the users or 
 It holds passwords in a protected form, and keys: keep it private.
 
 Those backups are in the same case as the drive. Have the settings sent to another computer too:
-[a second copy, by itself](Files-and-File-Transfer.md#a-second-copy-by-itself). Not to a friend who keeps your
-[Mirror Backup](Mirror-Backup.md): once your server sends copies, their key is in the settings.
+[a second copy, by itself](Files-and-File-Transfer.md#a-second-copy-by-itself). The key of
+[Mirror Backup](Mirror-Backup.md#the-key) is left out there. It is in the backups on the disks and in one that you
+download: do not give that to the friend who keeps your copies.
 
 Write down which disk is in which slot, too: the serial numbers on **Storage › Array ›
 Assignment**.

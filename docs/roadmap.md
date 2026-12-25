@@ -200,8 +200,9 @@ It comes after snapshots, as a mirror is made from one.
 
 **Begun, on the branch `development`:** a server takes in the encrypted copies of others, by `paritas mirror
 receive`: each server has a login and a folder of its own, and can add copies, not change or remove them. And
-it sends its shares, encrypted, on a schedule (`paritas mirror send`), not yet tried between two real servers.
-Restoring by a command, removing old versions and the web page are still to be done. How it is used is in
+it sends its shares, encrypted, on a schedule (`paritas mirror send`), and gets files back, all of it on
+*Tools › Mirror Backup* too. A new server takes the place of a lost one with the key. Not yet tried between two
+homes; removing old versions is still to be done. How it is used is in
 [the guide](wiki/Mirror-Backup.md), and why it is restic in the runtime's `docs/adr/0006-mirror-backup.md`.
 
 ## 1.3.0: Who May Do What

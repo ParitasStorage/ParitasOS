@@ -19,4 +19,6 @@ Good to know:
 - **Networks here** lets your devices reach other things at home through the server,
   such as a printer. Each has to be approved in Tailscale's administration.
 - It works with the array stopped too, so you can help from afar.
+- Two servers in two homes can reach each other this way, for
+  [Mirror Backup](Mirror-Backup.md#how-two-homes-reach-each-other).
 - You run your own coordination server (Headscale)? Give its address there.
