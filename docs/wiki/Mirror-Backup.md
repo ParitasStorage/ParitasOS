@@ -153,7 +153,7 @@ You need the key from your paper, and your friend.
 **You have a backup of the old server's settings, too?** A [recovery drive](The-Boot-Drive.md#the-drive-failed)
 made with it brings back the shares' settings, the users, the key and your friend's server. Make the array, and
 get your files back: no new invitation is needed. If that backup is one that was *sent by a scheduled transfer*, the key is not in it:
-choose **Forget…** beside your friend's server first, and then go on from step 2.
+the page says so, and **Enter the Key…** is all that is missing.
 
 ### Only Your USB Drive Is Lost
 
