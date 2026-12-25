@@ -326,12 +326,15 @@ entry() {
 }
 echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
 systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
-# Paritas looks once, 5 seconds after its start: the list has to be there by then.
+# Paritas looks 5 seconds after its start, so the list has to be there by then; and only if it has not
+# read one today, as `paritas system update` did above, from GitHub.
 for i in $(seq 1 60); do (exec 3<> /dev/tcp/127.0.0.1/8099) 2> /dev/null && break; sleep 1; done
 printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
   > /run/systemd/system/paritas.service.d/test.conf
 systemctl daemon-reload
-systemctl restart paritas
+systemctl stop paritas
+rm -f /var/lib/paritas/releases.json /boot/config/state/releases.json
+systemctl start paritas
 LIST
 # Asked to stop while it is starting Docker, the server does not hold the
 # stop up (systemd starts nothing ordered after it meanwhile).
