@@ -142,11 +142,13 @@ Nothing new: what the beta shows to be wrong, put right.
 
 | What | Entry | Size |
 | --- | --- | --- |
-| Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
+| Getting deleted files back from a disk | *No recovery of deleted…* | L |
 
 **Done for it, on the branch `development`:**
 
 - The server can crash while the shares only pause for a few seconds: the next one goes on with its devices.
+- Share Snapshots: a share as it was in the last hours, days, weeks and months, in the File Explorer and in Windows'
+  *Previous Versions*. None is taken while nothing changed, so disks can sleep.
 - A damaged file is repaired from parity: made anew, compared with its old checksum, and written only if that is
   right.
 - An array of data disks alone, with parity added later: for who begins with one disk, or empties an old NAS

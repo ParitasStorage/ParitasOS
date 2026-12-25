@@ -15,6 +15,7 @@
 
 **Files**
 - [Shares and Users](Shares-and-Users.md)
+- [Snapshots](Snapshots.md)
 - [Files and File Transfer](Files-and-File-Transfer.md)
 
 **Apps**

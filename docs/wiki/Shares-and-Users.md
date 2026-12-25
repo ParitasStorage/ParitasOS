@@ -19,7 +19,7 @@ macOS and Linux computers open it over the network. On the server it is at
 
 A **recycle bin** (**Edit…**, under *Network*) keeps what is deleted over the network for the days you
 choose. It is worth turning on for every share that people work in. It does not keep what is
-overwritten, and is no backup.
+overwritten: [snapshots](Snapshots.md) do, and what is deleted too.
 
 ![Opening a share's recycle bin from the Shares page, ticking what is in it, and Put Back](images/recycle-bin.webp)
 
