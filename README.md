@@ -33,7 +33,7 @@ break.*
 | | |
 | --- | --- |
 | **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Add a disk, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
-| **Looking after files** | Scheduled parity checks that name the files at a mismatch, checksums that find silent damage, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
+| **Looking after files** | Scheduled parity checks that name the files at a mismatch, checksums that find silent damage and repair from parity, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
 | **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
 | **Apps** | Docker, with Compose stacks, 31 ready-made ones to choose from, and registries of your own. Virtual machines (KVM), one with Home Assistant ready made, with their screen in the browser, and USB and PCI devices passed through. |
 | **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |

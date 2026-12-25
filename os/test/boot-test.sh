@@ -326,15 +326,12 @@ entry() {
 }
 echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
 systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
-# Paritas looks 5 seconds after its start, so the list has to be there by then; and only if it has not
-# read one today, as `paritas system update` did above, from GitHub.
+# Paritas looks once, 5 seconds after its start: the list has to be there by then.
 for i in $(seq 1 60); do (exec 3<> /dev/tcp/127.0.0.1/8099) 2> /dev/null && break; sleep 1; done
 printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
   > /run/systemd/system/paritas.service.d/test.conf
 systemctl daemon-reload
-systemctl stop paritas
-rm -f /var/lib/paritas/releases.json /boot/config/state/releases.json
-systemctl start paritas
+systemctl restart paritas
 LIST
 # Asked to stop while it is starting Docker, the server does not hold the
 # stop up (systemd starts nothing ordered after it meanwhile).
@@ -526,9 +523,19 @@ check "a parity check names the file" on 'paritas check > /dev/null; for i in $(
 check "and its notification does" on 'for i in $(seq 1 10); do paritas notify list | grep -qF "$(cat /run/silent-file)" && break; sleep 1; done; paritas notify list | grep -qF "$(cat /run/silent-file)"'
 check "its checksum tells that this file is the damaged one" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done; paritas checksums show; test "$(paritas checksums show | grep "^damaged: ")" = "damaged: $(cat /run/silent-file)"'
 check "the web page shows both" eval "weblogin && web /api/checksums -b $work/cookies | grep -q 'silent.bin' && web /api/status -b $work/cookies | grep -q 'silent.bin'"
+mended='for i in $(seq 1 60); do paritas checksums show | grep -q "being repaired" || break; sleep 1; done; paritas checksums show'
+check "it is repaired from parity" on 'f=$(cat /run/silent-file); test "$(dd if=$f bs=1 count=1 status=none)" = X && paritas checksums mend $f > /dev/null; '"$mended"'; ! paritas checksums show | grep -q "^damaged: " && test "$(dd if=$f bs=1 count=1 status=none)" = S && paritas notify list | grep -q "it was repaired from parity (4.0 KiB were wrong)" || { paritas notify list | head -5; false; }'
+agrees='paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; exit 1'
+check "and parity agrees again" on "$agrees"
+# Damaged again, and parity made to agree with that: it cannot give the file back.
+damage X
+on 'paritas check --policy rewrite > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && break; sleep 2; done
+  paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 1 damaged" && break; sleep 2; done'
+check "where parity agrees with the damage, nothing is written" on 'f=$(cat /run/silent-file); before=$(sha256sum < $f); paritas checksums mend $f > /dev/null; '"$mended"' | grep -q "not repaired: parity and the other disks do not give its old contents back" && test "$(sha256sum < $f)" = "$before"'
 damage S
-check "put right, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
-check "and parity agrees again" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; exit 1'
+check "put right by hand, it is not named any more" on 'paritas checksums start > /dev/null; for i in $(seq 1 90); do paritas checksums show | grep -q "^last .*, 0 damaged" && break; sleep 2; done; paritas checksums show | grep -q "^last .*, 0 damaged"'
+on 'paritas check --policy rewrite > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 1 mismatched" && break; sleep 2; done'
+check "and parity agrees once more" on "$agrees"
 
 echo "== larger disks"
 # The array's disks are 1 GiB. Two larger ones are plugged in, on the spare

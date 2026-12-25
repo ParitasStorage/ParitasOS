@@ -142,12 +142,13 @@ Nothing new: what the beta shows to be wrong, put right.
 
 | What | Entry | Size |
 | --- | --- | --- |
-| Damaged files mended from parity | *Silent damage is found, not mended* | M |
 | Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
 | The server can be restarted, or crash, while the shares only wait | *A server that dies takes the shares with it* | M |
 
 **Done for it, on the branch `development`:**
 
+- A damaged file is repaired from parity: made anew, compared with its old checksum, and written only if that is
+  right.
 - An array of data disks alone, with parity added later: for who begins with one disk, or empties an old NAS
   before its disks are free. It is said to be unprotected wherever its state is shown.
 - A disk that does not mount is tried again, and told of.
@@ -159,6 +160,7 @@ Nothing new: what the beta shows to be wrong, put right.
 - The included stacks use the server's time zone.
 - A registry that is busy for a moment is asked again.
 - Mail and push: a certificate authority of one's own.
+- The cache's disks test themselves on the schedule too.
 
 ## 1.2.0: A Second Copy
 

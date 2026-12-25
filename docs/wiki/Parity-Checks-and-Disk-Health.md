@@ -30,10 +30,12 @@ disks, so once in a season is enough.
 
 **If a file is damaged**, you are told its name:
 
-1. Put it back from your backup.
-2. Look for the cause: the disk's page, its cable, and the memory (memtest86+ from a USB
+1. Choose **Repair from Parity** beside it. Its old contents are made anew from parity and the other disks,
+   and written only if the checksum says that they are right.
+2. If that does not work, put it back from your backup. The page says why.
+3. Look for the cause: the disk's page, its cable, and the memory (memtest86+ from a USB
    drive, overnight).
-3. If you open the file and it is right after all, choose **It Is Right**.
+4. If you open the file and it is right after all, choose **It Is Right**.
 
 ## Disk health
 
