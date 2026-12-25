@@ -652,6 +652,31 @@ check "and parity is right" on 'paritas check > /dev/null; for i in $(seq 1 60);
 shutdown
 }
 
+# The server dies, and the next one goes on with its devices.
+part_crash() {
+boot
+mounted || fail "the array is not served"
+echo "== the server crashes"
+on 'paritas share set crashes --cache no > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/crashes && break; sleep 1; done
+  cat > /tmp/write.sh << "END"
+i=0; while ! [ -e /tmp/stop ]; do i=$((i + 1)); f=/mnt/user/crashes/$((i % 20)); head -c 1M /dev/urandom > /tmp/one; { dd if=/tmp/one of=$f.new bs=1M conv=fsync status=none && mv $f.new $f && cmp /tmp/one $f; } || echo "failed: $f"; done; echo "$i written"
+END
+  rm -f /tmp/stop; systemd-run -q --unit=writer --property=StandardOutput=file:/tmp/written --property=StandardError=file:/tmp/written bash /tmp/write.sh'
+crashed='sleep 3; p=$(systemctl show -P MainPID paritas); kill -9 $p; for i in $(seq 1 300); do q=$(systemctl show -P MainPID paritas); [ "$q" != 0 ] && [ "$q" != "$p" ] && journalctl _PID=$q -o cat --no-pager | grep -q "went on with the devices of the server that died" && exit 0; sleep .1; done; journalctl -u paritas -n 40 --no-pager; exit 1'
+check "the next server goes on with its devices" on "$crashed"
+check "again" on "$crashed"
+check "and once more" on "$crashed"
+check "what wrote files only waited" on 'touch /tmp/stop; for i in $(seq 1 60); do systemctl is-active -q writer || break; sleep 1; done; cat /tmp/written; grep -q " written" /tmp/written && ! grep -v " written" /tmp/written | grep -q .'
+check "nothing was unmounted" on '! dmesg | grep -qE "ublkb[0-9]*\): (Unmounting|Block device removal)" && test $(find /mnt/disk*/crashes -type f | wc -l) -gt 2'
+check "parity agrees" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 2; done; paritas status; exit 1'
+# One that crashes each time is given up: nothing waits for it then, nor writes to memory.
+check "a server that cannot be kept up is given up, its devices with it" on 'mkdir -p /run/systemd/system/paritas.service.d; printf "[Unit]\nStartLimitBurst=2\n" > /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas
+  for k in 1 2 3 4; do p=$(systemctl show -P MainPID paritas); [ "$p" = 0 ] || kill -9 $p; for i in $(seq 1 50); do q=$(systemctl show -P MainPID paritas); { [ "$q" != 0 ] && [ "$q" != "$p" ]; } || systemctl is-failed -q paritas && break; sleep .1; done; sleep 2; done
+  for i in $(seq 1 20); do ls /sys/block | grep -q ublkb || break; sleep 1; done; systemctl is-failed paritas; ls /sys/block | grep ublkb; mount | grep mergerfs; systemctl is-failed -q paritas && ! ls /sys/block | grep -q ublkb && ! mount | grep -q mergerfs'
+check "started again, all is there" on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/crashes && break; sleep 1; done; sleep 2; test $(ls /mnt/user/crashes | wc -l) -gt 2'
+shutdown
+}
+
 # Virtual machines.
 part_machines() {
 boot
@@ -1529,7 +1554,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then

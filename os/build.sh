@@ -76,7 +76,7 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --dpkgopt=path-exclude=/usr/share/initramfs-tools/hooks/kms \
   --customize-hook="copy-in '$here/overlay/.' /" \
   --customize-hook="upload '$binary' /usr/local/sbin/paritas" \
-  --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
+  --customize-hook="copy-in '$runtime/contrib/systemd/paritas.service' '$runtime/contrib/systemd/paritas-gone.service' '$runtime/contrib/systemd/paritas-web.service' /etc/systemd/system" \
   --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   --customize-hook="bash '$here/build-packages.sh' \"\$1\" '$stick/paritas/packages' '$work/packages.tsv' '$work/built-using.txt'" \
