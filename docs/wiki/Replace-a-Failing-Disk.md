@@ -17,6 +17,12 @@ failed disk:
 Until it is settled, avoid heavy use: with one parity disk, nothing covers a
 second failure.
 
+**Then follow Storage › Actions › Replace a Failing Disk.** It asks which disk it is, leads you through
+the safest way for it, and goes on where it was after a restart. The rest of this page is the same by
+hand.
+
+![A guide under Actions: the missing disk is chosen, then the new one, and it is rebuilt](images/guide.webp)
+
 ## If the disk is already missing
 
 You need a new disk **at least as large as the old one**, and no larger than
@@ -46,7 +52,7 @@ This is the best time to act, as nothing has to be unprotected for it.
 
 **If you can connect the new disk beside the old one** (a USB 3 enclosure will do):
 
-1. Open **Storage › Assign Disks**, and choose **Change…** beside the disk.
+1. Open **Storage › Array › Assignment**, and choose **Change…** beside the disk.
 2. Choose the new disk, and **Change disk 2**.
 
 The old disk is copied while it goes on working. What it cannot read is made from the others.
@@ -61,9 +67,8 @@ that disk, then **Replace…** as above. While it is rebuilt, one failure less i
 
 ## If the new disk is refused
 
-- *Not blank*: only blank disks can be chosen, so that nothing is erased by
-  mistake. Wipe it first, or use `paritas replace disk2 /dev/sdX --force`, which
-  destroys what is on it.
+- *Not blank*: the **Replace…** window takes blank disks only. In **Storage › Actions** you can tick
+  that it is erased, and so can `paritas replace disk2 /dev/sdX --force`. What is on it is gone then.
 - *Too small*: two disks sold as the same size can differ a little. It must be
   at least as large as the old one.
 

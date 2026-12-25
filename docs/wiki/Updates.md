@@ -1,6 +1,6 @@
 # Updates
 
-**Settings › Update** shows new versions. **Install this version** downloads it to the
+**Settings › Update** shows new versions, and what is new in each under **Release Notes**. **Install this version** downloads it to the
 USB drive, checks that the Paritas project signed it, and asks for a restart.
 
 - Your files, shares and settings stay.

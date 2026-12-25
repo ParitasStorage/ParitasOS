@@ -1,7 +1,7 @@
 # Packages
 
 The system comes fresh from the USB drive at each start, so a tool installed by hand is
-gone afterwards. **Packages** has a choice of tools that stay, tried with each version:
+gone afterwards. **Tools › Packages** has a choice of tools that stay, tried with each version:
 
 | Package | What for |
 | --- | --- |

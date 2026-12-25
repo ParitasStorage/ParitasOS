@@ -7,6 +7,8 @@ protected.
 **Before you start:** the other disks have room for its files. All of them are in
 use, and nothing is being rebuilt.
 
+**Storage › Actions › Take a Disk Out** leads you through it. By hand:
+
 ## 1. Empty it
 
 1. Open **Storage › Array**, then the disk, and go to *Empty This Disk*.
@@ -18,7 +20,7 @@ use, and nothing is being rebuilt.
 
 Files that are open are tried again later, and listed if they could not be moved.
 Docker and virtual machines keep their data on one disk: if it is this one, move
-that first (**Docker › Settings** and **VMs › Settings**).
+that first (**Docker › Docker Settings** and **VMs › VM Settings**).
 
 ## 2. Take it out
 

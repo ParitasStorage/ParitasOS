@@ -38,7 +38,7 @@ async function record(d) {
   await d.js('post("/api/system/clock", { time: Math.round(Date.now() / 1000) }).then(() => 1)');
   // What was answered before that, and before the login, is asked again.
   await d.js('for (const k of Object.keys(window.__recorded)) delete window.__recorded[k]; Promise.all(["/api/session", "/api/system"].map((u) => fetch(u))).then(() => 1)');
-  const routes = await d.js('[...document.querySelectorAll("#menu a[data-route]")].map((a) => a.dataset.route)');
+  const routes = await d.js('[...new Set([...document.querySelectorAll("#menu a[data-route], .page-tabs a")].map((a) => a.getAttribute("href").slice(2)).concat(paritasActions.names().map(([to]) => to)))]');
   const { projects } = (await d.js('fetch("/api/docker").then((r) => r.json())')).docker;
   const { containers } = (await d.js('fetch("/api/docker/objects").then((r) => r.json())')).objects;
   const { machines } = (await d.js('fetch("/api/vms").then((r) => r.json())')).vms;

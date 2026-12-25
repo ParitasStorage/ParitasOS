@@ -18,12 +18,15 @@ smartctl -t long /dev/sdX     # starts it, and says how long it takes
 smartctl -l selftest /dev/sdX # the result, afterwards
 ```
 
-## Steps
+**The easiest way: Storage › Actions › Add a Disk.** It leads you through all of it, and stops and
+starts the array for you. What it does is this:
+
+## Steps by hand
 
 1. Put the disk in. With hot-swap bays the server can stay on: on **Storage ›
    Unassigned Disks**, choose **Look for new disks**. Otherwise shut down, connect
    it, and start again.
-2. Open **Storage › Assign Disks** and choose **Stop the array**. The shares are
+2. Open **Storage › Array › Assignment** and choose **Stop the array**. The shares are
    away for a minute.
 3. In the empty slot at the end (*Disk 4 (empty)*, say), choose the new disk.
    Check its model and serial number.
@@ -31,7 +34,7 @@ smartctl -l selftest /dev/sdX # the result, afterwards
 5. The array starts by itself. On **Storage › Array**, choose **Format…** for the
    new disk.
 
-![Assign Disks: the array is stopped, the new disk chosen in the empty slot and added; the array starts, and the disk is folded in](images/add-disk.webp)
+![Assignment: the array is stopped, the new disk chosen in the empty slot and added; the array starts, and the disk is folded in](images/add-disk.webp)
 
 It can be used right away. In the background it is *folded in*: added to
 parity, piece by piece. **The files on the new disk are protected once that is
@@ -45,7 +48,7 @@ stay where they are.
 
 ## A second parity disk
 
-The same way, in the slot *Parity Q (empty)*. It must be at least as large as the
+**Storage › Actions › Add a Second Parity Disk**, or by hand the same way, in the slot *Parity Q (empty)*. It must be at least as large as the
 largest data disk. It is computed in the background; until then, the array
 survives as many failures as before, not more.
 

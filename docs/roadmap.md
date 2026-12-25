@@ -60,10 +60,38 @@ of real SSDs, USB enclosures of the makers named.
 
 Mirror Backup (1.2.0) goes further than scheduled transfers: versions, encryption, a friend's server.
 
+## 0.8.0: What Use Shows
+
+Small things found by using 0.7.0, before the beta:
+
+- The array's identity, generation and dirty regions are on the Array page only, no longer in the
+  header of every page. Parity in doubt is told of on the Dashboard and the Array page.
+- A stack that names a share there is none of is not started, and the share can be made at once. Before,
+  what it wrote there was in memory, and lost at a restart.
+- How far the download of a stack's images is, and links to its web pages that work.
+- Every included stack was run for real, and what was wrong with eight of them put right: AdGuard Home and
+  the reverse proxy could not start, as the server had their ports; Syncthing could not write its settings;
+  Paperless could not write to its folder in a share.
+- Port 53 is free on the server, for a DNS server in a container.
+- Registries of one's own for Docker, with a login, a certificate authority of their own, or in place of Docker
+  Hub.
+- **Storage › Actions**: guides through replacing a disk, adding one, moving to a larger one, taking one out, a second
+  parity disk and a cache.
+- A shorter menu: the storage pages in four entries, *Hardware* and *Packages* under *Tools*, and a closed
+  group shows the badge of what is in it.
+- Release notes in a window of their own, as they are meant to look.
+- Twelve more templates for Docker: Plex, Immich, Pi-hole, Wiki.js, MediaWiki, Homer, n8n, Node-RED, Ollama with
+  Open WebUI, Actual Budget, Memos and TasmoAdmin; graphics (Intel, AMD) for those that can use them.
+- Templates for virtual machines, with Home Assistant OS as the first.
+- The drives in the chassis view can stand upright.
+- Docker's data can go on the cache. Moved in the seconds in which the array starts, it stayed where it was
+  but was said to have moved: starting, stopping and moving Docker take turns now.
+- Half the memory with many disks: 1.6 GB with 24 busy data disks, measured, where 0.7.0 took 3.2.
+
 ## 0.9.9: The Beta
 
 The beta of 1.0.0, and the first version meant for others; the repositories are public since
-2026-12-24. It is 0.7.0 with what its use shows put right, and has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
+2026-12-24. It is 0.8.0 with what its use shows put right, and has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
 rest of the hardware is what the beta is for (see the README, *Beta Testers Wanted*).
 
 What it has is there. Every format on the disks and the stick has its version, and the boot test
@@ -86,12 +114,11 @@ Nothing is left to build for it.
 | The release key offline, and gone from the dev VM (OS: *The release key lives on the dev VM*) | Lost, no update can be signed; leaked, anyone's can |
 | The name searched for: trademarks, and products called Paritas | Renaming after the beta breaks every link and server |
 | The Installer started as it is downloaded, on Windows, and on macOS and Linux if there is one (installer: *The released programs have not been started*) | It is the first thing anyone runs |
-| 0.7.0 used on the ZimaBoard, and a disk changed there | The fixes come before strangers do |
+| 0.8.0 used on the ZimaBoard, and a disk changed there | The fixes come before strangers do |
 
 ### On the day
 
-1. What the [OS's list](improvements.md#priorities) still names. The user guide goes
-   live as the wiki (`docs/wiki/`).
+1. What the [OS's list](improvements.md#priorities) still names.
 2. Installer: a release candidate installed the way a user would, over the internet. *Microsoft Defender quarantined a test build*: reported to
    Microsoft with the public file, if it happens again.
 
@@ -120,7 +147,7 @@ Nothing new: what the beta shows to be wrong, put right.
 | The server can be restarted, or crash, while the shares only wait | *A server that dies takes the shares with it* | M |
 | Parity in doubt is made anew as soon as it can be | *Parity in doubt is recomputed only at a start* | M |
 | An array of data disks alone, one or more, and parity added later: for who begins with one disk, or empties an old NAS before its disks are free. Said to be unprotected wherever its state is shown, and asked about before it is made | *An array needs a parity disk from the start* | L |
-| Less memory for each data disk, measured with 8, 16 and 24 of them | *Memory grows with the number of data disks* | S |
+| Memory measured with 8, 16 and 24 disks | *Memory grows with the number of data disks* | S |
 
 Before an array without parity is built, to be settled: what tells after a crash where parity may be
 wrong once it is added, as that is kept on the parity disks; whether the last parity disk can be taken
@@ -183,7 +210,7 @@ monitoring*; UGREEN's lights and fans; ARM; scale-out.
 | --- | --- |
 | Two or three SATA hard disks on the test board, or testers with some | 1.0.0: spin-down, pulling a disk, power cuts, speed |
 | A UPS with a USB cable | Settings › UPS, tried with a simulated one only |
-| A SAS2 or SAS3 card that may be lost, and Broadcom's files | Hardware › SAS Cards |
+| A SAS2 or SAS3 card that may be lost, and Broadcom's files | Tools › Hardware › SAS Cards |
 | A second server | 1.2.0: Mirror Backup between two homes |
 | A Mac and a Linux PC | 1.0.0: the installer |
 | The release key offline | **0.9.9** |

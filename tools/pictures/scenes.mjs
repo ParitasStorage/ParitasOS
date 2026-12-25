@@ -75,6 +75,22 @@ export const scenes = {
     },
   },
 
+  // Storage › Actions: a guide, from which disk to its rebuilding.
+  guide: {
+    async before(d) {
+      await d.go('storage/actions');
+      await d.until('document.querySelectorAll("#actions-body .card").length === 6');
+    },
+    async film(f) {
+      await f.shot(1300);
+      await f.click(['a.card', 'Replace a Failing Disk'], 'document.querySelector("#actions-body input[type=radio]")', 1300);
+      await f.click('#actions-body input[value="disk 3"]', 'document.querySelector("#guide-disk option[value=\\"/dev/sdg\\"]")', 1000);
+      await f.choose('#guide-disk', '/dev/sdg', 900);
+      await f.click(['button', 'Rebuild onto It'], 'document.querySelector(".guide progress")', 900);
+      await f.lapse(14, 900, 200);
+    },
+  },
+
   'replace-disk': {
     async before(d) {
       await d.go('storage');

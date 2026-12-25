@@ -2,18 +2,28 @@
 
 A whole computer inside the server, with Linux or Windows. The server's processor
 must support it, and that must be on in the BIOS (*Intel VT-x* or *AMD-V/SVM*):
-**VMs › Settings** says whether it is.
+**VMs › VM Settings** says whether it is.
 
-## Make one
+## Home Assistant, ready made
+
+**VMs › Templates › Home Assistant** makes a machine with Home Assistant OS: its newest image is
+downloaded (about 600 MB), checked against what its maker says it must be, and started. The machine's page then shows
+the address it is at. This is the full Home Assistant, with add-ons and its own backups; the one under
+**Docker › Templates** is the program alone.
+
+- Give it 4 GB of memory if you can; 2 GB is the least.
+- A Zigbee or Z-Wave stick: shut the machine down, and choose the stick under **Edit… › USB devices**.
+
+## Make one yourself
 
 1. Put the installer's `.iso` file into a share.
-2. Turn virtual machines on in **VMs › Settings**, and choose the disk they lie on.
+2. Turn virtual machines on in **VMs › VM Settings**, and choose the disk they lie on.
 3. **VMs › Virtual Machines › Add VM…**: a name, processors, memory, the size of
    its disk, and the `.iso` in its CD drive. The disk takes only the room that is
    used.
 4. Start it, and open its **Screen** on its page.
 
-A system that comes as a ready-made disk, such as Home Assistant's `.qcow2`, or a machine from
+A system that comes as a ready-made disk, or a machine from
 elsewhere (`.vmdk`, `.vdi`, `.vhdx`): put the file into a share, and choose it under **Copy its disk
 from an image**. Unpack it first if it ends in `.xz` or `.zip`.
 

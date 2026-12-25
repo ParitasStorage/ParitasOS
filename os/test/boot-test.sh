@@ -36,6 +36,11 @@
 #
 # With PEBBLE=/path/to/pebble (Debian's package `pebble`, a certificate
 # authority for tests), the web page's certificate is gotten from it.
+#
+# Every included stack (Docker > Templates), run for real, before a release:
+#
+#   node os/test/stacks.mjs > /tmp/stacks.json
+#   STACKS=/tmp/stacks.json BOOT_TEST_PARTS=stacks BOOT_TEST_MEMORY=8192 os/test/boot-test.sh IMAGE
 set -euo pipefail
 img=$(realpath "$1")
 zip=${img%.img}.zip
@@ -124,7 +129,7 @@ boot() {
   # With an IOMMU, as most servers have, and a USB controller alone in its
   # group, to be given to a virtual machine; out of the way, as the network
   # interfaces are named by their place.
-  qemu-system-x86_64 "${kvm[@]}" -machine q35,kernel-irqchip=split -m 3072 -smp 4 \
+  qemu-system-x86_64 "${kvm[@]}" -machine q35,kernel-irqchip=split -m ${BOOT_TEST_MEMORY:-3072} -smp 4 \
     -device intel-iommu,intremap=on \
     -device pcie-root-port,id=spare,chassis=9,slot=9,addr=0x10 -device qemu-xhci,id=spareusb,bus=spare \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -321,10 +326,15 @@ entry() {
 }
 echo "[$(entry 10.0.0-rc.1 true),$(entry 9.9.9 false)]" > /tmp/rel/list.json
 systemd-run -q --unit=releases python3 -m http.server -b 127.0.0.1 -d /tmp/rel 8099
+# Paritas looks 5 seconds after its start, so the list has to be there by then; and only if it has not
+# read one today, as `paritas system update` did above, from GitHub.
+for i in $(seq 1 60); do (exec 3<> /dev/tcp/127.0.0.1/8099) 2> /dev/null && break; sleep 1; done
 printf '[Service]\nEnvironment=PARITAS_RELEASES_URL=http://127.0.0.1:8099/list.json\n' \
   > /run/systemd/system/paritas.service.d/test.conf
 systemctl daemon-reload
-systemctl restart paritas
+systemctl stop paritas
+rm -f /var/lib/paritas/releases.json /boot/config/state/releases.json
+systemctl start paritas
 LIST
 # Asked to stop while it is starting Docker, the server does not hold the
 # stop up (systemd starts nothing ordered after it meanwhile).
@@ -654,6 +664,15 @@ check "and the server has it back once the machine is off" on "$spare; paritas v
 check "a disc image outside the shares is refused" on '! paritas vm set probe --iso /etc/shadow 2> /dev/null'
 
 check "a file Compose refuses is not taken" eval "! echo 'services: [' | on 'paritas compose set broken -' 2> /dev/null && on '! test -e /etc/paritas/compose/broken'"
+on 'printf "services:\n  a:\n    image: paritas-test:1\n    command: /usr/bin/sleep 9999\n    stop_signal: KILL\n    ports: [\"53:53/udp\"]\n    volumes: [\"/mnt/user/papers/in/new:/in\"]\n" | paritas compose set papers - > /dev/null'
+idle='for i in $(seq 1 60); do paritas compose list | grep "^papers" | grep -q "under way" || break; sleep 1; done'
+check "a project that names a share there is none of is not started, which it says" on "$idle; paritas compose list | grep -A1 '^papers: 0 of 0' | grep -q 'there is no share papers' && ! test -e /mnt/user/papers || { paritas compose list; ls /mnt/user; false; }"
+check "with the share it is, also on port 53" on "paritas share create papers > /dev/null && paritas compose up papers > /dev/null && $idle; paritas compose list | grep -q '^papers: 1 of 1' && docker port papers-a-1 | grep -q ':53$' || { paritas compose list; ss -lnup; false; }"
+check "its folder is for all who may use the share" on 'test "$(stat -c "%a %u %G" /mnt/user/papers/in/new)" = "2775 0 users" || { stat /mnt/user/papers/in/new; false; }'
+on 'printf "services:\n  b:\n    image: paritas-test:1\n    command: /usr/bin/sleep 9999\n    ports: [\"443:443\"]\n" | paritas compose set taken - > /dev/null; for i in $(seq 1 60); do paritas compose list | grep "^taken" | grep -q "under way" || break; sleep 1; done'
+check "a port that is taken is told of in plain words" on 'paritas compose list | grep -q "port 443 is used already, by Paritas.s own web page" || { paritas compose list; false; }'
+on 'paritas compose remove papers; paritas compose remove taken; paritas share remove papers --delete-files' > /dev/null 2>&1
+check "names are looked up without a port 53 of the server's own" on 'grep -q "^hosts:.*files.*resolve" /etc/nsswitch.conf && ! ss -lnutp | grep systemd-resolve | grep -q ":53 " && ! grep -q "127\.0\.0\.5" /etc/resolv.conf && test "$(getent hosts $(hostname) | wc -l)" -ge 1'
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
 check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
@@ -678,6 +697,24 @@ shutdown
 
 # A second copy of what matters, a safer way in, and what is kept of the
 # machine itself.
+# Every included stack, run for real: only with STACKS, what stacks.mjs writes, as it takes an
+# hour, the internet and 30 GB of room; STACKS_ONLY names some. What it says is read by someone.
+part_stacks() {
+echo "== the included stacks"
+truncate -s 26G $work/big.img
+more+=(-device virtio-scsi-pci,id=bigs,addr=0x12 -drive if=none,id=big,format=raw,discard=unmap,file=$work/big.img
+  -device scsi-hd,bus=bigs.0,drive=big,serial=BIG)
+boot
+served || fail "the array is not served"
+on 'paritas docker show | head -5; paritas cache show | head -5; paritas cache remove --force'
+check "a large cache, with Docker's data on it" on 'paritas cache set /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_BIG --erase && paritas docker enable --on cache && for i in $(seq 1 60); do docker info -f "{{.DockerRootDir}}" 2> /dev/null | grep -q ^/mnt/cache && exit 0; sleep 2; done; paritas docker show; exit 1'
+on 'cat > /root/stacks.json' < "$STACKS"
+on 'cat > /root/stacks.py' < "$(dirname "$0")/stacks.py"
+on "python3 /root/stacks.py /root/stacks.json ${STACKS_ONLY:-}" | tee $work/stacks.txt
+check "every included stack was run" grep -q '^DONE' $work/stacks.txt
+shutdown
+}
+
 part_copies() {
 echo "== kernel options, and the machine's identity"
 # Two disks for a cache that mirrors itself: on a controller that lets them be
@@ -816,6 +853,11 @@ monitor "device_add scsi-hd,id=mirrorA,bus=mirrors.0,drive=mirA,serial=MIRA"
 check "and, plugged in again, is filled while all runs" on 'for i in $(seq 1 90); do test $(paritas cache show 2> /dev/null | grep -c "has everything") = 2 && ! paritas cache show | grep -qE "copying|putting" && break; sleep 2; done; paritas cache show; test $(paritas cache show | grep -c "has everything") = 2 && cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum'
 check "its files go to the array, and it is no cache any more" on 'paritas share set media --cache no > /dev/null; paritas cache mover start > /dev/null; for i in $(seq 1 90); do paritas cache remove > /dev/null 2>&1 && break; sleep 1; done; ! paritas cache show | grep -q "^cache" && cd /mnt/user/media && sha256sum -c --quiet /boot/config/mirrored.sum'
 check "a Btrfs cache on one disk is mirrored later" on 'paritas cache set '"$mira"' --filesystem btrfs --erase > /dev/null && btrfs filesystem df /mnt/cache | grep -q "^Data, single" && ! paritas cache mirror '"$mirb"' 2> /dev/null && paritas cache mirror '"$mirb"' --erase > /dev/null; for i in $(seq 1 60); do test $(paritas cache show | grep -c "has everything") = 2 && ! paritas cache show | grep -qE "copying|putting" && break; sleep 1; done; btrfs filesystem df /mnt/cache | grep -q "^Data, RAID1" && ! btrfs filesystem df /mnt/cache | grep -v GlobalReserve | grep -q single || { paritas cache show; btrfs filesystem df /mnt/cache; false; }'
+
+check "Docker's data goes on the cache, its projects' folders too" on 'paritas docker enable --on cache | grep -q started && docker info --format "{{.DockerRootDir}}" | grep -qx /mnt/cache/.paritas/docker && test -d /mnt/cache/appdata && paritas docker show | grep -q "^data on    the cache"'
+check "whose share stays there, and the mover leaves them" on 'echo kept > /mnt/cache/appdata/kept.txt; for i in $(seq 1 15); do test -e /mnt/user/appdata/kept.txt && break; sleep 1; done; test -e /mnt/user/appdata/kept.txt && paritas cache show | grep -q "^shares.*appdata (only)" && paritas cache mover start > /dev/null; sleep 8; test -e /mnt/cache/appdata/kept.txt && ! ls /mnt/disk*/appdata/kept.txt 2> /dev/null'
+check "the cache is not given up meanwhile" on '! paritas cache remove --force 2> /tmp/err && grep -q "Docker keeps its data on the cache" /tmp/err && mountpoint -q /mnt/cache'
+check "and Docker goes back to a disk" on 'paritas docker enable --on disk1 | grep -q started && docker info --format "{{.DockerRootDir}}" | grep -qx /mnt/disk1/.paritas/docker && rm /mnt/cache/appdata/kept.txt'
 
 echo "== a machine from an image"
 on 'cd /mnt/user/media && head -c 40M /dev/urandom > /tmp/a.img && truncate -s 100M /tmp/a.img && qemu-img convert -f raw -O vmdk /tmp/a.img "Old Server.vmdk" && qemu-img create -q -f qcow2 -b /etc/shadow -F raw evil.qcow2 && cp evil.qcow2 evil.img; paritas vm enable --on disk1 > /dev/null'
@@ -1123,6 +1165,22 @@ on 'cat > /tmp/app.yaml; echo "GREETING=not for the page" > /tmp/app.env' < $wor
 check "a project has its variables beside its Compose file" on 'paritas compose set app /tmp/app.yaml --env /tmp/app.env > /dev/null; for i in $(seq 1 60); do paritas compose logs app 2> /dev/null | grep -q "it says not for the page" && break; sleep 1; done; paritas compose logs app | grep -q "it says not for the page" && test "$(ls -A /boot/config/paritas/compose/app | sort | xargs)" = ".env compose.yaml" && ! paritas compose show app | grep -q "not for" || { ls -A /boot/config/paritas/compose/app; paritas compose list; false; }'
 named() { web /api/docker -b $work/cookies > $work/docker.json; grep -q '"variables":\["GREETING"\]' $work/docker.json && ! grep -q 'not for the page' $work/docker.json && web '/api/docker/env?name=app' -b $work/cookies | grep -q 'not for the page'; }
 check "the web page names them, and gives them only when asked" named
+# One that wants a login, with a certificate no public authority signed.
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Registry Authority" -keyout $work/reg-ca.key -out $work/reg-ca.pem 2> /dev/null
+openssl req -newkey rsa:2048 -nodes -subj /CN=10.0.2.2 -keyout $work/reg.key -out $work/reg.csr 2> /dev/null
+openssl x509 -req -in $work/reg.csr -CA $work/reg-ca.pem -CAkey $work/reg-ca.key -CAcreateserial -days 30 -extfile <(echo subjectAltName=IP:10.0.2.2) -out $work/reg.pem 2> /dev/null
+python3 "$(dirname "$0")/registry.py" puller "a secret" $work/reg.pem $work/reg.key > $work/private.port 2> /dev/null &
+others+=($!)
+for i in $(seq 1 50); do [ -s $work/private.port ] && break; sleep 0.1; done
+private=10.0.2.2:$(cat $work/private.port)
+on 'cat > /tmp/reg-ca.pem' < $work/reg-ca.pem
+check "a registry with an unknown certificate is not taken, which is told" on 'echo "a secret" | paritas docker registry set '$private' --user puller --stdin 2> /tmp/err; grep -q "give the authority.s certificate" /tmp/err && paritas docker registry list | grep -q "^none" || { cat /tmp/err; false; }'
+check "nor one with a wrong password" on 'echo wrong | paritas docker registry set '$private' --user puller --stdin --ca /tmp/reg-ca.pem 2> /tmp/err; grep -q "does not take that user and password" /tmp/err && ! test -e /etc/docker/certs.d/'$private' || { cat /tmp/err; false; }'
+check "with both right it is, and no container stops for it" on 'a=$(docker ps -q | sort); echo "a secret" | paritas docker registry set '$private' --user puller --stdin --ca /tmp/reg-ca.pem | grep -q "logged in as puller" && test "$a" = "$(docker ps -q | sort)" && paritas docker registry list | grep -q "^'$private': logged in as puller"'
+check "a project gets its image from there" on 'docker tag paritas-test:1 '$private'/hidden:1 && docker push -q '$private'/hidden:1 > /tmp/push 2>&1 && docker rmi '$private'/hidden:1 > /dev/null && printf "services:\n  a:\n    image: '$private'/hidden:1\n    command: /usr/bin/sleep 9999\n    stop_signal: KILL\n" | paritas compose set hidden - > /dev/null; for i in $(seq 1 60); do paritas compose list | grep -q "^hidden: 1 of 1" && exit 0; sleep 1; done; cat /tmp/push; paritas compose list; exit 1'
+check "which is looked up for newer ones" on 'paritas docker updates > /tmp/updates 2>&1; ! grep -q "could not be looked up" /tmp/updates || { cat /tmp/updates; false; }'
+check "the password is shown nowhere" eval "web /api/docker -b $work/cookies > $work/docker.json; grep -q '\"user\":\"puller\"' $work/docker.json && ! grep -q 'a secret' $work/docker.json && on '! paritas docker show | grep -q \"a secret\" && ! journalctl -b | grep -q \"a secret\"'"
+on 'paritas compose remove hidden > /dev/null; docker rmi '$private'/hidden:1 > /dev/null'
 check "there is no newer image yet" on 'paritas docker updates > /tmp/updates 2>&1; grep -q "^no newer images$" /tmp/updates || { cat /tmp/updates; false; }'
 check "a newer one is pushed" on 'c=$(docker create paritas-test:1 /usr/bin/bash) && docker commit -m newer $c 127.0.0.1:5000/app:1 > /dev/null && docker rm $c > /dev/null && docker push -q 127.0.0.1:5000/app:1 > /dev/null'
 check "it is found, while the container is of the old one" on 'paritas docker updates > /tmp/updates 2>&1; paritas compose list > /tmp/list; grep -q "^1 image has a newer one" /tmp/updates && grep -q "^  127.0.0.1:5000/app:1$" /tmp/updates && grep -q "^app: .*newer images are there" /tmp/list && ! grep -q "^sleeper: .*newer" /tmp/list || { cat /tmp/updates /tmp/list; false; }'
@@ -1313,6 +1371,7 @@ for i in $(seq 1 60); do on 'paritas status | grep -q "served by process"' && br
 check "the array started by itself" on 'paritas status | grep -q "served by process"'
 check "with its three data disks" on 'paritas status | grep -q "disk 3 .*active"'
 check "Docker and its project start by themselves" on 'for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
+check "the registry's login and certificate are there again" on 'grep -q "'$private'" /root/.docker/config.json && test "$(stat -c %a /root/.docker/config.json)" = 600 && test -s /etc/docker/certs.d/'$private'/ca.crt && docker pull -q '$private'/hidden:1 > /dev/null && paritas docker registry remove '$private' > /dev/null && ! grep -q "'$private'" /root/.docker/config.json && ! test -e /etc/docker/certs.d/'$private''
 check "the share and its file are back" on 'sleep 5; test "$(cat /mnt/user/media/file.txt)" = kept'
 check "the cache is mounted again, its file in the share" on 'for i in $(seq 1 30); do findmnt -no FSTYPE /mnt/cache | grep -qx xfs && test -f /mnt/user/media/cached.bin && exit 0; sleep 2; done; exit 1'
 check "the mover moves it to the array" on 'paritas cache mover start > /dev/null && for i in $(seq 1 60); do ! test -e /mnt/cache/media/cached.bin && ls /mnt/disk*/media/cached.bin > /dev/null 2>&1 && exit 0; sleep 2; done; exit 1'

@@ -28,7 +28,7 @@
 
 | Grows with | What | How much |
 | --- | --- | --- |
-| Number of data disks | Memory | Up to 128 MB for each. 4 GB is enough for about 8 data disks, 8 GB for about 24, before Docker and virtual machines |
+| Number of data disks | Memory | About 55 MB for each when all are busy: 1.6 GB in all with 24 |
 | Number of disks | The connection they share | A parity check or a rebuild reads all disks at once, each at about 200 MB/s. Behind one USB port or a small card they slow each other down |
 | Number of disks | Power | A hard disk takes 20 to 30 W as it starts, and all start together |
 | The largest disk | The size of parity | Each parity disk has to be at least as large |
@@ -51,9 +51,8 @@ Docker running. It was then updated during a parity check, while files were writ
 | 4 GB | 2.2 GB |
 
 So less than 4 GB can work, but leaves little for more disks and later versions. Every version is
-also tested with 3 GB of memory and a boot drive of 4 GB. The 128 MB for a data disk are the most the
-server can take (on a board with five of them it took about 58 MB for each); what that means for 8 and
-24 disks is worked out, not measured. The recommendations are our judgement, not
+also tested with 3 GB of memory and a boot drive of 4 GB. With 8, 16 and 24 data disks, all
+written to and read from at once, the server took 0.75, 1.1 and 1.6 GB. The recommendations are our judgement, not
 measurements. The slowest computer it is used on is a board with an Intel Celeron N3450 (4 cores,
 2016) and 8 GB.
 

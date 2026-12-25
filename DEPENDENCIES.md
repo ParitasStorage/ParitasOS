@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `422cd36607385ccaec05da66b75abc2ce09f5b99`. Its crates are listed in
+at commit `adaa192a072a021140357ae99a6f87d1634e3370`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 
@@ -155,7 +155,7 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as 0.1.0: 336 packages from
+From the image built as : 337 packages from
 215 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
@@ -346,6 +346,7 @@ the source package.
 | libnl-route-3-200 | 3.7.0-2 | libnl3 | 3.7.0-2 |  |
 | libnspr4 | 2:4.36-1 | nspr | 2:4.36-1 |  |
 | libnss3 | 2:3.110-1+deb13u5 | nss | 2:3.110-1+deb13u5 |  |
+| libnss-resolve | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 | yes |
 | libntfs-3g89t64 | 1:2022.10.3-5+deb13u3 | ntfs-3g | 1:2022.10.3-5+deb13u3 |  |
 | libnuma1 | 2.0.19-1 | numactl | 2.0.19-1 |  |
 | libnutscan2 | 2.8.1-5+deb13u1 | nut | 2.8.1-5+deb13u1 |  |

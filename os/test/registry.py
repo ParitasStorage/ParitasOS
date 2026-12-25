@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
 """A container registry for the boot test, just enough of one: images are
-pushed to it, looked up and pulled, all kept in memory. Prints its port."""
+pushed to it, looked up and pulled, all kept in memory. Prints its port.
+
+    registry.py [USER PASSWORD CERTIFICATE KEY]
+
+With these, it speaks HTTPS and wants a login."""
+import base64
 import hashlib
 import re
+import ssl
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 blobs, manifests, uploads = {}, {}, {}
+login = None
+if len(sys.argv) > 1:
+    login = "Basic " + base64.b64encode(f"{sys.argv[1]}:{sys.argv[2]}".encode()).decode()
 
 
 class Registry(BaseHTTPRequestHandler):
@@ -22,6 +32,15 @@ class Registry(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if login and self.headers.get("Authorization") != login:
+            self.body()
+            self.say(401, b"{}", WWW_Authenticate='Basic realm="Test"')
+            return False
+        return True
 
     def body(self):
         if self.headers.get("Transfer-Encoding") == "chunked":
@@ -78,5 +97,9 @@ class Registry(BaseHTTPRequestHandler):
 
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Registry)
+if login:
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(sys.argv[3], sys.argv[4])
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
 print(server.server_port, flush=True)
 server.serve_forever()

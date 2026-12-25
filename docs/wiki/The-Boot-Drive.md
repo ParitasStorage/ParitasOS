@@ -14,8 +14,8 @@ It holds passwords in a protected form, and keys: keep it private.
 Those backups are in the same case as the drive. Have the settings sent to another computer too:
 [a second copy, by itself](Files-and-File-Transfer.md#a-second-copy-by-itself).
 
-Write down which disk is in which slot, too: the serial numbers on **Storage › Assign
-Disks**.
+Write down which disk is in which slot, too: the serial numbers on **Storage › Array ›
+Assignment**.
 
 ## The drive failed, or is about to
 

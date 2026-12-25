@@ -588,7 +588,7 @@ ZimaBoard, as parity and as the cache.
 
 Their health (SMART) is read through the bridge when it passes ATA
 commands (most do; `smartctl -d sat`), and they spin down the same way.
-Hardware › USB Devices on the web page shows each device's driver and
+Tools › Hardware › USB Devices on the web page shows each device's driver and
 link speed: a disk on 480 Mbit/s is on a USB 2 port, cable or hub.
 
 For an array, prefer USB 3 ports, short cables, and enclosures with their
@@ -662,19 +662,22 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. A third start follows a crash. Then four parts go on, each from a copy
+  works. A third start follows a crash. Then five parts go on, each from a copy
   of the disks as they are by then: *missing* starts without a disk, and restores
   a new stick's settings; *updates* has a changed release refused, one uploaded
   on the web page installed and started, a rollback, a release whose system cannot
   start, so the previous version starts instead by itself, and one that
   hangs, restarted by the watchdog (QEMU's i6300esb); *disks* takes disks out,
   damages a file behind the array's back, changes disks for larger ones, and
-  has a UPS run empty; *machines* runs virtual machines. They run side by side,
+  has a UPS run empty; *machines* runs virtual machines; *copies* has transfers on a schedule, Time
+  Machine and a cache on two disks. They run side by side,
   as most of the time is spent waiting, or one after another with less than
   16 GB of memory free (`BOOT_TEST_TOGETHER=yes` or `no` says which). With
   `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
   releases, a server is set up with each, updated to this image, and taken back, with its
-  files, shares, users, settings and parity checked each time. The image must
+  files, shares, users, settings and parity checked each time. A sixth part, *stacks*, runs
+  every stack of *Docker › Templates* for real; it needs the internet and an hour, so it is run
+  before each release only (the script's first lines say how). The image must
   be signed, with its zip beside it. Needs
   `qemu-system-x86 ovmf mtools curl smbclient openssl python3`.
 - `os/test/usb-tool-test.sh out/paritas-<version>` tests `paritas-usb` on

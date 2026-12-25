@@ -10,8 +10,8 @@ interface, system settings) is in
 
 ## Priorities
 
-Read through and ranked again 2026-12-23, with the other two lists. The repositories become
-public on 2026-12-24, before **0.9.9**, the beta of 1.0.0 and the first version meant for others; the
+Read through and ranked again 2026-12-23, with the other two lists. The repositories are
+public since 2026-12-24, before **0.9.9**, the beta of 1.0.0 and the first version meant for others; the
 versions before it are test releases. So what cannot be put right once 0.9.9 is
 out comes first: every later update starts from it.
 
@@ -21,12 +21,11 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
    made, delete that copy: a key lost means no update can ever be signed again, and
    one leaked means anyone's can).
 
-**Before 0.9.9 too:** the branding GitHub takes only from public repositories: each one's social
-preview (its `social.png`, uploaded in *Settings › General*), and the organisation's page
-(`brand/org-profile.md`, as `profile/README.md` of a public repository named `.github`); the user
-guide as the wiki; an update found and installed over the internet, from the web page's own list. Then
-0.9.9, marked as a pre-release. Done on 2026-12-24: the history of each repository scanned for personal
-information, the repositories made public, releases protected, the live demo.
+**Before 0.9.9 too:** each repository's social preview (its `social.png`, uploaded in
+*Settings › General*). Then 0.9.9, marked as a pre-release. Done on 2026-12-24: the organisation's page
+(`brand/org-profile.md`, copied to the repository `.github`); an update installed over the internet
+from the web page's own list, on the test board; the history of each repository scanned for personal
+information, the repositories made public, releases protected, the live demo, the user guide as the [wiki](https://github.com/ParitasStorage/ParitasOS/wiki).
 
 ## OS image and USB stick
 

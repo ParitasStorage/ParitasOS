@@ -5,8 +5,8 @@
 A check reads every disk and compares parity with the data. It finds trouble
 while it is still small, and makes sure that a rebuild would work.
 
-One runs by itself every 30 days. Change that, or start one, on **Storage › Parity
-Check**. The shares stay available: the check slows down while they are used, can
+One runs by itself every 30 days. Change that, or start one, on **Storage ›
+Settings**. The shares stay available: the check slows down while they are used, can
 be paused, and goes on after a restart.
 
 **If it finds mismatches:** a few after a hard power cut are parity that was not
@@ -23,7 +23,7 @@ and one of them may be damaged. That is where checksums help.
 A disk says when it cannot read something. Rarely, a disk, a cable or bad memory changes
 a file *without a word*. Only looking finds that.
 
-On **Storage › Parity Check**, under *File Checksums*, choose **Every 90 days**, or
+On **Storage › Settings**, under *File Checksums*, choose **Every 90 days**, or
 **Compare Now**. The first time takes a checksum of every file. Each time after, every
 file is read and compared. It takes hours, gives way to everything else, and wakes the
 disks, so once in a season is enough.
@@ -51,12 +51,12 @@ itself. What matters:
 You are told when one of them gets worse. **Acknowledge** says that you know: you
 hear of it again only if it gets worse still.
 
-**Self-tests.** Under **Storage › Parity Check**, disks can test themselves in
+**Self-tests.** Under **Storage › Settings**, disks can test themselves in
 turns, every 90 days for example. An extended test reads the whole disk and finds
 failing places before a rebuild needs them.
 
 ## Spin down
 
-Disks nobody uses can stop, to save power and noise: **Storage › Spin Down**. Half
+Disks nobody uses can stop, to save power and noise: **Storage › Settings**. Half
 an hour is a fair start. Each start wears a disk a little, so do not choose a very
 short time.

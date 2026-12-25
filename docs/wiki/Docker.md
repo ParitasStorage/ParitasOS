@@ -1,8 +1,13 @@
 # Docker
 
 Docker runs apps such as Jellyfin, Home Assistant or Nextcloud in containers of
-their own. Turn it on in **Docker › Settings**, and choose the disk its data lies
-on. It runs while the array is started.
+their own. Turn it on in **Docker › Docker Settings**, and choose where its data
+lies. It runs while the array is started.
+
+**The cache is the fastest place**, if you have one: starting and updating apps writes a lot, and on an
+array disk parity is written with it. But a cache on one disk protects nothing: make it of two
+that mirror each other, or have the apps' folders copied elsewhere on a schedule ([Files and File
+Transfer](Files-and-File-Transfer.md)).
 
 ## Install an app
 
@@ -18,7 +23,8 @@ file.
 
 **Where to keep things**
 
-- Your files: a share, such as `/mnt/user/media`.
+- Your files: a share, such as `/mnt/user/media`. The share has to be there: a stack that names one
+  that is not is not started, and its page offers to make it.
 - The app's own settings: a folder in a share of its own, such as
   `/mnt/user/appdata/<app>`.
 - Passwords: under **Edit… › Variables and passwords**, as `DB_PASSWORD=…`. In the Compose
@@ -26,6 +32,35 @@ file.
   themselves.
 
 Then reinstalling the app loses nothing.
+
+## Graphics
+
+Jellyfin, Plex and Immich can use the server's Intel or AMD graphics to convert video, and Ollama to
+answer faster: choose it in the template. In a Compose file of your own, that is
+
+```yaml
+    devices:
+      - /dev/dri:/dev/dri
+```
+
+NVIDIA cards do not work in containers here, as Paritas does not have NVIDIA's own driver. Give such a card to
+a [virtual machine](Virtual-Machines.md) instead.
+
+## A registry of your own
+
+Images usually come from Docker Hub. For a registry of your own, or private images that want a login,
+open **Docker › Docker Settings › Registries**, choose **Add Registry…**, and give its address, a
+user, and a password or an access token. A token that may only read is safest. While Docker runs, the login is
+tried at once.
+
+In a stack, name the image with the address: `registry.example.com/app:1`.
+
+- *Its certificate is not signed by an authority this server knows*: paste the authority's certificate under
+  **Certificate and Docker Hub**.
+- *It does not speak HTTPS*: tick there that it is allowed without, in your own network only.
+- `docker.io` as the address gives your Docker Hub login, for private images and more downloads.
+
+The passwords are kept with the server's settings, also in their backups, and are not shown again.
 
 ## Keep it up to date
 
@@ -35,6 +70,9 @@ containers are started again. Nothing is updated by itself. Read the app's own n
 Clean Up…** removes what is left behind.
 
 ## When an app does not work
+
+The first start takes minutes: the stack's page shows how far the download is. On a USB stick or a slow
+disk it takes much longer.
 
 1. **Docker › Containers**, then the container: read its logs.
 2. *Port is already allocated*: something else uses it. Choose another one on the

@@ -32,10 +32,10 @@ break.*
 
 | | |
 | --- | --- |
-| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Add a disk, replace one, take one out, or move to larger ones; the rest stays protected and in use. |
+| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Add a disk, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
 | **Looking after files** | Scheduled parity checks that name the files at a mismatch, checksums that find silent damage, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
 | **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
-| **Apps** | Docker, with Compose stacks and templates. Virtual machines (KVM), with their screen in the browser, and USB and PCI devices passed through. |
+| **Apps** | Docker, with Compose stacks, 31 ready-made ones to choose from, and registries of your own. Virtual machines (KVM), one with Home Assistant ready made, with their screen in the browser, and USB and PCI devices passed through. |
 | **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |
 | **The system** | A small Debian that runs from memory, so the USB drive rests. Signed updates that go back by themselves if they do not start. Settings backed up to the disks. |
 
@@ -83,14 +83,16 @@ Every change passes all of this before it is kept:
 - **Over 450 tests of the programs themselves**, among them the parity engine's: written to
   while disks fail, return, cannot be read or stop answering, and cut off at the worst moments,
   with parity worked out again by separate code and compared.
-- **51 tests of the web page** in a real browser.
+- **64 tests of the web page** in a real browser.
 
 On real hardware, a ZimaBoard (a small Intel board) with USB drives and its built-in eMMC:
 
-- **87 power cuts under load**, 80 of them in one night. Every finished file read back exactly,
-  and parity agreed at the end.
+- **94 power cuts under load**, 80 of them in one night, 6 while a disk was being taken out of the
+  array and one while a disk was being changed. Every finished file read back exactly, and parity
+  agreed at the end.
 - A USB hub failing with several of the array's disks on it, disks unplugged and put back.
-- A 1 TB USB hard disk as parity and as the cache.
+- A disk taken out of the array while it was in use, and one changed for a larger one.
+- A 1 TB USB hard disk as parity and as the cache, which spins down when idle.
 - Updates from one version to the next, and starting from a new USB drive.
 - Paritas Installer writing USB drives on Windows.
 

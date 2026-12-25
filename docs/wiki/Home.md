@@ -35,6 +35,8 @@ drive, give it disks of any size, and manage everything from a web page.
 | share a folder with my family | [Shares and Users](Shares-and-Users.md) |
 | copy files from my old NAS | [Files and File Transfer](Files-and-File-Transfer.md) |
 | reach my files from away | [Remote Access](Remote-Access.md) |
+| install an app, such as Jellyfin or Immich | [Docker](Docker.md) |
+| run Home Assistant | [Virtual Machines](Virtual-Machines.md) |
 | survive a power cut | [UPS and Power](UPS-and-Power.md) |
 | replace the USB drive | [The Boot Drive](The-Boot-Drive.md) |
 | find out what is wrong | [Troubleshooting](Troubleshooting.md) |

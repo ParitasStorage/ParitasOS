@@ -5,12 +5,14 @@ everything stays protected meanwhile**. The old disk works until the new one has
 
 You need one more connector for as long as it takes. A USB 3 enclosure will do.
 
+**Storage › Actions › Move to a Larger Disk** leads you through all of this page.
+
 ## Larger parity first
 
 No data disk can use more than the smallest parity disk holds. So parity comes first:
 
 1. Connect the new disk.
-2. Open **Storage › Assign Disks**. Beside **Parity P**, choose **Change…**.
+2. Open **Storage › Array › Assignment**. Beside **Parity P**, choose **Change…**.
 3. Choose the new disk. Check its model and serial number: it is erased.
 4. Choose **Change parity P**.
 

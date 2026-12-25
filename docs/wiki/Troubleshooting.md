@@ -27,7 +27,7 @@
 
 ## The disks on a SAS card are not found
 
-**Hardware › SAS Cards** shows the card and its disks. It should have *IT* firmware: with
+**Tools › Hardware › SAS Cards** shows the card and its disks. It should have *IT* firmware: with
 *IR* (RAID) firmware the disks can be hidden behind the card. The same page updates its
 firmware, with Broadcom's program that you download. Changing IR to IT has to be done
 from a UEFI shell, with Broadcom's UEFI program.
@@ -56,7 +56,7 @@ The cable, the port or the power, more often than the disk. USB hubs and enclosu
 several disks are frequent causes: all their disks go at once.
 
 Some USB enclosures do not work well with the fast way Linux talks to them (*UAS*). To use the older
-way for one: find its ID on **Hardware › USB Devices**, such as `152d:0578`, and put
+way for one: find its ID on **Tools › Hardware › USB Devices**, such as `152d:0578`, and put
 `usb-storage.quirks=152d:0578:u` under **Settings › System › Kernel options**. Restart. If the server
 does not come up with it, restart once more: it is left out then.
 
@@ -65,7 +65,7 @@ does not come up with it, restart once more: it is left out then.
 - Every write to the array also writes parity: a third to a half of a single disk's speed is
   normal. A [cache](Cache.md) helps.
 - Is a check or rebuild running?
-- **Hardware › USB Devices**: a disk at 480 Mbit/s is on a USB 2 port.
+- **Tools › Hardware › USB Devices**: a disk at 480 Mbit/s is on a USB 2 port.
 - Test the network alone with iPerf3 from [Packages](Packages.md).
 
 ## I forgot the web page's password

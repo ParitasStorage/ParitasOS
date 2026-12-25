@@ -12,6 +12,8 @@ amd64-microcode
 # Base system.
 systemd-sysv
 systemd-resolved
+# Asks it for names without its port 53, which is left to containers.
+libnss-resolve
 systemd-timesyncd
 udev
 dbus

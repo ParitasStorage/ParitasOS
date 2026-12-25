@@ -5,7 +5,7 @@ a list of the first steps. This page goes through them.
 
 ## 1. Create the array
 
-Open **Storage › Assign Disks**.
+Open **Storage › Array › Assignment**.
 
 1. Give **Parity P** your largest disk. Add **Parity Q** if you want to survive
    two disks failing at once.
@@ -53,6 +53,8 @@ or a push service, and choose **Send a test**. See
 
 ## Then
 
+- Install apps: [Docker](Docker.md), or Home Assistant in a [virtual machine](Virtual-Machines.md).
+- Later on, **Storage › Actions** leads you through adding, replacing and enlarging disks.
 - Set the time zone and temperatures in °C or °F: **Settings › System**.
 - Give the server a fixed address, if your router does not:
   [Network](Network.md).

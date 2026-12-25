@@ -10,7 +10,9 @@ can sleep during the day.
 
 ## Make one
 
-1. Open **Storage › Cache** and choose **Make a cache…**. The disk is erased. With a second
+**Storage › Actions › Add a Cache** leads you through it. By hand:
+
+1. Open **Storage › Array › Cache** and choose **Make a cache…**. The disk is erased. With a second
    disk under **Mirror it on**, everything on the cache is on both.
 2. In a share's settings (**Shares**, **Edit…**), choose how it uses the cache:
 

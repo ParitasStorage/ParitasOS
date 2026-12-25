@@ -29,7 +29,7 @@ test('it is made of the page as it is now', () => {
 
 test('every page of the menu opens and fits, on a computer and a phone', { timeout: 240000 }, async () => {
   assert.equal(await d.js('session.logged_in && !document.body.classList.contains("gated")'), true);
-  const routes = await d.js('[...document.querySelectorAll("#menu a[data-route]")].map((a) => a.dataset.route)');
+  const routes = await d.js('[...new Set([...document.querySelectorAll("#menu a[data-route], .page-tabs a")].map((a) => a.getAttribute("href").slice(2)).concat(paritasActions.names().map(([to]) => to)))]');
   assert.ok(routes.length > 25);
   for (const [width, height] of [[1440, 950], [390, 844]]) {
     await d.size(width, height);
@@ -37,7 +37,7 @@ test('every page of the menu opens and fits, on a computer and a phone', { timeo
       await d.go(route);
       await sleep(350);
       const p = await d.js(`(() => { const p = [...document.querySelectorAll('.page')].find((p) => !p.hidden); return { route: p.dataset.page, text: p.innerText, width: document.documentElement.scrollWidth }; })()`);
-      assert.equal(p.route, route);
+      assert.equal(p.route, route.replace(/^(storage\/actions)\/.*/, '$1'));
       assert.ok(p.text.length > 60, `${route} is empty`);
       assert.doesNotMatch(p.text, /does not have that|\u0001|NaN|undefined/, route);
       assert.ok(p.width <= width, `${route} is ${p.width} wide in a window of ${width}`);

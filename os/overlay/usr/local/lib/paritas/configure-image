@@ -33,7 +33,13 @@ rm -f /etc/ssh/ssh_host_*
 : > /etc/machine-id
 rm -f /var/lib/dbus/machine-id
 
-ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# Names are asked for through the NSS module (libnss-resolve), or of the
+# network's own servers by programs that read this file. systemd-resolved
+# does not listen on port 53 (its drop-in 10-paritas.conf), so that a
+# container can be the network's DNS server.
+ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
+grep -q '^hosts:.*resolve' /etc/nsswitch.conf ||
+  sed -i 's/^hosts:.*/hosts: files resolve [!UNAVAIL=return] dns/' /etc/nsswitch.conf
 ln -sf /usr/share/zoneinfo/UTC /etc/localtime
 echo UTC > /etc/timezone
 
