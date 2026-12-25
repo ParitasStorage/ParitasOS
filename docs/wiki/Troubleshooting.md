@@ -85,7 +85,8 @@ own](First-Setup.md#a-certificate-of-your-own).
 
 Deleted in the **File Explorer** less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
 the network: if the share has a recycle bin, open it from the **Shares** page, choose the file and
-**Put Back**. Otherwise, from a backup. If there is none, stop writing to that disk at once, and read
+**Put Back**. If the share has [snapshots](Snapshots.md), one from before has the file, also an older
+version of one that was overwritten. Otherwise, from a backup. If there is none, stop writing to that disk at once, and read
 about PhotoRec in [Packages](Packages.md).
 
 ## Ask for help

@@ -14,6 +14,10 @@ Open **Storage › Array › Assignment**.
    model and serial number with the label on the disk.
 4. Choose **Create array**.
 
+You have only one disk, or need all of them for now? Leave **Parity P** empty, and tick **Create it
+without a parity disk**. A disk that fails takes its files with it then, until you [add a parity
+disk](Add-a-Disk.md) later.
+
 The array can be used at once. Parity is computed in the background, which
 takes hours on large disks: until it is done, nothing is protected yet. The
 page shows how far it is.

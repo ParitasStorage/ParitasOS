@@ -60,12 +60,12 @@ This prints a long text that begins with `paritas-mirror-1.`: the *invitation*. 
 your server, its certificate, and a login made for that one server. It is shown this once.
 
 - **Send it in a way that nobody else reads.** Whoever has it can send copies to your server, though not
-  see any, nor get into anything else.
+  read any, nor get into anything else.
 - It is good for one day, if nobody uses it.
 
 `paritas mirror receive show` lists who was invited and who sends. `paritas mirror receive off` takes no more
 copies in, and keeps those that are there. `paritas mirror receive end "Ann's"` ends it for one server. Its
-copies stay, unless you add `--delete`.
+copies stay, unless you add `--delete --yes`.
 
 > Think before you delete. After a fire at your friend's, yours may be the last copy there is.
 

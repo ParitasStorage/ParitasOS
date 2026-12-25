@@ -7,7 +7,7 @@ More room for files, without moving anything.
 - The new disk is no larger than the parity disk. Otherwise
   [change parity for a larger disk](Move-to-Larger-Disks.md) first, or accept that
   the rest is not used.
-- No rebuild or parity check is running, and no disk is missing.
+- No disk is missing, being rebuilt, or being changed for another.
 - Nothing you need is on it: it is erased. (To only erase a disk, choose **Erase…** beside it on
   **Storage › Unassigned Disks**.)
 
@@ -55,7 +55,6 @@ survives as many failures as before, not more.
 ## On the command line
 
 ```sh
-paritas stop
 paritas add /dev/sdX --erase        # with --parity: as a parity disk
 paritas status
 paritas format disk4
