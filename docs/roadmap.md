@@ -1,6 +1,7 @@
 # Roadmap
 
-What comes next, in order, for all three repositories. Last ranked 2026-12-23.
+What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
+the release of 0.9.9, 2026-12-25.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
@@ -13,7 +14,8 @@ Every entry of the three lists was read through for this ranking, and some check
 
 1. What can cost someone their files.
 2. What cannot be changed once others run it: formats on the disks and the
-   stick, names, defaults. It has to come before the beta, 0.9.9.
+   stick, names, defaults. It came before the beta, 0.9.9. Since then, a change to one of them has
+   to take along the servers that run it.
 3. What most people meet in their first week.
 4. New features, those that keep files safe first.
 5. Speed and polish. Nothing is made faster before it is measured on real
@@ -27,19 +29,18 @@ change, M a feature with its page and tests, L several of those.
 
 Released 2026-12-24 (UTC), privately: a recycle bin for shares, checking and repairing a disk's
 filesystem, restoring parts of a settings backup, renaming a share, choosing the time servers,
-*Fill evenly* made to work, and the security review's fixes. The ZimaBoard runs it.
+*Fill evenly* made to work, and the security review's fixes.
 
 ## 0.6.0: What Real Use Shows
 
 Released 2026-12-24, privately: a disk change that goes on after a restart, a setup code for the first
 password, one's own HTTPS certificate, newer container images told of, `.env` files for Compose projects,
 Secure Boot and a TPM for virtual machines, the cache in the Dashboard's disk list, a live demo and moving
-pictures. The ZimaBoard runs it. Still to be tried: Windows 11 itself, and changing a disk on real
-hardware.
+pictures. Still to be tried: Windows 11 itself.
 
 ## 0.7.0: Ready for Strangers
 
-Built, in test. First what had to be right before others run it:
+Released 2026-12-24. First what had to be right before others run it:
 
 - *Files:* a bad block read while parity is in doubt after a crash is told of; a disk with data that
   is not known is not called empty; the mover and emptying a disk cannot be led astray; a disk being
@@ -62,7 +63,7 @@ Mirror Backup (1.2.0) goes further than scheduled transfers: versions, encryptio
 
 ## 0.8.0: What Use Shows
 
-Small things found by using 0.7.0, before the beta:
+Released 2026-12-25 (UTC). Small things found by using 0.7.0, before the beta:
 
 - The array's identity, generation and dirty regions are on the Array page only, no longer in the
   header of every page. Parity in doubt is told of on the Dashboard and the Array page.
@@ -90,11 +91,12 @@ Small things found by using 0.7.0, before the beta:
 
 ## 0.9.9: The Beta
 
-The beta of 1.0.0, and the first version meant for others; the repositories are public since
-2026-12-24. It is 0.8.0 with what its use shows put right, and has everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
+Released 2026-12-25, as a pre-release: the beta of 1.0.0, and the first version meant for others. The
+repositories are public since 2026-12-24. It is 0.8.0 with what its use showed put right, and has
+everything 1.0.0 will have. It was tested on virtual machines and a ZimaBoard; the
 rest of the hardware is what the beta is for (see the README, *Beta Testers Wanted*).
 
-What it has is there. Every format on the disks and the stick has its version, and the boot test
+Every format on the disks and the stick has its version, and the boot test
 updates a server from each release since 0.2.0, and takes it back (`BOOT_TEST_FROM`, see
 [os.md](os.md)): the image of each new release is to be added.
 
@@ -122,22 +124,18 @@ comes later:
 - A registry that is busy for a moment is asked again; the included stacks get the server's time zone; an image
   written to a disk is read back and compared.
 
-Nothing is left to build for it.
+**Seen to by the maintainer:**
 
-### To do, by the maintainer
+- The release key is offline: a backup with a passphrase, tried by signing with it. The copy on the development
+  machine is deleted. GitHub's release workflow has its own, which waits for an approval.
+- The name was searched for: no live trademark for software was found in the registers of the EU and the US.
+- Paritas Installer 0.1.0-rc.2 was started on Windows as it is downloaded, and Windows Defender did not complain.
+  Nobody has started it on macOS or Linux yet (installer: *The released programs were started on Windows only*).
+- 0.9.9 was installed over the internet on the ZimaBoard, from 0.8.0: 923 files were compared after it, and all
+  were the same.
 
-| What | Why before |
-| --- | --- |
-| The release key offline, and gone from the dev VM (OS: *The release key lives on the dev VM*) | Lost, no update can be signed; leaked, anyone's can |
-| The name searched for: trademarks, and products called Paritas | Renaming after the beta breaks every link and server |
-| The Installer started as it is downloaded, on Windows, and on macOS and Linux if there is one (installer: *The released programs have not been started*) | It is the first thing anyone runs |
-| 0.8.0 used on the ZimaBoard, and a disk changed there | The fixes come before strangers do |
-
-### On the day
-
-1. What the [OS's list](improvements.md#priorities) still names.
-2. Installer: a release candidate installed the way a user would, over the internet. *Microsoft Defender quarantined a test build*: reported to
-   Microsoft with the public file, if it happens again.
+**Should it happen again:** installer: *Microsoft Defender quarantined a test build*, reported to
+Microsoft with the public file.
 
 ## 1.0.0: The First Public Release
 
@@ -151,8 +149,8 @@ Nothing new: what the beta shows to be wrong, put right.
    reviewed it*).
 4. What was tried with stand-ins only: *Updating SAS cards has not been tried on a real card*, *The UPS
    support is a first version*, Windows 11 in a virtual machine, disks in more USB enclosures.
-5. Installer: *A real drive was written on Windows only* (a Mac and a Linux PC); *The programs are not
-   signed*, if the beta's testers stumble over it.
+5. Installer: *The released programs were started on Windows only* and *A real drive was written on Windows
+   only* (a Mac and a Linux PC); *The programs are not signed*, if the beta's testers stumble over it.
 6. OS: *The build is not reproducible*, so that others can check a release.
 
 ## 1.1.0: Nothing Lost
@@ -162,9 +160,8 @@ Nothing new: what the beta shows to be wrong, put right.
 | Damaged files mended from parity | *Silent damage is found, not mended* | M |
 | Share Snapshots, and getting deleted files back from a disk | *No Share Snapshots*, *No recovery of deleted…* | L |
 | The server can be restarted, or crash, while the shares only wait | *A server that dies takes the shares with it* | M |
-| Parity in doubt is made anew as soon as it can be | *Parity in doubt is recomputed only at a start* | M |
 | An array of data disks alone, one or more, and parity added later: for who begins with one disk, or empties an old NAS before its disks are free. Said to be unprotected wherever its state is shown, and asked about before it is made | *An array needs a parity disk from the start* | L |
-| Memory measured with 8, 16 and 24 disks | *Memory grows with the number of data disks* | S |
+| Less memory for each data disk: it was measured with 8, 16 and 24, and is not all explained | *Memory grows with the number of data disks* | S |
 
 Before an array without parity is built, to be settled: what tells after a crash where parity may be
 wrong once it is added, as that is kept on the parity disks; whether the last parity disk can be taken
@@ -202,15 +199,14 @@ They go into whichever release is next, those the beta's testers ask for before 
 order:
 
 1. **Keeping disks in use:** *Changing a disk is a first version* (a new disk that comes late), *A
-   failed mount is tried once*, *A replacement disk's extra space is unused*, *A larger data disk's extra
+   replacement disk's extra space is unused*, *A larger data disk's extra
    space waits for larger parity*, *Disks are added only with the array stopped*.
 2. **The boot stick:** OS: *The boot loader is replaced in place*, *A stick cannot be rewritten from
-   Paritas itself*; *The stick's wear is not followed over time*, *The clock is not written to the
-   hardware clock*.
+   Paritas itself*; *The stick's wear is not followed over time*.
 3. **Power:** telling the UPS to cut its power (*The UPS support is a first version*).
 4. **Seeing more:** history on the Dashboard (*The Dashboard is fixed*), *Temperatures between health
    readings are not kept*, *Notifications that could not be sent are given up after a day*.
-5. **Docker and machines:** live use of resources, Docker's data on the cache or moved with it; OS:
+5. **Docker and machines:** live use of resources, Docker's data moved when its place is changed; OS:
    *Docker and QEMU are in every image*.
 6. *Emptying a disk is a first version*, *Only one fixed address*, *No erasing from Paritas*, *Mail and
    push TLS trust only the public authorities*.
@@ -230,5 +226,4 @@ monitoring*; UGREEN's lights and fans; ARM; scale-out.
 | A SAS2 or SAS3 card that may be lost, and Broadcom's files | Tools › Hardware › SAS Cards |
 | A second server | 1.2.0: Mirror Backup between two homes |
 | A Mac and a Linux PC | 1.0.0: the installer |
-| The release key offline | **0.9.9** |
 | Somebody to review the parity engine; people to test | 1.0.0 |

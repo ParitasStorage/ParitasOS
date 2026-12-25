@@ -495,14 +495,15 @@ workflow from"):
 
 Setting it up, once, in the repository's settings on GitHub:
 
-- **Deploy key for the runtime**, only while ParitasStorage/Paritas is
-  private (once it is public, leave `RUNTIME_DEPLOY_KEY` unset: the
-  checkout then reads it with the workflow's own token): make a key pair
+- **Deploy key for the runtime**, only for a copy of the runtime that is
+  private. ParitasStorage/Paritas is public since 2026-12-24 and needs none: with
+  `RUNTIME_DEPLOY_KEY` unset, the checkout reads it with the workflow's own
+  token. For a private one, make a key pair
   (`ssh-keygen -t ed25519 -N "" -f runtime-deploy`), add
-  `runtime-deploy.pub` to ParitasStorage/Paritas as a deploy key,
+  `runtime-deploy.pub` to the runtime's repository as a deploy key,
   *read-only*, and `runtime-deploy` as the secret `RUNTIME_DEPLOY_KEY` of
   this repository; delete both files. The organisation must allow deploy
-  keys first (Settings › Repository › Deploy keys); it does not now.
+  keys first (Settings › Repository › Deploy keys).
 - **The `release` environment** (Settings › Environments): required
   reviewers (the maintainers who may release), "Prevent self-review" if
   there are two, and deployment branches and tags limited to the tag
@@ -517,16 +518,14 @@ given to it: approve only runs from a tag whose workflow you know. Keep an
 offline copy of the key as well: GitHub never shows a secret again, and
 the key cannot be replaced without an update signed by it.
 
-On GitHub's Free plan, environment secrets, required reviewers and
-rulesets work in public repositories only: in a private one the
-`release` job would run without its approval, and without the key. While
-the repositories are private, a run from a test tag (`v0.1.0-rc.1`)
-therefore tries the build only: its `release` job stops at "no
+All of this is set up for ParitasStorage/ParitasOS. In a copy of your own that is
+private, mind that on GitHub's Free plan environment secrets, required reviewers and
+rulesets work in public repositories only: the
+`release` job would run without its approval, and without the key. A run from a
+test tag (`v0.1.0-rc.1`) then tries the build only: its `release` job stops at "no
 RELEASE_SIGNING_KEY", and the build's artifact can be signed by hand
 (`PARITAS_SIGNING_KEY=KEY os/pack.sh VERSION`, after unpacking it into
-`out/`) and tried on a board. Set up the environment and the ruleset once
-the repositories are public, then publish a test release from a new tag
-before 0.9.9.
+`out/`) and tried on a board.
 
 ### Test builds
 

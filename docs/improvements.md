@@ -10,22 +10,15 @@ interface, system settings) is in
 
 ## Priorities
 
-Read through and ranked again 2026-12-23, with the other two lists. The repositories are
-public since 2026-12-24, before **0.9.9**, the beta of 1.0.0 and the first version meant for others; the
-versions before it are test releases. So what cannot be put right once 0.9.9 is
-out comes first: every later update starts from it.
+Read through and ranked again 2026-12-23, with the other two lists. **0.9.9**, the beta of 1.0.0 and
+the first version meant for others, is out since 2026-12-25. Every later update starts from it, so a
+change to a format, a name or a default has to take along the servers that run it.
 
-What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **before 0.9.9**:
+What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **for 1.0.0**:
 
-1. By the maintainer: *The release key lives on the dev VM* (with an offline backup
-   made, delete that copy: a key lost means no update can ever be signed again, and
-   one leaked means anyone's can).
-
-**Before 0.9.9 too:** each repository's social preview (its `social.png`, uploaded in
-*Settings › General*). Then 0.9.9, marked as a pre-release. Done on 2026-12-24: the organisation's page
-(`brand/org-profile.md`, copied to the repository `.github`); an update installed over the internet
-from the web page's own list, on the test board; the history of each repository scanned for personal
-information, the repositories made public, releases protected, the live demo, the user guide as the [wiki](https://github.com/ParitasStorage/ParitasOS/wiki).
+1. *The build is not reproducible*, with *The release workflow's builds are not reproducible*, so that
+   others can check a release.
+2. What the beta's testers find in the image, the boot drive or a release.
 
 ## OS image and USB stick
 
@@ -134,18 +127,19 @@ information, the repositories made public, releases protected, the live demo, th
   previous), whether they are used or not. Making them add-ons, as the
   optional packages are, would spare small boards and sticks. Their
   versions are Debian's, and change only with an OS update.
-- **The release key lives on the dev VM.** It was made there
-  (`~/.paritas-release/paritas.key`, without a password). The release
-  workflow signs with its own copy, the `release` environment's secret
-  (v0.1.0-rc.1 was signed so), so the VM's is no longer needed: it should
-  go once an offline backup is kept.
-- **Releases are protected** (done 2026-12-24, when the repositories became public): a release
-  waits for a maintainer's approval (the `release` environment), a `v*` tag cannot be moved or
-  deleted, and the organisation requires two-factor authentication. Not used: GitHub's immutable
-  releases, which would also keep the files of a release from being changed.
-- **The release workflow's builds are not reproducible.** It ran for
-  v0.1.0-rc.1 (the deploy key, the `release` environment and publishing
-  with the workflow's token worked). Its builds are not reproducible: the container image and Debian's mirror are not
+- **There is one release key, and no second one to change to.** The updater trusts the key built into
+  it. Since 2026-12-25 the key is kept offline, as a backup with a passphrase that was tried by signing,
+  and by the release workflow. Should both be lost, no update can be signed again; should it leak, only an
+  update signed with the same key can bring a new one. A second key, trusted from the start and
+  kept elsewhere, would help with both.
+- **The files of a published release can be changed.** A release waits for a maintainer's approval (the
+  `release` environment), a `v*` tag cannot be moved or deleted, and the organisation requires two-factor
+  authentication (2026-12-24). Not used: GitHub's immutable releases, which would also keep the files of
+  a release as they were. The updater would refuse a changed one, as its signature would not match.
+- **The deploy key for the runtime is still there** (seen 2026-12-25). The release workflow reads the runtime
+  with it, as when that repository was private. It is public now: the secret `RUNTIME_DEPLOY_KEY`
+  and the key it belongs to can be deleted.
+- **The release workflow's builds are not reproducible.** The container image and Debian's mirror are not
   pinned, so the same tag built twice can differ (a snapshot mirror and
   an image digest would fix it). Anyone who can change the workflow
   could make it read the key; the environment's approval is what stands
