@@ -16,9 +16,11 @@ change to a format, a name or a default has to take along the servers that run i
 
 What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **for 1.0.0**:
 
-1. *The build is not reproducible*, with *The release workflow's builds are not reproducible*, so that
-   others can check a release.
+1. *There is one release key, and no second one to change to*: the servers have to know the second before the
+   first is lost.
 2. What the beta's testers find in the image, the boot drive or a release.
+3. *The build is not reproducible*, with *The release workflow's builds are not reproducible*, so that
+   others can check a release.
 
 ## OS image and USB stick
 
@@ -31,8 +33,7 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
   use only: a second drive could be left in, and be kept up to date, so that the server starts
   from it when the first fails. Two with the same name are told apart by the boot loader only as far as
   the firmware says which one it started, so that has to be made certain first.
-- **The stick grows by rewriting its filesystem** (done 2026-12-21: a
-  stick written from the image grows to fill itself at its first start).
+- **The stick grows by rewriting its filesystem**, at the first start of one written from the image.
   The files are copied to memory and back, not resized in place, so a
   power cut in those seconds leaves a stick to write again; on a first
   start there is nothing to lose, but a stick grown later with
@@ -59,8 +60,7 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
     close a hole: `os/packages/tailscale.conf` fixes its version. Watch its
     security bulletins, and release for one that matters.
   - Tools for other jobs (a list to grow): asked for and added 2026-12-23
-    are ncdu, tmux, GNU ddrescue, TestDisk, fio and nvme-cli. restic or
-    BorgBackup would need a page of their own to be of use to most.
+    are ncdu, tmux, GNU ddrescue, TestDisk, fio and nvme-cli. (restic is one too, for Mirror Backup.)
   - Large ones: every package takes room three times on the stick,
     installed or not (Tailscale about 30 MB each). They should be files of the release
     downloaded when wanted, and fetched for the new version before an
@@ -135,8 +135,8 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
   authentication (2026-12-24). Not used: GitHub's immutable releases, which would also keep the files of
   a release as they were. The updater would refuse a changed one, as its signature would not match.
 - **The deploy key for the runtime is still there** (seen 2026-12-25). The release workflow reads the runtime
-  with it, as when that repository was private. It is public now: the secret `RUNTIME_DEPLOY_KEY`
-  and the key it belongs to can be deleted.
+  with it, as when that repository was private. It is public now, so the two lines in `release.yml` that name
+  `RUNTIME_DEPLOY_KEY` can go, then the secret, then the key it belongs to.
 - **The release workflow's builds are not reproducible.** The container image and Debian's mirror are not
   pinned, so the same tag built twice can differ (a snapshot mirror and
   an image digest would fix it). Anyone who can change the workflow

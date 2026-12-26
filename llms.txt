@@ -1,6 +1,6 @@
 # Paritas OS
 
-> Paritas OS is a free, open source (GPL-3.0) NAS operating system for x86-64 PCs. It combines disks of different sizes into one array protected by one or two dedicated parity disks, like Unraid, starts from a USB drive, and is managed from a web page. It runs Docker containers and KVM virtual machines. Current state: version 0.9.9, the beta of 1.0.0; not for data without another copy.
+> Paritas OS is a free, open source (GPL-3.0) NAS operating system for x86-64 PCs. It combines disks of different sizes into one array protected by one or more dedicated parity disks, like Unraid, starts from a USB drive, and is managed from a web page. It runs Docker containers and KVM virtual machines. Current state: version 0.9.9, the beta of 1.0.0; not for data without another copy.
 
 Key facts:
 

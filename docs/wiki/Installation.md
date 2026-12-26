@@ -8,7 +8,7 @@
 | **Firmware** | UEFI | UEFI |
 | **Memory** | 4 GB | 8 GB with Docker; 16 GB or more with virtual machines. ECC, if the board takes it |
 | **Boot drive** | USB, 8 GB | USB, 16 to 32 GB, from a known maker |
-| **Disks** | 2: one for parity, one for files | 3 or more on SATA, SAS or NVMe. From about 5 disks with files on, 2 for parity |
+| **Disks** | 2: one for parity, one for files. (1 is enough to begin, without protection) | 3 or more on SATA, SAS or NVMe. From about 5 disks with files on, 2 for parity |
 | **Cache** | None | An SSD, or two that mirror each other |
 | **Network** | A cable, and a wired connection of any speed | 1 Gbit/s or faster |
 | **Power** | | A UPS that tells the server when the power fails |

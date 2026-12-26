@@ -8,7 +8,7 @@
 **Paritas OS is a free, open source NAS operating system for home and small
 office servers.** It turns an ordinary PC into network storage that keeps
 your files when a disk fails: disks of different sizes work together,
-protected by one or two parity disks, and each keeps a filesystem of its own that
+protected by one or more parity disks, and each keeps a filesystem of its own that
 any Linux computer can read. It starts from a USB drive, is managed from a web
 page, and runs Docker containers and virtual machines. If you know Unraid, you
 will feel at home; Paritas is free software (GPL-3.0), with no license to buy
@@ -32,14 +32,14 @@ break.*
 
 | | |
 | --- | --- |
-| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two. Begin with one disk, and add parity later. Add a disk while the shares are in use, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
+| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two, up to six. Begin with one disk, unprotected, and add parity later. Add a disk while the shares are in use, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
 | **Looking after files** | Snapshots of shares, also as *Previous Versions* in Windows. Scheduled parity checks that name the files at a mismatch, checksums that find silent damage and repair from parity, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
 | **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
 | **Apps** | Docker, with Compose stacks, 31 ready-made ones to choose from, and registries of your own. Virtual machines (KVM), one with Home Assistant ready made, with their screen in the browser, and USB and PCI devices passed through. |
 | **Access** | A web page for all of it, on a phone too. Private access from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |
 | **The system** | A small Debian that runs from memory, so the USB drive rests. Signed updates that go back by themselves if they do not start. Settings backed up to the disks. |
 
-Everything on the web page can also be done with the [`paritas`
+Nearly everything on the web page can also be done with the [`paritas`
 command](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md).
 
 ## Beta Testers Wanted
@@ -51,7 +51,8 @@ other people's computers.** If you have a spare PC and a few disks, you can help
 1. **Use disks and files you can afford to lose.** This is a beta: nothing on it should be
    the only copy.
 2. [Install it](#getting-started), and use it as you would: make an array, share folders, pull
-   out a disk, cut the power, update it.
+   out a disk, cut the power, update it. Tick *Show development versions* on *Settings › Update*: without it, your
+   server does not tell you of the next beta.
 3. [Tell us](https://github.com/ParitasStorage/ParitasOS/issues/new/choose) what happened,
    **also when all went well**: "it works on this board with these disks" is worth a lot.
    *Settings › Diagnostics* makes a report to add, without passwords, serial numbers or
@@ -110,7 +111,7 @@ project has reviewed the parity engine. Both are what the beta is for.
 | **Processor** | 64-bit Intel or AMD, 2 cores, with UEFI | 4 cores, from 2016 or later; VT-x or AMD-V for virtual machines |
 | **Memory** | 4 GB | 8 GB with Docker, 16 GB or more with virtual machines |
 | **Boot drive** | USB, 8 GB | USB, 16 to 32 GB, from a known maker |
-| **Disks** | 2: one for parity, one for files | 3 or more on SATA, SAS or NVMe, and an SSD as a cache |
+| **Disks** | 2: one for parity, one for files. (1 is enough to begin, without protection) | 3 or more on SATA, SAS or NVMe, and an SSD as a cache |
 | **Network** | Wired | Wired, 1 Gbit/s or faster |
 
 The disks and the boot drive are erased. Not supported: ARM, Wi-Fi, and PCs without UEFI.
@@ -258,13 +259,17 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 
 The larger things to come, those that keep files safe first. The whole plan,
 release by release, is in [docs/roadmap.md](docs/roadmap.md). 0.9.9, the beta, is out since
-2026-12-25. Next is 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
+2026-12-25. Being tested is 0.9.10, which keeps settings safe in a power cut. Then comes 1.0.0: nothing new in it,
+but what the beta shows to be wrong put right. After that:
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
   read them, with their versions, and got back from there. It is built, not yet tried between two homes. Copying to another computer on a schedule is there (*File
   Transfer*), as is a private network between two homes (*Remote Access*); Mirror
   Backup adds the pairing, the encryption and the versions.
+- **Several arrays** in one server, such as one of SSDs beside one of hard disks.
+- **Getting deleted files back** from a disk, where neither the recycle bin nor a snapshot has them.
+- **Several people on the web page**, with less than all rights.
 - **Encrypted array**: disks that give nothing away when sent back or stolen.
 - **Encrypted shares**: single shares with a passphrase of their own, locked
   until someone unlocks them.

@@ -59,7 +59,7 @@ their Compose file; a Console that can be turned off.
 Still to be tried with the real thing: a Mac's Time Machine, Let's Encrypt with a real domain, a mirror
 of real SSDs, USB enclosures of the makers named.
 
-Mirror Backup (1.2.0) goes further than scheduled transfers: versions, encryption, a friend's server.
+Mirror Backup, which comes later, goes further than scheduled transfers: versions, encryption, a friend's server.
 
 ## 0.8.0: What Use Shows
 
@@ -137,31 +137,73 @@ comes later:
 **Should it happen again:** installer: *Microsoft Defender quarantined a test build*, reported to
 Microsoft with the public file.
 
+## 0.9.10: Settings That Stay
+
+Being tested, not released. It puts right what 0.9.9 can lose or leave out:
+
+- **Settings lost in a power cut.** A cut just after a setting was changed could leave an empty file on the boot
+  drive: every share was gone from the list, for example (the files stayed). Each setting has a whole copy beside it now,
+  which is taken at the next start. What an earlier version lost is taken from the backup on the array.
+- **A scheduled transfer that goes on past midnight** counted as the next day's, which was then left out.
+
 ## 1.0.0: The First Public Release
 
-Nothing new: what the beta shows to be wrong, put right.
+Nothing new: what the beta shows to be wrong, put right. In order: what can cost files, what cannot be changed later, what
+many people meet, the rest. **Who:** *code* is work for the project itself; *hardware* needs the thing named;
+*outsiders* are people who are not in the project.
 
-1. **Hard disks**: *Spinning down has not been tried on a real hard disk*, *Detaching has not been tried
-   on real hardware*, *Power cuts were tried on one board only*, *Measuring on real disks*, by testers or
-   on the test board.
-2. **Weeks of ordinary use** on several machines, and no lost file unexplained.
-3. **Someone else reads the parity engine**, and the parts that face the network (*Nobody else has
-   reviewed it*).
-4. What was tried with stand-ins only: *Updating SAS cards has not been tried on a real card*, *The UPS
-   support is a first version*, Windows 11 in a virtual machine, disks in more USB enclosures.
-5. Installer: *The released programs were started on Windows only* and *A real drive was written on Windows
-   only* (a Mac and a Linux PC); *The programs are not signed*, if the beta's testers stumble over it.
-6. OS: *The build is not reproducible*, so that others can check a release.
+| # | What | Why | Size | Who |
+| --- | --- | --- | --- | --- |
+| 1 | 0.9.10 released | Settings can be lost with 0.9.9 | S | Code |
+| 2 | A share stops using a disk that is gone with nothing to stand in for it. Done on `development` | With 0.9.9 new files may go to the missing disk, and fail | S | Code |
+| 3 | Real hard disks: a large one rebuilt, one pulled out, one with bad sectors, spinning down, speed (*Spinning down has not been tried on a real hard disk*, *Detaching has not been tried on real hardware*, *Measuring on real disks*, *The read error budget is simple*) | None of it was done with a SATA disk. After more than 20 repaired reads a disk is taken out, which one bad patch may reach | M | Hardware: two or three SATA disks, one of them bad |
+| 4 | Power cuts with SATA disks whose write cache is on (*Power cuts were tried on one board only*) | The 94 so far were with USB drives and eMMC | M | Hardware: the same, and a smart outlet |
+| 5 | The health of a disk whose USB enclosure always says that it sleeps (*Spinning down has not been tried on a real hard disk*, *USB bridges vary*) | It is never read, so nobody is told that the disk fails. Seen with a real drive | S | Code, and that drive |
+| 6 | Someone else reads the parity engine, and what faces the network (*Nobody else has reviewed it*) | Everything rests on it | L | Outsiders |
+| 7 | Weeks of ordinary use on several machines, and no lost file unexplained | It finds what no test thinks of | L | Outsiders |
+| 8 | A second release key (OS: *There is one release key, and no second one to change to*) | If the only one is lost or leaks, no server can be updated safely again. It has to be known to the servers before that | S | The maintainer makes it; code, in the server and the Installer |
+| 9 | Settings it does not know are kept (*Going back a version drops newer settings*) | Whoever goes back from 1.1.0 loses what was set there. Only 1.0.0 itself can prevent that | S | Code |
+| 10 | Who may reach the server: the home network and Tailscale, or everyone (*The server answers on every address it has*) | Hard to make narrower later | M | The maintainer decides; code |
+| 11 | Servers with a beta are told of the next one (*Announcing releases is set on the web page only*) | They are told only if *Show development versions* is ticked, and it is not at first | S | Code; for 0.9.9 [the guide](wiki/Updates.md) |
+| 12 | The Installer as it is downloaded: started on a Mac and on Linux, a drive written on all three systems; whether it is signed (installer: *The released programs were started on Windows only*, *A real drive was written on Windows only*, *The programs are not signed*) | It is the first thing anyone runs | M | Hardware: a Mac and a Linux PC. Signing: the maintainer, as it costs money every year |
+| 13 | The full-system test updates a server from 0.8.0 and 0.9.9, and takes it back | People run those | S | Code |
+| 14 | What was tried with stand-ins only: a UPS, a SAS card's firmware, Windows 11 in a virtual machine, Time Machine, Let's Encrypt, more USB enclosures (*The UPS support is a first version*, *Updating SAS cards has not been tried on a real card*, *Virtual machines are a first version*, *USB bridges vary*). Until then, the page for SAS cards says that it is untried | An update that fails can cost the card | M | Hardware, outsiders; code for the sentence |
+| 15 | The same source gives the same image (OS: *The build is not reproducible*, *The release workflow's builds are not reproducible*) | So that others can check a release. The first to be left out if time is short | M | Code |
 
 ## 1.1.0: Nothing Lost
 
-| What | Entry | Size |
-| --- | --- | --- |
-| Getting deleted files back from a disk | *No recovery of deleted…* | L |
-| Less memory for each data disk: it was measured with 8, 16 and 24, and is not all explained | *Memory grows with the number of data disks* | S |
+**Proposed, not decided:** Mirror Backup comes with 1.1.0, and not in a release of its own. It is made from snapshots,
+and both are on the same branch, tested as one. If it was not tried between two homes by then, it is called *new: not your
+only copy*, as [the guide](wiki/Mirror-Backup.md) does.
+
+| # | What | Why | Size | Who |
+| --- | --- | --- | --- | --- |
+| 1 | Mirror Backup: more is noticed when copies are removed (*What is noticed when old copies are removed is coarse*) | After a month, the way back is gone | S | Code |
+| 2 | Without parity, changing a disk goes on past a place that cannot be read, and tells of it (*An array without parity is a first version*) | A disk that fails is the reason to change it, and that is where it ends | M | Code |
+| 3 | Two disks that drop out one after another lose only what was being written (*Two disks that drop out one after another lose more than they have to*) | 64 MiB or more are taken as they are for each such place | M | Code |
+| 4 | Mirror Backup between two homes: a slow line, terabytes, removing within the hour, and a whole server got back (*What Mirror Backup cannot do yet*) | A backup is proven by getting it back | M | The maintainer, and one other home |
+| 5 | Mirror Backup reads some of the copies back after each run (the same) | A damaged copy is found only when it is needed | M | Code |
+| 6 | Mirror Backup knows of shares that are renamed or deleted (*Shares are renamed and deleted without a look at Mirror Backup*) | The first ends the sending; the second may delete a friend's copies | S | Code |
+| 7 | What is new in the engine, on real disks: adding in use, growing, the server crashing, a boot drive copied | It writes to disks that are in use, and was tried mostly on virtual ones | M | Hardware: the ZimaBoard, SATA disks |
+| 8 | Someone else reads what changed in the engine since 1.0.0 | Whoever read 1.0.0 saw the older one | M | Outsiders |
+| 9 | From 1.0.0 to 1.1.0 and back in the full-system test, with snapshots, copies and an array without parity | Versions before 1.1.0 refuse an array without parity, which people should know before they go back | S | Code |
+| 10 | Mirror Backup takes copies from the home network and Tailscale only (*The server answers on every address it has*) | [ADR 0006](https://github.com/ParitasStorage/Paritas/blob/development/docs/adr/0006-mirror-backup.md) says so, and the program does not | S | Code |
+| 11 | A file keeps its checksum when it is moved to another disk (*Silent damage is found by comparing, and mended when asked*) | Until the next comparison, damage to it is neither found nor repaired | M | Code |
+| 12 | Told when the place for copies is full, and to the owner of the copies too when much was removed (*What Mirror Backup cannot do yet*) | Those whose copies they are do not know | S | Code |
+| 13 | Snapshots of a share with a million files, and the room they take (*What snapshots of shares cannot do yet*) | Minutes for each, and a disk that fills up without a reason to be seen | M | Code, better on the ZimaBoard |
+| 14 | *Previous Versions* in a real Windows 11 | Most people will use that | S | The maintainer |
+| 15 | A disk that did not mount is tried again from the page (*A failed mount is told of late*) | The wait grows to an hour | S | Code |
+| 16 | Files that a parity check names are repaired from there, and with two parity disks both are tried (*Silent damage is found by comparing, and mended when asked*) | They are only named today | M | Code |
+| 17 | Less memory for each data disk (*Memory grows with the number of data disks*) | 1.6 GB with 24, and 20 MB for each are not explained | S | Code |
+| 18 | Quiet hours for comparing checksums and for self-tests (*A check slows down by a fixed share*) | Parity checks have them | S | Code |
+| 19 | The first copy on a disk that is carried over (*What Mirror Backup cannot do yet*) | A terabyte takes a home weeks to send | M | Code |
+| 20 | README, roadmap and the decisions (ADRs) say what is built | Testers and reviewers go by them | S | Code |
 
 **Done for it, on the branch `development`:**
 
+- Mirror Backup, but for the table above: encrypted copies of shares on another Paritas server, on a schedule, with old
+  versions removed once a month and a way back, and a new server in the place of a lost one. How it is used is in
+  [the guide](wiki/Mirror-Backup.md), and why it is made with restic in the runtime's `docs/adr/0006-mirror-backup.md`.
 - The server can crash while the shares only pause for a few seconds: the next one goes on with its devices.
 - Share Snapshots: a share as it was in the last hours, days, weeks and months, in the File Explorer and in Windows'
   *Previous Versions*. None is taken while nothing changed, so disks can sleep.
@@ -189,39 +231,24 @@ Nothing new: what the beta shows to be wrong, put right.
   typed, and a disk in use is refused.
 - The Dashboard shows the processor, the memory, the network and the disks over the last hour or day; what each
   container and virtual machine takes of the processor and the memory is shown where they are listed.
+- The server is shut down and restarted from the web page.
 
-## 1.2.0: A Second Copy
+## After That: The Large Ones
 
-| What | Entry | Size |
-| --- | --- | --- |
-| Mirror Backup: pairing, schedule, encryption, versions, restoring | *No Mirror Backup* | L |
+In this order, each in a release of its own:
 
-It comes after snapshots, as a mirror is made from one.
+| Release | What | Entry | Size |
+| --- | --- | --- | --- |
+| 1.2.0 | Several arrays | *Only one array* | L |
+| 1.3.0 | Getting deleted files back from a disk | *No recovery of deleted or formatted-over files* | L |
+| 1.4.0 | Several people on the web page, with less than all rights | *One web password, no users*, *Every file is the administrator's* | L |
+| 1.5.0 | Encrypted array, encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
 
-**Begun, on the branch `development`:** a server takes in the encrypted copies of others, by `paritas mirror
-receive`: each server has a login and a folder of its own, and can add copies, not change or remove them. And
-it sends its shares, encrypted, on a schedule (`paritas mirror send`), and gets files back, all of it on
-*Tools › Mirror Backup* too. A new server takes the place of a lost one with the key. Old
-versions are removed once a month, if the server that keeps them allows it, with a way back. Not yet tried between
-two homes. How it is used is in
-[the guide](wiki/Mirror-Backup.md), and why it is restic in the runtime's `docs/adr/0006-mirror-backup.md`.
+If Mirror Backup gets a release of its own after all, it is 1.2.0, and each of these comes one later. With several web users go
+two small things: Tailscale's own certificate for the server's name there (*Remote access is Tailscale only*), and groups of users
+(*SMB permissions are share-wide*).
 
-## 1.3.0: Who May Do What
-
-| What | Entry | Size |
-| --- | --- | --- |
-| Several people on the web page, with less than all rights | *One web password, no users*, *Every file is the administrator's* | L |
-| Tailscale's own certificate for the server's name there | *Remote access is Tailscale only* | S |
-| Groups of users | *SMB permissions are share-wide* | S |
-
-## 1.4.0: Locked
-
-| What | Entry | Size |
-| --- | --- | --- |
-| Encrypted array | *No encrypted array* | L, format |
-| Encrypted shares | *No encrypted shares* | L |
-
-Last of the large ones: a mistake in it loses files as surely as a failed disk, so it
+Encryption is the last of them: a mistake in it loses files as surely as a failed disk, so it
 is built on repairs, snapshots and backups that are there already.
 
 ## Between Them: Small Things That Add Up
@@ -242,16 +269,16 @@ order:
 ## Later
 
 In order: speed, once measured; Wi-Fi; *No backup of removable media*; *Points of failure are
-not shown*; *No recovery of deleted or formatted-over files*; more than one array; *No SNMP
-monitoring*; UGREEN's lights and fans; ARM; scale-out.
+not shown*; *No SNMP monitoring*; UGREEN's lights and fans; ARM; scale-out.
 
 ## What Only People Can Give
 
 | Needed | For |
 | --- | --- |
-| Two or three SATA hard disks on the test board, or testers with some | 1.0.0: spin-down, pulling a disk, power cuts, speed |
+| Two or three SATA hard disks on the test board, one of them with bad sectors, or testers with some | 1.0.0: rebuilding, pulling a disk, power cuts, spin-down, speed |
 | A UPS with a USB cable | Settings › UPS, tried with a simulated one only |
 | A SAS2 or SAS3 card that may be lost, and Broadcom's files | Tools › Hardware › SAS Cards |
-| A second server | 1.2.0: Mirror Backup between two homes |
+| A second home with a Paritas server | 1.1.0: Mirror Backup between two homes |
 | A Mac and a Linux PC | 1.0.0: the installer |
-| Somebody to review the parity engine; people to test | 1.0.0 |
+| Somebody to review the parity engine; people to test | 1.0.0, and what is new in the engine for 1.1.0 |
+| A PC with Windows 11, a Mac | Previous Versions, Time Machine |

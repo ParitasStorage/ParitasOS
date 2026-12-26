@@ -668,7 +668,7 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. A third start follows a crash. Then five parts go on, each from a copy
+  works. A third start follows a crash. Then nine parts go on, each from a copy
   of the disks as they are by then: *missing* starts without a disk, and restores
   a new stick's settings; *updates* has a changed release refused, one uploaded
   on the web page installed and started, a rollback, a release whose system cannot
@@ -676,12 +676,14 @@ On the dev VM (Debian 13), as root:
   hangs, restarted by the watchdog (QEMU's i6300esb); *disks* takes disks out,
   damages a file behind the array's back, changes disks for larger ones, and
   has a UPS run empty; *machines* runs virtual machines; *copies* has transfers on a schedule, Time
-  Machine and a cache on two disks. They run side by side,
-  as most of the time is spent waiting, or one after another with less than
-  16 GB of memory free (`BOOT_TEST_TOGETHER=yes` or `no` says which). With
+  Machine and a cache on two disks; *alone* is an array that begins without parity; *crash* has the server die and
+  the next one go on; *newstick* makes another drive a copy of the stick, and starts from it; *cuts* cuts the power
+  while settings are written. They run side by side, as many as fit in the memory that is free,
+  as most of the time is spent waiting, or one after another
+  (`BOOT_TEST_TOGETHER=yes` or `no` says which). `BOOT_TEST_PARTS="copies disks"` runs some of them only. With
   `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
   releases, a server is set up with each, updated to this image, and taken back, with its
-  files, shares, users, settings and parity checked each time. A sixth part, *stacks*, runs
+  files, shares, users, settings and parity checked each time. Another part, *stacks*, runs
   every stack of *Docker › Templates* for real; it needs the internet and an hour, so it is run
   before each release only (the script's first lines say how). The image must
   be signed, with its zip beside it. Needs

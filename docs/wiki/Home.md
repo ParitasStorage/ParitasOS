@@ -4,7 +4,7 @@ Paritas is a free, open source operating system for a home or small office
 server that keeps files safe: a NAS. You start an ordinary PC from a USB
 drive, give it disks of any size, and manage everything from a web page.
 
-- **Disks of different sizes** work together, protected by one or two parity
+- **Disks of different sizes** work together, protected by one or more parity
   disks. When a disk fails, its files stay available, and are rebuilt onto a
   new one.
 - **Every disk keeps its own filesystem**, so its files can be read on any

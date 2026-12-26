@@ -70,6 +70,8 @@ or a push service, and choose **Send a test**. See
 
 ## Then
 
+- **Until version 1.0.0:** tick *Show development versions* on **Settings › Update**, or you are not told of new
+  versions. [Why](Updates.md).
 - Install apps: [Docker](Docker.md), or Home Assistant in a [virtual machine](Virtual-Machines.md).
 - Later on, **Storage › Actions** leads you through adding, replacing and enlarging disks.
 - Set the time zone and temperatures in °C or °F: **Settings › System**.
