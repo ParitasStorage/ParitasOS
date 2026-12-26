@@ -9,7 +9,7 @@
 # raw stick image compressed (for Rufus, Etcher or dd), and SHA256SUMS over
 # all with its minisign signature, for checking a download by hand:
 #
-#   minisign -Vm SHA256SUMS -p release-key.pub && sha256sum -c SHA256SUMS
+#   minisign -Vm SHA256SUMS -P PUBLIC-KEY && sha256sum -c SHA256SUMS
 #
 # It also gets the source code of the Debian packages in the image, as their
 # licenses ask (tools/release/sources.py, run first into out/sources-VERSION/),
@@ -34,14 +34,20 @@ done
 [ -f "$zip" ] && [ -f "$img" ] || { echo "build it first: os/build.sh $version" >&2; exit 1; }
 
 # The updater takes only a system signed with a key in
-# runtime/crates/paritasd/release-key.pub.
+# runtime/crates/paritasd/release-key.pub. Each is tried by itself: of a file
+# with several keys, minisign -p reads the first alone.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unzip -q "$zip" "paritas-$version/paritas/SHA256SUMS" "paritas-$version/paritas/SHA256SUMS.minisig" -d "$tmp" \
   || { echo "$zip is not signed: build it with PARITAS_SIGNING_KEY" >&2; exit 1; }
-minisign -V -q -p "$repo/runtime/crates/paritasd/release-key.pub" \
-  -m "$tmp/paritas-$version/paritas/SHA256SUMS" -x "$tmp/paritas-$version/paritas/SHA256SUMS.minisig" \
-  || { echo "$zip is not signed with the key in runtime/crates/paritasd/release-key.pub" >&2; exit 1; }
+public=
+while read -r k; do
+  if minisign -V -q -P "$k" -m "$tmp/paritas-$version/paritas/SHA256SUMS" \
+    -x "$tmp/paritas-$version/paritas/SHA256SUMS.minisig" 2> /dev/null; then public=$k; fi
+done < <(tr -d '\r' < "$repo/runtime/crates/paritasd/release-key.pub" | sed -e '/^untrusted comment:/d' -e '/^ *$/d')
+[ -n "$public" ] \
+  || { echo "$zip is not signed with a key in runtime/crates/paritasd/release-key.pub" >&2; exit 1; }
+echo "== signed with $public"
 
 echo "== compressing the image"
 xz -T0 -k -f "$img"
@@ -73,6 +79,8 @@ echo "== checksums"
 (cd "$out" && sha256sum "paritas-$version.zip" "paritas-$version.img.xz" "${sources[@]}" > SHA256SUMS)
 minisign -S -l -s "$key" -m "$out/SHA256SUMS" -x "$out/SHA256SUMS.minisig" \
   -t "paritas $version release files" > /dev/null
+minisign -V -q -P "$public" -m "$out/SHA256SUMS" -x "$out/SHA256SUMS.minisig" \
+  || { echo "the zip was signed with another key than this one" >&2; exit 1; }
 cat "$out/SHA256SUMS"
 
 echo "== publishing v$version"
