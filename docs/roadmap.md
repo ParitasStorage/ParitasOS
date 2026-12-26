@@ -1,7 +1,7 @@
 # Roadmap
 
 What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
-the release of 0.9.9, 2026-12-25.
+the release of 0.9.10, 2026-12-26.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
@@ -136,6 +136,23 @@ comes later:
 
 **Should it happen again:** installer: *Microsoft Defender quarantined a test build*, reported to
 Microsoft with the public file.
+
+## 0.9.10: Two Faults of the Beta
+
+Released 2026-12-26, as a pre-release. Both faults were in 0.9.9 and before it, both needed a power cut within
+about half a minute, and neither touched the files on the disks:
+
+- **A setting changed just before could be lost**, and with the list of shares every share. Each setting has a whole
+  copy beside it now, which the next start takes ([os.md](os.md#booting), *Booting*).
+- **The boot drive could stop starting** after an update, or after going back to the version before. What was put in place
+  is on the drive now before it is said to be done.
+
+Also in it: a transfer that ran past midnight left out the next night; a server with a beta is told of the next one. The build and
+the updater can take a second release key, should the first be lost; the key itself is still to be made.
+
+Gone through once more before the release, the corrections had ten weak places themselves, which were put right. The
+full-system test cuts the power at the worst moments now (its parts *cuts* and *torn*): 646 checks. On the ZimaBoard
+the power was cut right after changes, and nothing was lost.
 
 ## 1.0.0: The First Public Release
 
