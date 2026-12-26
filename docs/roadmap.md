@@ -233,6 +233,9 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 - The Dashboard shows the processor, the memory, the network and the disks over the last hour or day; what each
   container and virtual machine takes of the processor and the memory is shown where they are listed.
 - The server is shut down and restarted from the web page.
+- Disks spin up one after another, or a few at a time, and wait for each other above a power limit for the whole server.
+  Not tried yet with real SATA disks that sleep.
+- A template for ESPHome.
 - Only the networks the server is in, private ones and Tailscale reach it, unless more is allowed: the allowlists, on
   *Settings › Remote Access*. Containers are open at first.
 
@@ -240,7 +243,6 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 
 | What | Why | Size |
 | --- | --- | --- |
-| Disks spin up one after another, or a few at a time, and no more at once than a limit for the whole system's power allows | Each takes 18 to 24 W while it starts: many at once can be too much for a power supply | M |
 | *Tools › Open Files*: which files are in use, by whom and by what | To see what keeps a disk awake; and when the array cannot stop, to be told which files are in the way | M |
 
 ## After That: The Large Ones
