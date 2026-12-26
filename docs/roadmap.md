@@ -233,6 +233,13 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
   container and virtual machine takes of the processor and the memory is shown where they are listed.
 - The server is shut down and restarted from the web page.
 
+**Asked for by the maintainer, 2026-12-25:**
+
+| What | Why | Size |
+| --- | --- | --- |
+| Disks spin up one after another, or a few at a time, and no more at once than a limit for the whole system's power allows | Each takes 18 to 24 W while it starts: many at once can be too much for a power supply | M |
+| *Tools › Open Files*: which files are in use, by whom and by what | To see what keeps a disk awake; and when the array cannot stop, to be told which files are in the way | M |
+
 ## After That: The Large Ones
 
 In this order, each in a release of its own:
@@ -240,6 +247,7 @@ In this order, each in a release of its own:
 | Release | What | Entry | Size |
 | --- | --- | --- | --- |
 | 1.2.0 | Several arrays | *Only one array* | L |
+| With it, or after it | Pools with ZFS, as TrueNAS has them, beside the arrays with parity | *Only one array* | L |
 | 1.3.0 | Getting deleted files back from a disk | *No recovery of deleted or formatted-over files* | L |
 | 1.4.0 | Several people on the web page, with less than all rights | *One web password, no users*, *Every file is the administrator's* | L |
 | 1.5.0 | Encrypted array, encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
