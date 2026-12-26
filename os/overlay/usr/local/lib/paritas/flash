@@ -108,7 +108,8 @@ take_copies() { # what fsck.fat said
   find "$cfg" -type f -name '*.tmp' | while IFS= read -r copy; do
     file=${copy%.tmp}
     [ -s "$copy" ] && [ -f "$file" ] || continue
-    said() { printf '%s\n' "$out" | grep -qxF "/config/${1#"$cfg"/}"; }
+    # In capitals, if the folder has a short name only.
+    said() { printf '%s\n' "$out" | grep -qixF "/config/${1#"$cfg"/}"; }
     ! said "$copy" || continue
     [ ! -s "$file" ] || said "$file" || continue
     ! cmp -s "$copy" "$file" || continue
