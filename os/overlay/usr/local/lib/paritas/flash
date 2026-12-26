@@ -99,6 +99,24 @@ own_id() { # partition device
   fi
 }
 
+# Every setting is kept with a whole copy beside it, NAME.tmp, written and
+# flushed before the file itself (see the runtime's record.rs). A power cut can
+# leave the file cut, mostly to nothing, and never missing: then its copy is
+# newer and whole, and takes its place. Only what the repair names, or what is
+# empty after a cut: a file someone changed by hand has an old copy beside it.
+take_copies() { # what fsck.fat said
+  find "$cfg" -type f -name '*.tmp' | while IFS= read -r copy; do
+    file=${copy%.tmp}
+    [ -s "$copy" ] && [ -f "$file" ] || continue
+    said() { printf '%s\n' "$out" | grep -qxF "/config/${1#"$cfg"/}"; }
+    ! said "$copy" || continue
+    [ ! -s "$file" ] || said "$file" || continue
+    ! cmp -s "$copy" "$file" || continue
+    cat "$copy" > "$file" && sync "$file" \
+      && log "$file was cut by the power cut: taken from the copy kept beside it"
+  done
+}
+
 # The stick the system started from, by the volume ID the boot menu gives:
 # another drive may have Paritas on it as well. Without one, or if it does
 # not come, the first with the name.
@@ -121,13 +139,15 @@ if [ -z "$dev" ]; then
   exit 0
 fi
 mkdir -p /boot
+cfg=/boot/config
 if ! mountpoint -q /boot; then
   # A power cut or a crash can leave the FAT inconsistent, and the kernel
   # then makes it read-only at the first error it meets: repair it first,
   # as Unraid does, unless it is mounted already (booting without toram).
   if [ -z "$(findmnt -rno TARGET -S "$dev")" ]; then
     out=$(fsck.fat -a "$dev" 2>&1)
-    case $? in
+    repair=$?
+    case $repair in
       0) ;;
       1) log "repaired the stick's filesystem:"; echo "$out" | sed 's/^/  /' ;;
       *) log "checking the stick's filesystem failed:"; echo "$out" | sed 's/^/  /' ;;
@@ -146,8 +166,9 @@ if ! mountpoint -q /boot; then
   for f in /boot/FSCK[0-9][0-9][0-9][0-9].REC; do
     [ -f "$f" ] && rm -f "$f" && log "removed $f, a piece of a file the repair saved"
   done
+  # Not after a clean stop: what is empty then was meant to be.
+  [ "${repair:-0}" = 0 ] || take_copies
 fi
-cfg=/boot/config
 mkdir -p $cfg/paritas $cfg/state $cfg/samba $cfg/ssh $cfg/network $cfg/users
 
 # A board without a working clock battery, and without internet for NTP,
@@ -211,11 +232,20 @@ done
 
 # SSH: this system's host keys, made at first boot and kept; keys allowed
 # to log in as root.
+# One that a power cut emptied, just after they were made, is made anew.
+cut=$(find $cfg/ssh -name 'ssh_host_*' -size 0 -print -delete)
 if ls $cfg/ssh/ssh_host_*_key > /dev/null 2>&1; then
   cp $cfg/ssh/ssh_host_* /etc/ssh/
-else
+fi
+if [ -n "$cut" ] || ! ls $cfg/ssh/ssh_host_*_key > /dev/null 2>&1; then
+  for f in /etc/ssh/ssh_host_*_key; do
+    # A key without its other half, or the other way round.
+    [ -f "$f" ] && [ -f "$f.pub" ] || rm -f "$f" "$f.pub"
+  done
+  # Only those that are not there.
   ssh-keygen -A > /dev/null
   cp /etc/ssh/ssh_host_* $cfg/ssh/
+  sync $cfg/ssh/ssh_host_* $cfg/ssh
   log "made SSH host keys"
 fi
 chmod 600 /etc/ssh/ssh_host_*_key
