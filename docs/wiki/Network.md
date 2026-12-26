@@ -19,6 +19,10 @@ A VLAN keeps networks apart that share a cable: one for cameras, one for guests.
 **Add VLAN…** gives the server a leg in one. The switch's port must be a *trunk*
 that carries it, tagged. Containers and virtual machines can be put on a VLAN too.
 
+## Who may reach the server
+
+Your own networks and Tailscale, and nobody else: [the allowlists](Remote-Access.md#who-may-reach-the-server).
+
 ## The name
 
 The server is found as `<name>.local` in your network. Change the name on

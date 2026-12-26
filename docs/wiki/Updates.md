@@ -1,6 +1,6 @@
 # Updates
 
-> **Testing the beta? Turn this on now.** Until version 1.0.0, every version is a *development version*, and a server
+> **You have 0.9.9? Turn this on now.** Until version 1.0.0, every version is a *development version*, and 0.9.9
 > tells you of those only if you ask for it. It is off at first:
 >
 > 1. Open **Settings › Update**.
@@ -8,9 +8,10 @@
 > 3. Leave **Look for a new version every day, and tell me** ticked, too.
 >
 > Otherwise the page says *No finished release is published yet, only development versions*, and you never hear
-> of the next beta, nor of what it puts right.
+> of the next beta, nor of what it puts right. From 0.9.10 on, a server that runs a beta is told of the next one by
+> itself.
 
-A new version is then told of like everything else: at the bell, and by email or push if you set up
+A new version is told of like everything else: at the bell, and by email or push if you set up
 [notifications](Notifications.md). It is an *Info*, so a destination that gets only warnings does not get it: look at the page
 now and then, or choose *Everything (info and up)* for one of them.
 

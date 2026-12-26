@@ -7,6 +7,7 @@
 3. Is the network cable's light on? Is your computer in the same network, not in the
    guest Wi-Fi?
 4. On the server's screen, log in as `root` and run `paritas system show`.
+5. Only from outside your home? Then the server may [not let you in](Remote-Access.md#who-may-reach-the-server).
 
 ## The server does not start from the USB drive
 
