@@ -214,6 +214,16 @@ shutdown() {
   tail -150 "$work/serial.log" | grep -A140 -m1 "still stopping" || true
   fail "did not power off"
 }
+# The server is killed, and the machine turned off before a next one comes: how long that takes.
+killed_off() { # SECONDS AT MOST
+  local a=$SECONDS
+  on 'sync; kill -9 $(systemctl show -P MainPID paritas); systemctl poweroff' || true
+  while kill -0 $qemu 2> /dev/null && [ $((SECONDS - a)) -lt 180 ]; do sleep 1; done
+  echo "off after $((SECONDS - a)) s"
+  if kill -0 $qemu 2> /dev/null; then echo "it is still on"; tail -30 $work/serial.log; kill $qemu; wait $qemu 2> /dev/null; qemu=; return 1; fi
+  qemu=
+  [ $((SECONDS - a)) -le $1 ]
+}
 web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"; }
 # With BOOT_TEST_GO_ON=1, one that fails does not end the test at once.
 failed=0
@@ -357,7 +367,7 @@ LIST
 # stop up (systemd starts nothing ordered after it meanwhile).
 check "stopping right after a start is quick" on 't=$(date +%s); systemctl restart paritas; sleep 3; systemctl restart paritas; sleep 1; systemctl restart paritas; t=$(($(date +%s) - t)); echo "$t s"; test $t -lt 100'
 # In the middle of its shares: systemd must not have one wait for the other.
-check "also while it starts its shares" on 'for i in 1 2 3 4 5 6 7 8; do paritas share create race$i > /dev/null; done; most=0; for w in 0.8 0.9 1 1.1 1.2 1.3 0.95 1.05; do systemctl reset-failed paritas; systemctl restart paritas; sleep $w; t=$(date +%s); timeout 60 systemctl stop paritas || { ps ax | grep "[s]ystemd-run"; killall systemd-run; exit 1; }; t=$(($(date +%s) - t)); [ $t -le $most ] || most=$t; done; echo "$most s at most"; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/race8 && break; sleep 1; done; for i in 1 2 3 4 5 6 7 8; do paritas share remove race$i > /dev/null || exit 1; done; test $most -le 30'
+check "also while it starts its shares" on 'for i in $(seq 1 60); do mountpoint -q /mnt/user/media && break; sleep 1; done; for i in 1 2 3 4 5 6 7 8; do paritas share create race$i > /dev/null; done; most=0; for w in 0.8 0.9 1 1.1 1.2 1.3 0.95 1.05; do systemctl reset-failed paritas; systemctl restart paritas; sleep $w; t=$(date +%s); timeout 60 systemctl stop paritas || { pgrep -ax systemd-run; pkill -x systemd-run; exit 1; }; t=$(($(date +%s) - t)); [ $t -le $most ] || most=$t; done; echo "$most s at most"; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/race8 && break; sleep 1; done; for i in 1 2 3 4 5 6 7 8; do paritas share remove race$i > /dev/null || exit 1; done; test $most -le 30'
 on 'cat > /tmp/list.sh && bash /tmp/list.sh' < $work/list.sh
 told='paritas notify list | grep -c "Paritas 9.9.9 is available"'
 check "a new release is told of, a test release not" on "for i in \$(seq 1 30); do test \$($told) = 1 && break; sleep 2; done; test \$($told) = 1 && ! paritas notify list | grep -q '10.0.0-rc.1'"
@@ -887,7 +897,7 @@ for k in ("snapshots", "index", "data", "keys"):
     for f in json.load(ask("GET", k + "/")): ask("DELETE", k + "/" + f["name"])
 ask("DELETE", "config")
 PY
-  closed; for i in $(seq 1 20); do paritas notify list | grep -q "were removed: is that right" && break; sleep 1; done; paritas mirror receive show | grep -q "MUCH WAS REMOVED" && ! paritas mirror versions "my films" > /dev/null 2>&1 && paritas mirror receive bring-back Own | grep -q "as they were before" && paritas mirror versions "my films" | cut -d" " -f1 | sort | diff - /tmp/versions && r '"$own '$own_pass'"' check --read-data --no-lock > /tmp/out 2>&1 || { paritas mirror receive show; tail -5 /tmp/out; journalctl -u paritas -b --no-pager -o cat | grep "Mirror Backup" | tail; false; }'
+  closed; for i in $(seq 1 20); do paritas notify list | grep -q "were removed: is that right" && break; sleep 1; done; paritas mirror receive show | grep -q "MUCH WAS REMOVED" && ! paritas mirror versions "my films" > /dev/null 2>&1 && paritas mirror receive bring-back Own | grep -q "as they were before" && ! paritas mirror versions "my films" | cut -d" " -f1 | sort | comm -13 - /tmp/versions | grep . && r '"$own '$own_pass'"' check --read-data --no-lock > /tmp/out 2>&1 || { paritas mirror receive show; tail -5 /tmp/out; journalctl -u paritas -b --no-pager -o cat | grep "Mirror Backup" | tail; false; }'
 # After a fire: nothing is left of the server that sent, but the key on paper.
 check "a new server gets the place of a lost one, and its copies with the key" on '. /boot/config/mirror.sh; paritas mirror versions "my films" > /tmp/were; test -s /tmp/were && paritas stop > /dev/null; rm -f /boot/config/paritas/mirror-{sending,key}.json /boot/config/state/mirror-runs.json; systemctl reset-failed paritas; systemctl restart paritas; for i in $(seq 1 90); do paritas mirror receive show 2> /dev/null | grep -q "are taken in" && break; [ $i != 20 ] || paritas start > /dev/null 2>&1; sleep 1; done; paritas mirror show | grep -q "none yet" && paritas mirror receive invite "New one" --instead-of Own 2> /dev/null > /run/ann/new; for i in $(seq 1 20); do ! paritas mirror accept < /run/ann/new > /tmp/out 2>&1 || exit 1; grep -q "another key" /tmp/out && break; sleep 2; done; grep -q "another key" /tmp/out && paritas mirror key --enter < /run/ann/own-key > /tmp/out 2>&1 && paritas mirror accept < /run/ann/new > /tmp/out 2>&1; grep -q "has copies made with this key" /tmp/out && paritas mirror versions "my films" | diff - /tmp/were && v=$(version) && paritas mirror restore $v --into media > /tmp/out 2>&1; restored; list "$s" | sort > /tmp/here; list "/mnt/user/media/Restored $v" | sort | diff /tmp/here - || { cat /tmp/out /tmp/were; paritas mirror show; paritas mirror receive show; false; }'
 check "the lost one is let in no more" on ". /boot/config/mirror.sh; r $own '$own_pass' snapshots 2>&1 | grep -q 401"
@@ -1090,7 +1100,7 @@ for n in 1 2 3 4 5 6 7 8 9 10; do
   on 'cat > /tmp/cut.pem' < $work/cut.pem
   web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" > $work/login.json; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
   two() { post2 /api/two-step/new '{}' > $work/two.json; secret=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["secret"])' $work/two.json); post2 /api/two-step/on "{\"password\":\"cut pass $n\",\"secret\":\"$secret\",\"code\":\"$(code $secret)\"}" | grep -q '"codes"' || lost="$lost $n:two-step-not-set"; }
-  stack() { printf 'services: {a: {image: "paritas-test:1", command: "true # %s"}}\n' "cut$n" | on 'paritas compose set cut - > /tmp/stack 2>&1 || { cat /tmp/stack; exit 1; }' || lost="$lost $n:stack-not-set"; }
+  stack() { printf 'services: {a: {image: "paritas-test:1", command: "true # %s"}}\n' "cut$n" | on 'cat > /tmp/cut.yaml; for i in $(seq 1 60); do paritas compose set cut - < /tmp/cut.yaml > /tmp/stack 2>&1 && exit; grep -q "is busy" /tmp/stack || break; sleep 1; done; cat /tmp/stack; false' || lost="$lost $n:stack-not-set"; }
   cert() { on 'paritas certificate set /tmp/cut.pem > /dev/null' || lost="$lost $n:certificate-not-set"; }
   case $((n % 3)) in 0) two; stack; cert ;; 1) stack; cert; two ;; 2) cert; two; stack ;; esac
   on "(sleep $(((n - 1) / 4)).$((n * 3 % 10)); echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true
@@ -1104,7 +1114,7 @@ for n in 1 2 3 4 5 6 7 8 9 10; do
   web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" | grep -q csrf || lost="$lost $n:password"
   cut=$((cut + $(on 'journalctl -b -u paritas-flash | grep "was cut" >&2; journalctl -b -u paritas-flash | grep -c "was cut"' || true)))
 done
-echo "files taken from their copies in ten cuts: $cut"
+echo "files taken from their copies in ten cuts: $cut; lost:${lost:- nothing}"
 check "ten times: no share, user, password, second step, stack, certificate or setting is lost" test -z "$lost" || true
 [ -z "$lost" ] || echo "lost:$lost"
 shutdown
@@ -1143,6 +1153,10 @@ check "a server that cannot be kept up is given up, its devices with it" on 'mkd
   for k in 1 2 3 4; do p=$(systemctl show -P MainPID paritas); [ "$p" = 0 ] || kill -9 $p; for i in $(seq 1 50); do q=$(systemctl show -P MainPID paritas); { [ "$q" != 0 ] && [ "$q" != "$p" ]; } || systemctl is-failed -q paritas && break; sleep .1; done; sleep 2; done
   for i in $(seq 1 20); do ls /sys/block | grep -q ublkb || break; sleep 1; done; systemctl is-failed paritas; ls /sys/block | grep ublkb; mount | grep mergerfs; systemctl is-failed -q paritas && ! ls /sys/block | grep -q ublkb && ! mount | grep -q mergerfs'
 check "started again, all is there" on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl reset-failed paritas; systemctl start paritas; for i in $(seq 1 60); do mountpoint -q /mnt/user/crashes && break; sleep 1; done; sleep 2; test $(ls /mnt/user/crashes | wc -l) -gt 2 || { journalctl -u paritas -n 25 --no-pager -o cat; paritas status | head -20; false; }'
+on 'cd /mnt/user/crashes && sha256sum * > /root/sums; cp /root/sums /boot/config/sums; sync'
+check "killed just before the machine is turned off, it goes off all the same" killed_off 60
+boot
+check "with what was written there, and the array is served again" eval "mounted && on 'cd /mnt/user/crashes && sha256sum -c --quiet /boot/config/sums; r=\$?; rm /boot/config/sums; paritas notify list | grep -m1 \"not stopped cleanly\"; exit \$r'"
 shutdown
 }
 
@@ -1235,12 +1249,26 @@ check "a port that is taken is told of in plain words" on 'paritas compose list 
 on 'paritas compose remove papers; paritas compose remove taken; paritas share remove papers --delete-files' > /dev/null 2>&1
 check "names are looked up without a port 53 of the server's own" on 'grep -q "^hosts:.*files.*resolve" /etc/nsswitch.conf && ! ss -lnutp | grep systemd-resolve | grep -q ":53 " && ! grep -q "127\.0\.0\.5" /etc/resolv.conf && test "$(getent hosts $(hostname) | wc -l)" -ge 1'
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
+# The stop and the start of its unit must not wait for each other.
+check "a stop while a machine starts does not hang" on 'hung=0; most=0; for w in 0 0.03 0.06 0.1 0.15 0.2 0.3 0.5; do for i in $(seq 1 60); do paritas vm list 2> /dev/null | grep -q "^probe: running" && break; sleep 1; done; paritas vm force-off probe > /dev/null; sleep 1
+    a=$(date +%s); paritas vm start probe > /dev/null 2>&1 & sleep $w; systemctl stop --no-block paritas; for i in $(seq 1 90); do case $(systemctl show -P ActiveState paritas) in inactive | failed) break ;; esac; [ $i != 15 ] || { pgrep -ax systemd-run && { hung=$((hung + 1)); pkill -x systemd-run; }; systemctl kill -s KILL paritas-vm-probe 2> /dev/null; }; sleep 1; done; wait
+    t=$(($(date +%s) - a)); [ $t -le $most ] || most=$t; systemctl reset-failed paritas; systemctl start paritas; done; echo "$hung of 8 hung, $most s at most"
+  for i in $(seq 1 60); do paritas vm list 2> /dev/null | grep -q "^probe: running" && paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && break; sleep 2; done; paritas vm force-off probe > /dev/null; test $hung = 0 && test $most -le 80'
 check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
 check "what it takes is told" on 'for i in $(seq 1 10); do paritas vm list | grep -qE "^  uses [0-9.]+% of the processor, [0-9.]+ [KMG]iB" && exit; sleep 1; done; paritas vm list; false'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
 check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
 check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
-check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
+check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && exit; sleep 2; done; exit 1'
+shutdown
+boot
+mounted || fail "the array is not served after a shutdown with a machine running"
+check "at a shutdown the server ends the machine, and nothing before it" on 'n=$(paritas notify list | grep -c "probe was cut off"); echo "$n times"; test $n -ge 2 && ! paritas notify list | grep -B3 -A3 "probe was cut off" | grep -q "not stopped cleanly"; r=$?; for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; exit $r'
+check "with a machine running and the server killed, it goes off too" killed_off 90
+boot
+mounted || fail "the array is not served after its server was killed at a shutdown"
+on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas compose list | head -2'
+check "it is removed" on 'paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
 # A stick written from the image file has a partition of the image's
 # size, too small for Docker's image: refused, and Docker stays where it
 # was. One written by paritas-usb (usb-tool-test.sh) fills an 8 GB stick:

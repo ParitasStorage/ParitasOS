@@ -690,17 +690,18 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. A third start follows a crash. Then nine parts go on, each from a copy
+  works. A third start follows a crash. Then ten parts go on, each from a copy
   of the disks as they are by then: *missing* starts without a disk, and restores
   a new stick's settings; *updates* has a changed release refused, one uploaded
   on the web page installed and started, a rollback, a release whose system cannot
   start, so the previous version starts instead by itself, and one that
   hangs, restarted by the watchdog (QEMU's i6300esb); *disks* takes disks out,
   damages a file behind the array's back, changes disks for larger ones, and
-  has a UPS run empty; *machines* runs virtual machines; *copies* has transfers on a schedule, Time
-  Machine and a cache on two disks; *alone* is an array that begins without parity; *crash* has the server die and
-  the next one go on; *newstick* makes another drive a copy of the stick, and starts from it; *cuts* cuts the power
-  while settings are written. They run side by side, as many as fit in the memory that is free,
+  has a UPS run empty; *machines* runs virtual machines, and stops the server while one starts; *copies* has transfers on a schedule, Time
+  Machine and a cache on two disks; *alone* has Mirror Backup's old copies removed, by the rule and by a thief, tries from a second network who may reach the
+  server, and is an array that begins without parity; *crash* has the server die and
+  the next one go on, and the machine turned off with none; *newstick* makes another drive a copy of the stick, and starts from it; *cuts* cuts the power
+  while settings are written; *torn* does so just after an update, a rollback and a new version's first start. They run side by side, as many as fit in the memory that is free,
   as most of the time is spent waiting, or one after another
   (`BOOT_TEST_TOGETHER=yes` or `no` says which). `BOOT_TEST_PARTS="copies disks"` runs some of them only. With
   `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
