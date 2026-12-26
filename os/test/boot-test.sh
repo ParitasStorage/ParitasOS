@@ -207,6 +207,19 @@ shutdown() {
   tail -150 "$work/serial.log" | grep -A140 -m1 "still stopping" || true
   fail "did not power off"
 }
+# Turns the machine off, and takes the power from it if that lasts too long.
+goes_off() { # SECONDS AT MOST
+  local a=$SECONDS
+  on 'sync; systemctl poweroff' || true
+  while kill -0 $qemu 2> /dev/null && [ $((SECONDS - a)) -lt 200 ]; do sleep 1; done
+  echo "off after $((SECONDS - a)) s"
+  if kill -0 $qemu 2> /dev/null; then echo "it is still on"; tail -25 $work/serial.log | cut -c1-300; kill $qemu; wait $qemu 2> /dev/null; qemu=; return 1; fi
+  qemu=
+  [ $((SECONDS - a)) -le $1 ]
+}
+unclean() { on 'paritas notify list | grep -c "not stopped cleanly" || true'; }
+# What the server said before this start, from the log on the stick.
+said_before() { on "cd /boot/config/logs && zcat \$(ls *.log.gz | tail -1) | grep -m1 '$1' | cut -c1-250"; }
 web() { curl -sk -H 'Host: localhost' "https://127.0.0.1:$https_port$1" "${@:2}"; }
 # With BOOT_TEST_GO_ON=1, one that fails does not end the test at once.
 failed=0
@@ -669,6 +682,45 @@ check "and parity agrees" on 'docker rm -f holder > /dev/null; paritas check > /
 shutdown
 }
 
+# What is left mounted in a disk, which nobody uses any more, keeps neither the array nor the machine on.
+part_stops() {
+boot
+mounted || fail "the array is not served"
+echo "== something is left mounted in a disk"
+# Docker gives up on a container if it does not hear that it ended: containerd is held for that time.
+# The container's filesystem stays mounted then, on Docker's disk, without a process or a scope.
+on 'cat > /root/give-up.sh' <<'END'
+for i in $(seq 1 90); do docker inspect -f "{{.State.Running}}" sleeper-sleeper-1 2> /dev/null | grep -q true && break; sleep 1; done
+d=$(pidof containerd); p=$(docker inspect -f "{{.State.Pid}}" sleeper-sleeper-1); [ "$p" -gt 1 ] || exit 1
+kill -STOP $d; kill -9 $p
+systemd-run -q --collect --property=DefaultDependencies=no --property=IgnoreOnIsolate=yes sh -c "for i in \$(seq 1 240); do [ \"\$(systemctl show -P ActiveState docker)\" = inactive ] && break; sleep 0.5; done; kill -CONT $d"
+for i in $(seq 1 20); do systemctl list-units --plain --no-legend "docker-*.scope" | grep -q . || break; sleep 0.5; done
+findmnt -rno TARGET | grep "^/mnt/disk1/.paritas/docker/"
+END
+check "a container that Docker gives up on does not keep the array from stopping" on 'bash /root/give-up.sh || exit 1; a=$(date +%s); timeout 120 paritas stop | grep -q "^stopped"; r=$?; echo "stopped after $(($(date +%s) - a)) s"; journalctl -b -u docker -o cat --no-pager | grep -q "Force shutdown daemon" || { echo "Docker did not give up: this shows nothing"; r=1; }; mountpoint -q /mnt/disk1 && r=1
+  [ $r = 0 ] || journalctl -b -u paritas -o cat --no-pager | grep "not stopping" | cut -c1-300; exit $r'
+check "started again, Docker and the container run" on 'paritas start > /dev/null; for i in $(seq 1 60); do docker inspect -f "{{.State.Running}}" sleeper-sleeper-1 2> /dev/null | grep -q true && exit 0; sleep 2; done; paritas docker show; docker ps -a; exit 1'
+# systemd starts nothing that comes after a unit it is stopping, as Docker does: the server must not wait for it.
+check "a stop that a program in a disk holds up does not start Docker meanwhile" on 'systemd-run -q --unit=holder --working-directory=/mnt/disk1 sleep 1000; sleep 1; systemctl stop --no-block paritas; sleep 45; systemctl show -P ActiveState paritas docker | xargs; journalctl -b -u paritas -o cat --no-pager | grep "^not stopping" | tail -1 | cut -c1-200; test "$(systemctl show -P ActiveState paritas)" = deactivating && ! systemctl list-jobs --no-legend | grep docker && ! systemctl is-active docker.socket docker.service'
+check "and ends soon after that program, cleanly" on 'n=$(paritas notify list | grep -c "not stopped cleanly"); systemctl stop holder; a=$(date +%s); for i in $(seq 1 420); do case $(systemctl show -P ActiveState paritas) in inactive | failed) break ;; esac; sleep 1; done; t=$(($(date +%s) - a)); echo "after $t s, result: $(systemctl show -P Result paritas)"; r=$(systemctl show -P Result paritas); systemctl reset-failed paritas; systemctl start paritas; for i in $(seq 1 60); do docker inspect -f "{{.State.Running}}" sleeper-sleeper-1 2> /dev/null | grep -q true && break; sleep 2; done; test $t -le 30 && test $r = success && test $i -lt 60 && test "$(paritas notify list | grep -c "not stopped cleanly")" = $n'
+was=$(unclean)
+check "nor the machine from turning off" eval "on 'bash /root/give-up.sh' && goes_off 90"
+[ -z "$qemu" ] || shutdown
+boot
+mounted || fail "the array is not served after Docker gave up at a shutdown"
+check "with the array stopped cleanly" eval 'now=$(unclean); echo "$was before, $now after"; [ "$now" = "$was" ] && said_before "Force shutdown daemon"'
+# Not Docker's, and nobody knows whose: it is not taken away while the server goes on.
+on 'mkdir /mnt/disk1/mine; mount -t tmpfs mine /mnt/disk1/mine; echo here > /mnt/disk1/mine/file'
+check "what someone mounted in a disk is named as the array is asked to stop, and left alone" on 'timeout 40 paritas stop > /tmp/stop 2>&1; journalctl -b -u paritas -o cat --no-pager | grep "^not stopping" | tail -1 > /tmp/why; cat /tmp/stop /tmp/why; ! grep -q "^stopped" /tmp/stop && grep -q "something is mounted in it: /mnt/disk1/mine" /tmp/why && test "$(cat /mnt/disk1/mine/file)" = here && for i in $(seq 1 30); do mountpoint -q /mnt/user/media && exit; sleep 1; done; false'
+on 'for i in $(seq 1 60); do docker inspect -f "{{.State.Running}}" sleeper-sleeper-1 2> /dev/null | grep -q true && break; sleep 1; done; mountpoint /mnt/disk1/mine'
+was=$(unclean)
+check "as the machine is turned off, it is released" goes_off 120
+boot
+mounted || fail "the array is not served after a shutdown with something mounted in a disk"
+check "which is said, and the array was stopped cleanly" eval 'now=$(unclean); echo "$was before, $now after"; [ "$now" = "$was" ] && said_before "the system goes down: releasing /mnt/disk1/mine" | grep . && on "rmdir /mnt/disk1/mine"'
+shutdown
+}
+
 # Virtual machines.
 part_machines() {
 boot
@@ -738,11 +790,21 @@ check "a port that is taken is told of in plain words" on 'paritas compose list 
 on 'paritas compose remove papers; paritas compose remove taken; paritas share remove papers --delete-files' > /dev/null 2>&1
 check "names are looked up without a port 53 of the server's own" on 'grep -q "^hosts:.*files.*resolve" /etc/nsswitch.conf && ! ss -lnutp | grep systemd-resolve | grep -q ":53 " && ! grep -q "127\.0\.0\.5" /etc/resolv.conf && test "$(getent hosts $(hostname) | wc -l)" -ge 1'
 check "Docker's links are not listed as wired interfaces" on '! paritas system show | grep -qE "^ *(docker0|veth)"'
+# The stop and the start of its unit must not wait for each other.
+check "a stop while a machine starts does not hang" on 'hung=0; most=0; for w in 0 0.03 0.06 0.1 0.15 0.2 0.3 0.5; do for i in $(seq 1 60); do paritas vm list 2> /dev/null | grep -q "^probe: running" && break; sleep 1; done; paritas vm force-off probe > /dev/null 2>&1; sleep 1
+    a=$(date +%s); paritas vm start probe > /dev/null 2>&1 & sleep $w; systemctl stop --no-block paritas; for i in $(seq 1 420); do case $(systemctl show -P ActiveState paritas) in inactive | failed) break ;; esac; [ $i != 15 ] || { pgrep -ax systemd-run && { hung=$((hung + 1)); pkill -x systemd-run; }; systemctl kill -s KILL paritas-vm-probe 2> /dev/null; }; sleep 1; done; wait
+    t=$(($(date +%s) - a)); echo "after $t s"; [ $t -le $most ] || most=$t; systemctl reset-failed paritas; systemctl start paritas; done; echo "$hung of 8 hung, $most s at most"
+  for i in $(seq 1 60); do paritas vm list 2> /dev/null | grep -q "^probe: running" && paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && break; sleep 2; done; paritas vm force-off probe > /dev/null; test $hung = 0 && test $most -le 80'
 check "a machine runs as the array stops" on 'paritas vm start probe && paritas vm list | grep -q "^probe: running"'
 check "stopping the array stops Docker first" on 'paritas stop | grep -q stopped && ! systemctl is-active -q docker.service && ! mountpoint -q /mnt/disk1'
 check "and the machine, cut off as it ignored its power button, which is told" on '! systemctl is-active -q paritas-vm-probe.service && paritas notify list | grep -q "probe was cut off"'
 check "starting it starts Docker and the project again" on 'paritas start > /dev/null; for i in $(seq 1 60); do paritas compose list 2> /dev/null | grep -q "1 of 1 container(s) running" && exit 0; sleep 2; done; exit 1'
-check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
+check "and the machine set to start with it" on 'for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && exit; sleep 2; done; exit 1'
+shutdown
+boot
+mounted || fail "the array is not served after a shutdown with a machine running"
+check "at a shutdown the server ends the machine, and nothing before it" on 'n=$(paritas notify list | grep -c "probe was cut off"); echo "$n times"; test $n -ge 2 && ! paritas notify list | grep -B3 -A3 "probe was cut off" | grep -q "not stopped cleanly"; r=$?; for i in $(seq 1 30); do paritas vm list | grep -q "^probe: running" && break; sleep 2; done; exit $r'
+check "it is removed" on 'paritas vm force-off probe && paritas vm remove probe --delete-disk > /dev/null && paritas vm disable > /dev/null'
 # A stick written from the image file has a partition of the image's
 # size, too small for Docker's image: refused, and Docker stays where it
 # was. One written by paritas-usb (usb-tool-test.sh) fills an 8 GB stick:
@@ -1182,7 +1244,7 @@ for n in 1 2 3 4 5 6 7 8 9 10; do
   on 'cat > /tmp/cut.pem' < $work/cut.pem
   web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" > $work/login.json; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
   two() { post2 /api/two-step/new '{}' > $work/two.json; secret=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["secret"])' $work/two.json); post2 /api/two-step/on "{\"password\":\"cut pass $n\",\"secret\":\"$secret\",\"code\":\"$(code $secret)\"}" | grep -q '"codes"' || lost="$lost $n:two-step-not-set"; }
-  stack() { printf 'services: {a: {image: "paritas-test:1", command: "true # %s"}}\n' "cut$n" | on 'paritas compose set cut - > /tmp/stack 2>&1 || { cat /tmp/stack; exit 1; }' || lost="$lost $n:stack-not-set"; }
+  stack() { printf 'services: {a: {image: "paritas-test:1", command: "true # %s"}}\n' "cut$n" | on 'cat > /tmp/cut.yaml; for i in $(seq 1 60); do paritas compose set cut - < /tmp/cut.yaml > /tmp/stack 2>&1 && exit; grep -q "is busy" /tmp/stack || break; sleep 1; done; cat /tmp/stack; false' || lost="$lost $n:stack-not-set"; }
   cert() { on 'paritas certificate set /tmp/cut.pem > /dev/null' || lost="$lost $n:certificate-not-set"; }
   case $((n % 3)) in 0) two; stack; cert ;; 1) stack; cert; two ;; 2) cert; two; stack ;; esac
   on "(sleep $(((n - 1) / 4)).$((n * 3 % 10)); echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true
@@ -1196,7 +1258,7 @@ for n in 1 2 3 4 5 6 7 8 9 10; do
   web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" | grep -q csrf || lost="$lost $n:password"
   cut=$((cut + $(on 'journalctl -b -u paritas-flash | grep "was cut" >&2; journalctl -b -u paritas-flash | grep -c "was cut"' || true)))
 done
-echo "files taken from their copies in ten cuts: $cut"
+echo "files taken from their copies in ten cuts: $cut; lost:${lost:- nothing}"
 check "ten times: no share, user, password, second step, stack, certificate or setting is lost" test -z "$lost" || true
 [ -z "$lost" ] || echo "lost:$lost"
 shutdown
@@ -1726,7 +1788,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies crash cuts torn}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies crash stops cuts torn}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then
