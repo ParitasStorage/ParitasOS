@@ -277,9 +277,8 @@ A release must be signed for the updater to take it: with
 build lists every file of `EFI/` and `paritas/` with its SHA-256 in
 `paritas/SHA256SUMS` and signs it (`paritas/SHA256SUMS.minisig`, legacy
 Ed25519 signatures, `minisign -l`). The updater checks it with the public
-keys in `runtime/crates/paritasd/release-key.pub`, built into `paritas`; to change keys, add
-the new one there, publish a release signed with the old one, then sign
-with the new one.
+keys in `runtime/crates/paritasd/release-key.pub`, built into `paritas`; to
+change them, see [The release keys](#the-release-keys).
 
 It downloads the packages listed in `os/packages.txt` from Debian
 (`MIRROR=` picks another mirror), adds the files in `os/overlay/` and the
@@ -455,10 +454,11 @@ Releases are published on the project's GitHub page by
 `tools/release/publish.sh`, after a signed build: the zip, the stick image
 compressed (`paritas-<version>.img.xz`), the source code of the Debian packages
 in it (`paritas-<version>-sources-1.tar` and on), and `SHA256SUMS` over all of these with
-its signature, to check a download by hand:
+its signature, to check a download by hand, with the public key in
+[SECURITY.md](../SECURITY.md#checking-a-release):
 
 ```sh
-minisign -Vm SHA256SUMS -p runtime/crates/paritasd/release-key.pub && sha256sum -c SHA256SUMS
+minisign -Vm SHA256SUMS -P PUBLIC-KEY && sha256sum -c SHA256SUMS
 ```
 
 The sources are there because the GPL and other licenses ask for them.
@@ -516,7 +516,8 @@ Anyone who can change the workflow could change it to read the key, but
 a changed workflow still waits for a reviewer's approval before the key is
 given to it: approve only runs from a tag whose workflow you know. Keep an
 offline copy of the key as well: GitHub never shows a secret again, and
-the key cannot be replaced without an update signed by it.
+servers take a new key only from an update signed with one they know
+([The release keys](#the-release-keys)).
 
 All of this is set up for ParitasStorage/ParitasOS. In a copy of your own that is
 private, mind that on GitHub's Free plan environment secrets, required reviewers and
@@ -526,6 +527,107 @@ test tag (`v0.1.0-rc.1`) then tries the build only: its `release` job stops at "
 RELEASE_SIGNING_KEY", and the build's artifact can be signed by hand
 (`PARITAS_SIGNING_KEY=KEY os/pack.sh VERSION`, after unpacking it into
 `out/`) and tried on a board.
+
+### The release keys
+
+A server takes a release signed with any of the keys built into it, and new keys
+reach it only in a release that it takes. So a second key has to be with the
+servers **before** the first one is lost or leaks. It is made once, kept
+offline, and signs nothing until then.
+
+The public keys are in three places, which change together:
+
+| File | For |
+| --- | --- |
+| `crates/paritasd/release-key.pub` in [Paritas](https://github.com/ParitasStorage/Paritas) | the updater |
+| `src/release-key.pub` in [Paritas-Installer](https://github.com/ParitasStorage/Paritas-Installer) | the installer: the same file (`tools/check-keys.sh` there compares the two, every week and before a release) |
+| `SECURITY.md`, here and in Paritas | people who check a download by hand |
+
+In the first two, each key is the two lines of its `.pub` file, one key after the other, in
+any order. `minisign -p` reads only the first key of such a file; by hand, use `-P` and one key.
+
+#### Adding the second key
+
+1. The maintainer makes it, in a terminal of their own, on a USB drive:
+   `tools/release/second-key.sh FOLDER`. It needs minisign, which asks for the passphrase, and it
+   says how to keep the key. Only the public file is ever given to anyone.
+2. Add its two lines to the files above. Push Paritas first, then move the submodule here.
+3. Publish a release of Paritas OS **signed with the first key**, as always. Say in its notes that
+   it brings the second key, and note its version in `SECURITY.md`: every server has to pass through this
+   release or a later one that is signed with the first key.
+4. Publish a release of the installer.
+5. Never delete that release of Paritas OS.
+
+#### Taking a key into use
+
+The workflow signs with a key without a passphrase. Take it off a copy, in memory, on a
+Linux computer that you trust (minisign 0.11 or newer):
+
+```sh
+umask 077
+cp /media/usb/paritas-second.key /dev/shm/release.key
+minisign -C -W -s /dev/shm/release.key       # asks for the passphrase
+gh secret set RELEASE_SIGNING_KEY --repo ParitasStorage/ParitasOS --env release < /dev/shm/release.key
+rm /dev/shm/release.key
+```
+
+It replaces the secret in the `release` environment. Without `gh`, paste both lines of the file there.
+To sign without GitHub's secret, use the copy as `PARITAS_SIGNING_KEY` for `os/pack.sh` and
+`tools/release/publish.sh`, and then delete it.
+
+#### If the first key is lost
+
+If only the offline copy is lost and GitHub still has the secret, nothing is urgent: the workflow can still
+sign. Make a new key, and add it with a release signed with the first one, as above.
+
+If nobody can sign with the first key any more:
+
+1. Make a third key, on a new USB drive: `tools/release/second-key.sh FOLDER third`. From now on the second one
+   signs, and the third is the one kept for the next time.
+2. In the files above, remove the first key and add the third.
+3. Take the second key into use, and publish a release signed with it.
+4. Publish a release of the installer. It then refuses the releases signed with the first key, and the one
+   from before still takes both.
+5. Say in the notes and in `SECURITY.md` what older servers have to do (below).
+
+#### If the first key leaks
+
+Whoever has the key can sign a system that servers and the installer take for the project's. The key alone
+does not put it on a server: the updater downloads from the project's releases on GitHub, and
+anything else has to be installed from a file by the server's administrator, or written to a drive.
+
+1. Find out how it leaked. If it was through GitHub (an account, the workflow), secure that first, and do
+   not give it the second key: sign on a computer of your own.
+2. Look at the releases on GitHub: only yours, with the files and checksums they had. Delete the leaked key from the `release`
+   environment.
+3. Do what is above for a lost key, the same day, with no other changes in the release.
+4. **Tell everyone at once**: a security advisory on GitHub, the README, the release's notes, and wherever
+   Paritas is talked about. Give the ID of the leaked key, the version to update to, and say: until then, install nothing
+   from a file, and nothing that is not from the project's page on GitHub.
+
+What this cannot do: **a server that is not updated goes on trusting the leaked key**, and so do a copy of the
+installer downloaded before, and the previous version that is kept on the boot drive until the next update.
+Nothing can be taken back from afar.
+There is no way to reach the servers but the release itself: they look for a new version once a day and tell of it, but install
+nothing by themselves.
+
+#### Servers from before the second key
+
+A server older than the release that brought the second key knows only the first. It refuses the newest
+one: *signed with a key Paritas does not know*. Its files and settings are not touched, and there are three ways on,
+the best one first:
+
+- **In two steps.** Install the release that brought the second key, by its version: **Install…** beside it in
+  **Settings › Update**, or `paritas system update install VERSION`. Restart, then install the newest. The list
+  shows the 30 newest releases; from an older one, download the zip and use **Install from a file**. After a leak, first
+  compare the zip with the SHA-256 in the advisory, as this step relies on the leaked key.
+- **As unsigned.** Download the newest zip on another computer, check it by hand with the second key from
+  `SECURITY.md`, and install it with **Allow unsigned update files** (`--allow-unsigned`). The server says that it is
+  unsigned until the next update.
+- **With a new boot drive** from the newest installer. Restore the settings from a backup, which the
+  installer's *Recovery Drive* does by itself.
+
+`paritas-usb` checks no signature: check the zip by hand before using it.
 
 ### Test builds
 

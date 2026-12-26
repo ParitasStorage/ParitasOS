@@ -64,17 +64,22 @@ exposed, and we will make a release with the fixed package.
 ## Checking a release
 
 Releases are signed with [minisign](https://jedisct1.github.io/minisign/).
-The public key, also in the runtime repository at
-`crates/paritasd/release-key.pub`, has the ID `36277244B9519B1D`:
+These are the project's public keys, also in the runtime repository at
+`crates/paritasd/release-key.pub`:
 
-```
-RWQdm1G5RHInNtI/2Rzq1VoGtmrdlPywdb0uHx87amgCFqLsOlVHGc6h
-```
+| ID | Public key | Signs |
+| --- | --- | --- |
+| `36277244B9519B1D` | `RWQdm1G5RHInNtI/2Rzq1VoGtmrdlPywdb0uHx87amgCFqLsOlVHGc6h` | every release so far |
+
+<!-- For the second key, once a release brings it (docs/os.md, "The release keys"):
+| `ID` | `PUBLIC KEY` | nothing yet: kept offline in case the first is lost or leaks. Servers know it since VERSION |
+-->
 
 ```sh
 minisign -Vm SHA256SUMS -P RWQdm1G5RHInNtI/2Rzq1VoGtmrdlPywdb0uHx87amgCFqLsOlVHGc6h
 sha256sum -c SHA256SUMS
 ```
 
-The updater refuses a release whose files do not match a signature by this
-key.
+The updater refuses a release whose files do not match a signature by one of
+the project's keys. Should a key be added, lost or leaked, it is said here and in the
+notes of the release; [the OS guide](docs/os.md#the-release-keys) has what happens then.

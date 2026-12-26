@@ -45,6 +45,9 @@ when working in `runtime/`, follow `runtime/AGENTS.md` too.
   machines), tokens, and local or link-local addresses.
 - The release signing key's **private** half never enters any repository
   or image; it is given to the build only through `PARITAS_SIGNING_KEY`.
+  The public keys are in three places that change together (`docs/os.md`,
+  "The release keys"). Only the maintainer makes a key
+  (`tools/release/second-key.sh`), and nobody else sees it.
 
 ## Keep these up to date with every change
 
