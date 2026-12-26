@@ -244,7 +244,7 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
   check has passed: most of it can often still be read.
 - **Look twice before erasing.** Where you choose a disk, the page names it by
   its model and serial number: compare them with its label.
-- **Shut down from the web page**, not by the power switch. Paritas recovers
+- **Shut down properly**, with `poweroff` in *Tools › Console*, not by the power switch. Paritas recovers
   from a power cut, and then checks what was being written; but a disk can
   lose what it said it had stored. With a UPS set up on *Settings › UPS*, it
   shuts down by itself when the power stays away.
@@ -262,8 +262,7 @@ release by release, is in [docs/roadmap.md](docs/roadmap.md). 0.9.9, the beta, i
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
-  read them, with their versions, and got back from there. It is built, not yet tried between two homes; removing
-  old versions is still missing. Copying to another computer on a schedule is there (*File
+  read them, with their versions, and got back from there. It is built, not yet tried between two homes. Copying to another computer on a schedule is there (*File
   Transfer*), as is a private network between two homes (*Remote Access*); Mirror
   Backup adds the pairing, the encryption and the versions.
 - **Encrypted array**: disks that give nothing away when sent back or stolen.

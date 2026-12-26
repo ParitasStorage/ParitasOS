@@ -26,7 +26,7 @@ USB drives wear out. Make a new one while the old one is fine, or have a second 
 1. Put another USB drive in, of 8 GB or more. What is on it will be lost.
 2. Open **Settings › Boot Disk**, and under *A New Boot Drive* choose it and **Make a Copy…**.
    The server goes on meanwhile.
-3. When it is ready, shut the server down, take the old drive out, and start.
+3. When it is ready, [turn the server off](UPS-and-Power.md#turn-the-server-off), take the old drive out, and start.
 
 It has the system and every setting. What you change later is only on the drive in use, so make a
 copy again now and then if you keep one in a drawer.

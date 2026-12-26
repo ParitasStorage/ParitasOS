@@ -15,9 +15,12 @@ Consider letting a new disk test itself first. It takes hours, and finds many a
 disk that would fail in its first weeks. In **Tools › Console**:
 
 ```sh
-smartctl -t long /dev/sdX     # starts it, and says how long it takes
-smartctl -l selftest /dev/sdX # the result, afterwards
+smartctl -t long /dev/sdb     # starts it, and says how long it takes
+smartctl -l selftest /dev/sdb # the result, afterwards
 ```
+
+Instead of `/dev/sdb`, write the name that **Storage › Unassigned Disks** shows for the new disk under *Device*.
+What follows a `#` is only a remark. The test changes nothing on the disk.
 
 The shares stay in use the whole time.
 
@@ -27,8 +30,8 @@ this:
 ## Steps by hand
 
 1. Put the disk in. With hot-swap bays the server can stay on: on **Storage ›
-   Unassigned Disks**, choose **Look for new disks**. Otherwise shut down, connect
-   it, and start again.
+   Unassigned Disks**, choose **Look for new disks**. Otherwise [turn the server
+   off](UPS-and-Power.md#turn-the-server-off), connect it, and start again.
 2. Open **Storage › Array › Assignment**. In the empty slot at the end (*Disk 4 (empty)*,
    say), choose the new disk. Check its model and serial number.
 3. Tick the box to erase it, if it is not blank, and choose **Add as disk 4**.
@@ -54,8 +57,10 @@ survives as many failures as before, not more.
 
 ## On the command line
 
+The disk's name is the one under *Device*, as above. Be sure of it: it is erased.
+
 ```sh
-paritas add /dev/sdX --erase        # with --parity: as a parity disk
+paritas add /dev/sdb --erase        # with --parity: as a parity disk
 paritas status
 paritas format disk4
 ```

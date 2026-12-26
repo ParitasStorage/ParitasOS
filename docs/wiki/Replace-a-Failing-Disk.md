@@ -9,7 +9,7 @@ Open **Storage › Array** and the disk's own page. A loose cable looks much lik
 failed disk:
 
 - **Link errors** that grow, and nothing else: the cable, the connector or the
-  port. Shut down, change the cable, start again.
+  port. [Turn the server off](UPS-and-Power.md#turn-the-server-off), change the cable, start again.
 - **Reallocated**, **Pending** or **Uncorrectable** sectors that grow: the disk.
 - The disk is gone altogether: try another cable and port once. If it comes
   back, the server brings it up to date by itself, often within minutes.
@@ -73,6 +73,9 @@ that disk, then **Replace…** as above. While it is rebuilt, one failure less i
   at least as large as the old one.
 
 ## More disks gone than parity covers
+
+The same goes for any missing disk in an array without parity. The shares go on without the files on those disks,
+and new files go to the others. The files are back when the disks are.
 
 Do not replace anything yet. If several went at once, the cause is most likely
 what they share: a cable, a hub, a controller or its power. Fix that, and start

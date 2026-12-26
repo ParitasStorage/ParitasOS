@@ -24,6 +24,8 @@
   cables and enclosures fail more often than disks do.
 - *Network:* Wi-Fi cannot be used yet.
 - You also need another computer, to make the USB drive and open the web page.
+- Take a PC that is free for this: it can do nothing else while it is your server. It needs a screen and a
+  keyboard until it starts from the USB drive, and not after that.
 
 ### With many or large disks
 
@@ -101,7 +103,8 @@ reads the drive back after writing it.
    same network, or `https://<name>.local` if you gave it a name.
 
 **Your browser warns about the certificate.** That is expected: the server made
-it itself, as your router's page would. Choose to go on. To compare its
+it itself, as your router's page would. Choose to go on: often **Advanced**, then *Proceed* or *Accept the
+Risk*; in Safari **Show Details**, then *visit this website*. To compare its
 fingerprint first, log in as `root` on the server's own screen and run
 `paritas certificate show`. You can also [use a certificate of your
 own](First-Setup.md#a-certificate-of-your-own) later.

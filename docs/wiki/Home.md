@@ -16,6 +16,17 @@ drive, give it disks of any size, and manage everything from a web page.
 > anything on Paritas that you have no other copy of. After that, still keep
 > a backup of what you cannot replace. Parity is not a backup.
 
+**The words you will meet everywhere:**
+
+| Word | What it is |
+| --- | --- |
+| Server | The PC that runs Paritas. It does nothing else, and stays on. |
+| Web page | Where you manage it, from the browser of any other computer in your home. |
+| Array | The server's disks, working together. |
+| Data disk | A disk of the array that your files are on. |
+| Parity disk | A disk of the array that makes up for one that fails. You see no files on it. |
+| Share | A folder on the server that your other computers open over the network. |
+
 ## Start here
 
 1. [Installation](Installation.md): what you need, and making the USB drive.

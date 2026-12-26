@@ -22,6 +22,18 @@ containers, leave it more time: they are stopped first.
 You are told when the power goes and comes back, and when the battery is worn out.
 **Batteries last three to five years.**
 
+## Turn the server off
+
+Do not switch it off at its button or the plug while it works. The web page has no button to turn it off yet.
+Open **Tools › Console**, type this, and press Enter:
+
+```sh
+poweroff
+```
+
+Containers and virtual machines are stopped, then the array, which can take some minutes. The page stops answering
+before the server is off: wait until its light is out. `reboot` instead turns it off and on again.
+
 ## Turning on again
 
 Set the BIOS to start when the power comes back (often *Restore on AC Power Loss*). If
@@ -31,5 +43,5 @@ the power is back before the UPS is empty, the server stays off: press its butto
 
 Paritas is built to survive a power cut. After one, it recomputes parity only where
 something was being written, by itself. A file being written at that moment can still be
-cut short, so turn the server off from the web page or its command line, not at the
+cut short, so [turn the server off](#turn-the-server-off) properly, not at the
 switch.

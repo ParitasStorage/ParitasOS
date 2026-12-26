@@ -5,18 +5,23 @@ a list of the first steps. This page goes through them.
 
 ## 1. Create the array
 
+**The disks are erased.** Files that are on them have to go somewhere else first. To bring files over from a disk
+later, see [Move from an old NAS](Files-and-File-Transfer.md#move-from-an-old-nas).
+
 Open **Storage › Array › Assignment**.
 
 1. Give **Parity P** your largest disk. Add **Parity Q** if you want to survive
    two disks failing at once.
-2. Give **Disk 1**, **Disk 2** and so on the others.
+2. Give **Disk 1**, **Disk 2** and so on the others. Your files go on these. With two disks of 4 TB, one is
+   parity, and you have room for 4 TB of files; with three, for 8 TB.
 3. If a disk is not blank, tick the box that names what is erased. Compare the
    model and serial number with the label on the disk.
 4. Choose **Create array**.
 
 You have only one disk, or need all of them for now? Leave **Parity P** empty, and tick **Create it
 without a parity disk**. A disk that fails takes its files with it then, until you [add a parity
-disk](Add-a-Disk.md) later.
+disk](Add-a-Disk.md) later. The shares go on with the files on the other disks. If the disk comes back, as after a
+loose cable, so do its files.
 
 The array can be used at once. Parity is computed in the background, which
 takes hours on large disks: until it is done, nothing is protected yet. The
@@ -29,24 +34,32 @@ On **Storage › Array**, each new data disk has a **Format…** button. Keep
 
 ## 3. Make a share
 
-Open **Shares** and choose **New share…**. A share is a folder that spans the
-disks and appears on your network. For a start, give it a name and choose who
-may use it:
+A share is a folder that spans the disks and appears on your network.
 
-- **Public**: anyone in your network reads and writes.
-- **Secure**: anyone reads, and the users you choose write.
-- **Private**: only the users you choose.
+1. **Add yourself on Users first**: a name in small letters, and a password. This is what your computer logs in
+   with to open shares. It is not the password of the web page.
+2. Open **Shares** and choose **New share…**. Give it a name, `photos` for example.
+3. Under *Network*, choose who may use it. For a start, take **Private**, and give yourself *Read and write*.
 
-For the last two, add people on **Users** first. More in
-[Shares and Users](Shares-and-Users.md).
+| Choice | Who |
+| --- | --- |
+| Private | only the users you choose |
+| Secure | anyone reads, and the users you choose write |
+| Public | anyone in your network reads and writes. Windows 11 asks for a user all the same. |
+
+More in [Shares and Users](Shares-and-Users.md).
 
 ![New share: a name, Private under Network, and a user who may read and write](images/new-share.webp)
 
 ## 4. Open it from your computer
 
-- *Windows*: type `\\paritas\<share>` in File Explorer's address bar.
-- *macOS*: in Finder, **Go › Connect to Server**, `smb://paritas.local/<share>`.
-- *Linux*: `smb://paritas.local/<share>` in your file manager.
+For the share `photos`, and a server that is called `paritas`:
+
+- *Windows*: type `\\paritas\photos` in the address bar of its File Explorer.
+- *macOS*: in Finder, **Go › Connect to Server**, `smb://paritas.local/photos`.
+- *Linux*: `smb://paritas.local/photos` in your file manager.
+
+It asks for a name and password: those you gave on **Users**. Then use it as any folder.
 
 ## 5. Be told when something is wrong
 
@@ -65,6 +78,7 @@ or a push service, and choose **Send a test**. See
 - Have a [cache](Cache.md), if you have an SSD.
 - Connect a [UPS](UPS-and-Power.md).
 - Download the settings once: **Settings › Boot Disk**.
+- Know how to [turn the server off](UPS-and-Power.md#turn-the-server-off), before you need it.
 - Turn on [two-step login](#two-step-login).
 - Have your files [copied to another computer](Files-and-File-Transfer.md#a-second-copy-by-itself).
 

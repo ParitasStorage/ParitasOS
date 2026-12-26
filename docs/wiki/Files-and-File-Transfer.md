@@ -32,8 +32,10 @@ Linux server, a Windows PC.
 3. Open the folders on both sides, tick what you want, and copy.
 
 Files that are there already stay, unless you choose otherwise. Nothing is ever
-deleted on either side. A saved connection does not keep the password; for
-copying often, let this server **Make a Key** and add it on the other computer.
+deleted on either side. A saved connection does not keep the password. For
+copying often, a key does without: choose **Make a Key**, then **Copy**, and add that line on the other computer, to the file
+`.ssh/authorized_keys` in the home folder of the user you log in as. Many NAS systems have a field for it, called *SSH
+key* or *public key*, in the settings of that user.
 
 ## A second copy, by itself
 

@@ -15,8 +15,13 @@ start runs at any time.
 
 **If it finds mismatches:** a few after a hard power cut are parity that was not
 written in time. Otherwise, find the cause first: look at every disk's health, the
-cables, and test the memory. Then run a check that repairs. A check that only
+cables, and test the memory. A check that only
 reports changes nothing.
+
+**Do not start a check that repairs right away.** With one parity disk it takes what is on the data disks as right, and
+makes parity agree with it. If a file is damaged, parity still has what it takes to repair it, and has not
+afterwards. So look at the files that are named first, and with [file checksums](#file-checksums) repair the damaged
+ones. Only then run a check that repairs.
 
 The check names the files where it found something. With two parity disks it can tell
 which disk is wrong. With one it cannot: it names the files at that place on every disk,

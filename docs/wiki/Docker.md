@@ -1,7 +1,7 @@
 # Docker
 
-Docker runs apps such as Jellyfin, Home Assistant or Nextcloud in containers of
-their own. Turn it on in **Docker › Docker Settings**, and choose where its data
+Docker runs apps on the server, such as Jellyfin for your films or Nextcloud for your calendar. Each runs in a
+*container* of its own, apart from the others. Turn it on in **Docker › Docker Settings**, and choose where its data
 lies. It runs while the array is started.
 
 **The cache is the fastest place**, if you have one: starting and updating apps writes a lot, and on an
@@ -18,15 +18,19 @@ Transfer](Files-and-File-Transfer.md)).
 
 ![A template is found by a word, named and deployed, and its stack runs](images/docker-app.webp)
 
+**Open the app:** on **Docker › Stacks**, its line has a link under *Ports*. It opens in the browser, at the server's
+address with that number behind it, such as `http://paritas.local:8096`. Most apps ask you to make a login of
+their own the first time.
+
 A *stack* is all the containers of one app, with their settings in one Compose
 file.
 
 **Where to keep things**
 
-- Your files: a share, such as `/mnt/user/media`. The share has to be there: a stack that names one
+- Your files: a share. The share `media` is called `/mnt/user/media` for an app. The share has to be there: a stack that names one
   that is not is not started, and its page offers to make it.
-- The app's own settings: a folder in a share of its own, such as
-  `/mnt/user/appdata/<app>`.
+- The app's own settings: a folder in a share for all apps, such as
+  `/mnt/user/appdata/jellyfin`. Make the share `appdata` once, and leave it at *Not shared*.
 - Passwords: under **Edit… › Variables and passwords**, as `DB_PASSWORD=…`. In the Compose
   file, write `${DB_PASSWORD}`. Then you can show that file to others. The templates do this by
   themselves.
