@@ -24,15 +24,10 @@ You are told when the power goes and comes back, and when the battery is worn ou
 
 ## Turn the server off
 
-Do not switch it off at its button or the plug while it works. The web page has no button to turn it off yet.
-Open **Tools › Console**, type this, and press Enter:
-
-```sh
-poweroff
-```
+Do not switch it off at its button or the plug while it works. Open **Settings › System** and choose **Shut Down…**.
 
 Containers and virtual machines are stopped, then the array, which can take some minutes. The page stops answering
-before the server is off: wait until its light is out. `reboot` instead turns it off and on again.
+before the server is off: wait until its light is out. **Restart…**, beside it, turns it off and on again.
 
 ## Turning on again
 

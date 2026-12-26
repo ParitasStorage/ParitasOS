@@ -244,7 +244,7 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
   check has passed: most of it can often still be read.
 - **Look twice before erasing.** Where you choose a disk, the page names it by
   its model and serial number: compare them with its label.
-- **Shut down properly**, with `poweroff` in *Tools › Console*, not by the power switch. Paritas recovers
+- **Shut down from the web page** (*Settings › System*), not by the power switch. Paritas recovers
   from a power cut, and then checks what was being written; but a disk can
   lose what it said it had stored. With a UPS set up on *Settings › UPS*, it
   shuts down by itself when the power stays away.
