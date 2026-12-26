@@ -5,14 +5,14 @@ They are encrypted before they leave your server, sent by themselves at night, a
 It is on **Tools › Mirror Backup**.
 
 > **It is new.** It has not been tried between two homes yet, so do not let it be your only copy of
-> what you cannot replace. One thing is still missing: old versions are not removed, so the copies only
-> grow.
+> what you cannot replace.
 
 | I want to… | |
 | --- | --- |
 | keep my copies at a friend's | [Go there](#keep-your-copies-at-a-friends) |
 | keep a friend's copies here | [Go there](#keep-a-friends-copies-here) |
 | get files back | [Go there](#get-files-back) |
+| know what "Much of these copies was removed" means | [Go there](#much-of-these-copies-was-removed) |
 | begin again: my server is lost | [Go there](#your-server-is-lost) |
 
 ## What It Is For
@@ -49,8 +49,9 @@ On your server, on **Tools › Mirror Backup**, under *Copies of This Server*:
    other one, checks that it is the one of the invitation, and makes it ready.
 2. The page shows [**the key**](#the-key). Write it down or **Print** it, choose **I Have Written It
    Down**, and type it back. Nothing is sent before that.
-3. Choose **Send a Share…**: the share, the days and the time, and how fast it may send at most. 1000 KiB
-   a second, for example, leaves the rest of the home something of the connection.
+3. Choose **Send a Share…**: the share, the days and the time, how fast it may send at most, and which
+   [old versions](#old-versions) are kept. 1000 KiB a second, for example, leaves the rest of the home
+   something of the connection.
 4. **Send Now** begins at once, instead of at the next time.
 
 The page shows for each share when it is sent next, and how it went last. You are told when a run fails. If the
@@ -58,7 +59,10 @@ server was off at that time, the share is sent once it is back.
 
 - Each run sends the share as it was at one moment, from a snapshot that is removed afterwards. Disks with
   ext4 have none: there, files that change during the run may be caught half-way.
-- A long first copy may be interrupted, by a restart or a bad line. It goes on from there.
+- A long first copy may be interrupted, by a restart or a bad line. It goes on from there. The first copy of a
+  large share is sent in parts. In the list of versions these are marked *a part*, and only have some of
+  the share.
+- A share that holds the copies of others is not sent on. Keep the two apart.
 - While the files of a disk are away from the shares, as when it does not mount or is being checked, nothing is
   sent: they would seem to be deleted.
 
@@ -71,17 +75,18 @@ On **Tools › Mirror Backup**, under *Copies of Other Servers*:
    share could rename that folder, so let nobody.
 2. Choose that share, and the room that all copies together may take. Choose the share with care: once there
    are copies in it, they stay there. Then **Take Copies In**.
-3. Choose **Invite a Server…**, and give a name that tells you whose it is. **Make the Invitation** shows a
-   long text. It is shown this once.
+3. Choose **Invite a Server…**, and give a name that tells you whose it is. *It may remove its old copies once
+   a month* is ticked: leave it so, or the copies only grow. [More about that](#old-versions). **Make the
+   Invitation** shows a long text. It is shown this once.
 4. Send that text to your friend, **in a way that nobody else reads**. Whoever has it can send copies to your
    server, though not read any, nor get into anything else. It is good for a day.
 
-The list shows who was only invited, and who sends. **End…** ends it for one server. Its copies stay, unless
+The list shows who was only invited, who sends, and when the last copy came. **End…** ends it for one server. Its copies stay, unless
 you tick that they are deleted too.
 
 > Think before you delete. After a fire at your friend's, yours may be the last copy there is.
 
-The page shows who sends, not yet how much. **Shares › Count sizes** tells how much room the copies take. This is
+**Shares › Count sizes** tells how much room the copies take. This is
 all that can be seen of them, even by looking into their folder:
 
 | You can see | You cannot see |
@@ -90,8 +95,45 @@ all that can be seen of them, even by looking into their folder:
 | when something was sent, and how much | names of files and folders |
 | the name you gave the server | the key |
 
-A server can only *add* copies. It cannot change or remove what it sent before, nor see those of another. So
-ransomware or a burglar on your friend's server cannot destroy the copies that are with you.
+A server can only *add* copies. It cannot change or remove what it sent before, but for once a month if you allow
+it, nor see those of another. So ransomware or a burglar on your friend's server cannot destroy the copies that are
+with you.
+
+## Old Versions
+
+Each run makes a new version. Which of them stay is chosen where the share is sent
+(**Send a Share…**, or **Change…** later), under *Old versions*:
+
+| Choice | What stays |
+| --- | --- |
+| A month of days, 12 weeks, 2 years of months | One version for each of the last 30 days, each of the last 12 weeks, and each of the last 24 months |
+| A week of days, 8 weeks, 6 months | The same, for less room |
+| Keep all of them | Every version |
+
+The newest version always stays, however old it is.
+
+**Who keeps the copies decides whether any are removed.** It is asked when a server is invited, and can be changed
+at each server in the list: **Let It Remove Old Copies**, or **Keep All Its Copies**. If it is allowed, the
+server that sends removes its old versions by itself, once a month, right after a copy.
+
+That is the one moment at which a burglar on that server could remove everything. So the server that keeps the
+copies keeps the state before, too, until the next time. **What was removed therefore takes room for a month
+more**: do not expect the disk to be emptier the next day.
+
+### Much of These Copies Was Removed
+
+You keep the copies of a friend, and are told that *much of these copies was removed*. This means that more than half
+of them is gone, or all versions, or what they cannot be opened without. Your friend may have meant it, after deleting a
+large share for example. Or someone broke in there, and wants the copies gone.
+
+1. **Ring your friend.** Do not ask by mail or message: if someone broke in, the answer may come from them.
+2. *Your friend did that:* choose **That Is Right**.
+3. *Your friend did not, or cannot be reached:* choose **Bring Them Back**. All copies are there again as they
+   were before, with what came since.
+
+There is no hurry. Nothing more is removed until you choose. After **Bring Them Back**, that server removes nothing until
+you allow it again. If there was a break-in, your friend has to clean the server first; then give it a **New
+Invitation…**, which ends the old login.
 
 ## The Key
 
@@ -124,13 +166,13 @@ soon forgotten, and one letter copied wrong is found now, not after the fire.
 ## Get Files Back
 
 1. On **Tools › Mirror Backup**, choose **Get Files Back…**
-2. Choose the version, by its share and its time. For one file or folder only, give its place in the
+2. Choose the version, by its share and its time. One marked *a part* does not have all of the share. For one file or folder only, give its place in the
    share, such as `holiday/beach.jpg`.
 3. Choose the share they go into, and **Get Them Back**.
 
 They are put in a new folder there, called *Restored* and the version's name. **Nothing that is there is
 overwritten.** Move them where they belong in the [File Explorer](Files-and-File-Transfer.md), which also shows
-how far it is, under *Transfers*.
+how far it is, under *Transfers*. That can take days, and you are told when it is done.
 
 **Try it once** while all is well, with one file. A backup that was never read back is a hope.
 
@@ -168,7 +210,7 @@ comes in its place, or from somebody else. The first copy is made anew, with the
 ## How Two Homes Reach Each Other
 
 In one home there is nothing to do. Between two homes, use [Tailscale](Remote-Access.md), a private network
-that needs no change to the router. **Do not open a port on the router for Mirror Backup** (it uses 8480).
+that needs no change to the router. **Do not open a port on the router for Mirror Backup** (it uses 8480, and 8481 for removing old versions).
 
 **Both servers are yours:** log both in to Tailscale with the same account. Then they are in one network.
 
@@ -187,7 +229,9 @@ addresses the server has then. If it was not, make a new one.
   server that sends begins. If you keep each other's copies, share both servers, one each way.
 - Through it you can reach all that the server offers there, as far as the access rules in your friend's Tailscale
   allow it, each with its own password: the web page and the shares too.
-- The server usually keeps its address when it is shared. If yours cannot find it, look at its address in *your*
+- It does not matter if both homes use the same addresses, as many routers give out `192.168.1.x`: the right server is
+  known by its certificate.
+- The server usually keeps its Tailscale address when it is shared. If yours cannot find it, look at its address in *your*
   Tailscale: if that is another one than your friend sees, the invitation does not lead there.
 
 This is how [Tailscale describes it](https://tailscale.com/kb/1084/sharing). **It has not been tried with Mirror
@@ -203,6 +247,9 @@ All of it can be done in **Tools › Console**, or over SSH:
 | `paritas mirror receive invite "Ann's"` | Invite a server. |
 | `paritas mirror receive invite "Ann's" --instead-of "Ann's"` | A new invitation, for a new server in the place of the lost one. |
 | `paritas mirror receive show` | Who was invited, and who sends. |
+| `paritas mirror receive remove-old "Ann's" true` | It may remove its old copies once a month; `false` for not. |
+| `paritas mirror receive bring-back "Ann's"` | Much was removed, and was not meant to go: bring it back. |
+| `paritas mirror receive that-is-right "Ann's"` | Much was removed, and that was right. |
 | `paritas mirror receive end "Ann's"` | End it for one server. Its copies stay, unless you add `--delete --yes`. |
 
 | On the server that sends | |
@@ -210,6 +257,7 @@ All of it can be done in **Tools › Console**, or over SSH:
 | `paritas mirror accept` | Enter an invitation. |
 | `paritas mirror key`, `paritas mirror key --enter` | Show the key; type it back, or that of an old server. |
 | `paritas mirror send photos --at 02:00 --now` | Send a share every night at two, and now too. |
+| `paritas mirror send photos --keep daily=30,weekly=12,monthly=24` | Which versions stay there; `all` for all. |
 | `paritas mirror show` | How it goes. |
 | `paritas mirror versions` | The versions that are there. |
 | `paritas mirror restore 68b14297 --into photos --path holiday` | Get a folder of a version back. |
