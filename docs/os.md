@@ -93,12 +93,19 @@ A stick left unclean by a power cut or a crash is checked and repaired
 (`fsck.fat -a`) at boot before it is mounted, as the kernel would
 otherwise make it read-only at the first error it meets, and no setting
 could be saved. The pieces of files the repair saves (`FSCK0000.REC` in
-the stick's root) are removed after it. The server's own records there
-(the parity check in progress and its history, notifications, the web
-page's settings) are never renamed over: each is written whole to a
-copy beside it (`NAME.tmp`) and flushed before the record itself is
-rewritten, so a power cut spoils at most one of the two, and none is
-lost: a check under way goes on where it was.
+the stick's root) are removed after it. No setting there is ever renamed over:
+each is written whole to a copy beside it (`NAME.tmp`) and flushed before the
+file itself is rewritten, so a power cut spoils at most one of the two. The
+server reads its own records from the copy if they are broken. For what other
+programs read, `paritas-flash` puts the copy in the place of a file that the
+repair cut, or that is empty after it, before any setting is mapped, and says
+so in the journal. A file that is not there is not brought back: it was removed.
+
+Up to 0.9.9 the list of the shares, the users, the web page's password and the system's
+settings had no such copy, and a power cut within half a minute of a change could
+leave them empty. The list of shares, the other `config/paritas/*.json` and the web
+page's password are filled from the newest backup on the array that has them, once its
+disks are mounted, with a notification.
 
 The stick's settings are backed up to the array daily when they changed
 (`.paritas/stick-backups/` on every data disk; the newest 10 are kept on

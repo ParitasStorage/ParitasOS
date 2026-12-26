@@ -15,5 +15,6 @@ the version first.
 **No internet on the server?** Download the release's `.zip` on another computer, and use
 **Install from a file**.
 
-*Development versions* are test releases. Until 1.0.0 every release is one, so turn them on to be
-told of any. After that, leave them off on a server you rely on.
+*Development versions* are test releases. Until 1.0.0 every release is one. From 0.9.10 on you are told of the
+next one by itself while one runs; on 0.9.9, tick **Show development versions** for it. After 1.0.0, leave them off
+on a server you rely on.

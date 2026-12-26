@@ -220,6 +220,15 @@ disk() { echo /dev/disk/by-id/usb-QEMU_QEMU_HARDDISK_$1-0:0; }
 webpost() { web "$1" -b $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
 # Logs in to the web page: a login does not last over a restart.
 weblogin() { web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"password":"web test pass"}' > $work/login.json && grep -q csrf $work/login.json; }
+# The same, where the cookies change; and an app's code for a second step.
+post2() { web "$1" -b $work/cookies -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
+code() { python3 - "$1" "${2:-0}" <<'END'
+import base64, hashlib, hmac, struct, sys, time
+t = struct.pack(">Q", int(time.time()) // 30 + int(sys.argv[2]))
+h = hmac.new(base64.b32decode(sys.argv[1]), t, hashlib.sha1).digest()
+print("%06d" % ((struct.unpack(">I", h[h[19] & 15:][:4])[0] & 0x7FFFFFFF) % 1000000))
+END
+}
 # Waits until the array is served.
 served() { for i in $(seq 1 40); do on 'paritas status 2> /dev/null | grep -q "served by process"' && return 0; sleep 3; done; return 1; }
 # The same, with its shares there too.
@@ -345,6 +354,9 @@ check "a new release is told of, a test release not" on "for i in \$(seq 1 30); 
 # (More starts than systemd allows a service that keeps failing.)
 on 'systemctl reset-failed paritas; systemctl restart paritas'
 check "once" on "sleep 20; test \$($told) = 1"
+# Where a test release runs, the next one is told of too, if nothing finished is newer.
+on 'cd /tmp/rel && sed -i "s/,{\"tag_name\":\"v9.9.9\".*/]/" list.json && cat list.json; systemctl reset-failed paritas; systemctl stop paritas; rm -f /var/lib/paritas/releases.json /boot/config/state/releases.json; systemctl start paritas'
+check "a newer test release alone is told of, where one runs" on 'for i in $(seq 1 30); do paritas notify list | grep -q "Paritas 10.0.0-rc.1 is available" && break; sleep 2; done; test $(paritas notify list | grep -c "Paritas 10.0.0-rc.1 is available") = 1 || { paritas notify list | head; paritas system update | tail; false; }'
 on 'rm /run/systemd/system/paritas.service.d/test.conf; systemctl daemon-reload; systemctl stop releases; systemctl reset-failed paritas; systemctl restart paritas'
 check "the array is served again" served
 on 'cat > /root/release.zip' < "$zip"
@@ -820,14 +832,6 @@ check "and is formatted only if that is asked for" on '! paritas format disk3 --
 mounted || fail "the array is not served"
 
 echo "== two-step login, and the Console off"
-post2() { web "$1" -b $work/cookies -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $csrf" -d "$2"; }
-code() { python3 - "$1" "${2:-0}" <<'END'
-import base64, hashlib, hmac, struct, sys, time
-t = struct.pack(">Q", int(time.time()) // 30 + int(sys.argv[2]))
-h = hmac.new(base64.b32decode(sys.argv[1]), t, hashlib.sha1).digest()
-print("%06d" % ((struct.unpack(">I", h[h[19] & 15:][:4])[0] & 0x7FFFFFFF) % 1000000))
-END
-}
 post2 /api/two-step/new '{}' > $work/two.json
 secret=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["secret"])' $work/two.json)
 check "two-step login is turned on with an app's code" eval "post2 /api/two-step/on '{\"password\":\"web test pass\",\"secret\":\"$secret\",\"code\":\"$(code $secret)\"}' > $work/codes.json && grep -q '\"codes\"' $work/codes.json || { cat $work/codes.json; date; on date; false; }"
@@ -986,6 +990,11 @@ check "a server of the earlier release is set up" on 'set -e; for d in 1 2; do p
   cd /mnt/user/media; find . -type f | sort | xargs sha256sum > /boot/config/before.sum; sync'
 check "its parity is built" on 'for i in $(seq 1 120); do paritas status | grep -q "^health .*survive 1 more" && exit 0; sleep 2; done; paritas status; exit 1'
 was=$(on 'sed -n "s/^PARITAS_VERSION=//p" /etc/paritas-release')
+# As a power cut left it up to 0.9.9, after the last backup to the array: nothing is beside it there.
+if [ "$was" = 0.9.9 ]; then
+  check "it has a cache, with a file that is only there" on 'paritas cache set '"${by}5-0:0"' --erase > /dev/null && paritas share set quick --cache only > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/quick && break; sleep 1; done; echo quick > /mnt/user/quick/only.txt && test -f /mnt/cache/quick/only.txt && sync'
+  check "its list of shares is lost in a power cut" on 'paritas system backup > /dev/null; : > /boot/config/paritas/shares.json && ! test -e /boot/config/paritas/shares.json.tmp && sync'
+fi
 on 'cat > /root/release.zip' < "$zip"
 # A test build is signed with a key of its own, which a release does not know.
 check "$was installs this version" on 'paritas system update install --file /root/release.zip --allow-unsigned > /tmp/out 2>&1; grep -q "is on the stick" /tmp/out || { cat /tmp/out; false; }'
@@ -998,8 +1007,13 @@ as_before() {
     && smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/papers -c 'get a.txt /dev/null' 2> /dev/null \
     && weblogin
 }
+new=$(on 'sed -n "s/^PARITAS_VERSION=//p" /etc/paritas-release')
 check "it starts this version" on "test \"\$(sed -n 's/^PARITAS_VERSION=//p' /etc/paritas-release)\" != $was && paritas notify list | grep -q 'was updated to'"
 check "with its files, shares, user, name and passwords" as_before
+[ "$was" != 0.9.9 ] || check "its shares were taken from the backup on the array, which is told" on 'paritas notify list | grep -A3 "A setting was lost, and is back" | grep -q "shares.json" && paritas share list | grep -A3 "^media" | grep -q "SMB public"'
+[ "$was" != 0.9.9 ] || check "and the cache with them, with its file in its share" on 'for i in $(seq 1 20); do mountpoint -q /mnt/user/quick && break; sleep 1; done; mountpoint -q /mnt/cache && test "$(cat /mnt/user/quick/only.txt)" = quick && test -f /mnt/cache/quick/only.txt || { paritas cache show; paritas share list; journalctl -b -u paritas --no-pager | tail -30 | cut -c1-200; false; }'
+vlan='i=$(ip -o -4 route show default | sed -n "s/.* dev \([^ ]*\).*/\1/p" | head -1); '
+[ "$was" != 0.9.9 ] || check "a VLAN is set" on "$vlan"'paritas system set --vlan $i.20=198.51.100.7/24 > /dev/null; sleep 5; paritas system confirm-network > /dev/null; ls /boot/config/network; ls /boot/config/network | grep -q "\.tmp$" && ip -4 -o address show dev $i.20 | grep -q 198.51.100.7/24'
 check "and its settings" on 'paritas status | grep -q "next in [56][0-9] day" || { paritas status | grep ^check; false; }'
 check "parity agrees with the data" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
 check "written to with this version" on 'echo new > /mnt/user/media/new.txt && cd /mnt/user/media && sha256sum new.txt >> /boot/config/before.sum && paritas share set later --smb public > /dev/null && sync'
@@ -1009,6 +1023,182 @@ boot
 mounted || fail "the array is not served by $was again"
 check "it starts $was, with what was written since" eval "on 'grep -qx PARITAS_VERSION=$was /etc/paritas-release && test -d /mnt/user/later' && as_before"
 check "and parity still agrees" on 'paritas check > /dev/null; for i in $(seq 1 120); do paritas status | grep -q "^check  *last finished .*: 0 mismatched" && exit 0; sleep 1; done; paritas status; exit 1'
+if [ "$was" = 0.9.9 ]; then
+  # It knows nothing of the copies beside the files, and leaves them as they are.
+  settled='for n in $(seq 1 20); do networkctl --no-pager status $i.20 2> /dev/null | grep -q "State: routable\|State: degraded\|(configured)" && break; sleep 1; done; ip -4 -o address show dev $i.20 | grep -q 198.51.100.7/24 && ip -4 -o address show dev $i | grep -q 10.0.2.15 && ! ls /etc/systemd/network | grep "\.tmp" && ! paritas system show | grep -i "waits to be confirmed\|not confirmed"'
+  check "its network settles, with the VLAN, and copies lying about" on "$vlan$settled || { networkctl --no-pager; ls /etc/systemd/network /boot/config/network; paritas system show; false; }"
+  check "settings are changed there" on 'paritas share set inold --smb public > /dev/null && paritas share set media --allocation fill-up > /dev/null && paritas system set --hostname oldtower > /dev/null && echo "old test pass" | paritas web-password --stdin > /dev/null && sync'
+  # 0.9.9 does this itself, and leaves the renamed folders without their contents on the stick for up
+  # to half a minute: a power cut then loses both systems. What 0.9.10 and later do is in part `torn`.
+  check "and forward again" on 'paritas system update rollback > /dev/null && sync'
+  # As in a power cut: the repair is made, and the older copies are there.
+  on '(sleep 1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &' || true
+  sleep 8
+  mounted || fail "the array is not served by the new one again"
+  check "it is the new one, with what was changed last, and not the older copies" on 'grep -qx PARITAS_VERSION='"$new"' /etc/paritas-release && paritas share list | grep -q "^inold" && paritas share list | grep -A3 "^media" | grep -q fill-up && test "$(hostname)" = oldtower && test "$(cat /mnt/user/quick/only.txt)" = quick || { cat /etc/paritas-release; hostname; paritas share list; journalctl -b -u paritas-flash; false; }'
+  check "also the password" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"old test pass\"}' | grep -q csrf"
+  check "and its network settles" on "$vlan$settled || { networkctl --no-pager; ls /etc/systemd/network /boot/config/network; paritas system show; false; }"
+fi
+shutdown
+}
+
+# Power cuts just after systems on the stick were renamed: one of the two always starts, by itself.
+part_torn() {
+boot
+served || fail "the array is not served"
+on 'cat > /root/release.zip' < "$zip"
+# Runs COMMAND, and cuts the power SECONDS after it; then something has to start, and be whole.
+torn() { # SECONDS COMMAND
+  local id was
+  was=$(on 'cat /proc/sys/kernel/random/boot_id')
+  on "$2 > /tmp/did 2>&1 || { cat /tmp/did; exit 1; }" || return 1
+  on "ls -d /boot/paritas*; (sleep $1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true
+  for i in $(seq 1 80); do
+    id=$(CONNECT=5 on 'cat /proc/sys/kernel/random/boot_id' 2> /dev/null) || id=
+    [ -n "$id" ] && [ "$id" != "$was" ] && break
+    sleep 3
+  done
+  [ -n "$id" ] && [ "$id" != "$was" ] || { echo "nothing started after $1 s"; tail -20 $work/serial.log; return 1; }
+  served || { echo "the array is not served after $1 s"; return 1; }
+  # What a start still has to put in place is done soon after it.
+  on 'for i in $(seq 1 30); do [ -d /boot/paritas ] && [ ! -d /boot/paritas.new ] && break; sleep 1; done; grep -o "live-media-path=[^ ]*" /proc/cmdline; cd /boot && ls -d paritas*; sha256sum --quiet -c paritas/SHA256SUMS && { [ ! -d paritas.previous ] || sed "s#  paritas/#  paritas.previous/#" paritas.previous/SHA256SUMS | sha256sum --quiet -c -; } && ! ls /boot/FSCK* 2> /dev/null'
+}
+upto3() { echo "$((RANDOM % 3)).$((RANDOM % 10))"; }
+check "an update, and the power is cut 1 s after it" torn 1 'paritas system update install --file /root/release.zip'
+on 'cat > /root/release.zip' < "$zip"
+for k in 1 2 3 4; do
+  s=$(upto3)
+  check "an update, and the power is cut $s s after it" torn $s 'paritas system update install --file /root/release.zip'
+  on 'cat > /root/release.zip' < "$zip"
+done
+check "back to the previous one, and the power is cut 1 s after it" torn 1 'paritas system update rollback'
+for k in 1 2 3; do
+  s=$(upto3)
+  check "back to the previous one, and the power is cut $s s after it" torn $s 'paritas system update rollback'
+done
+# The first start of a new system notes that it started, and puts folders in their place.
+for k in 1 2 3; do
+  s=$(upto3)
+  on 'cat > /root/release.zip' < "$zip"
+  check "a new one is installed" on 'paritas system update install --file /root/release.zip > /dev/null 2>&1 && sync'
+  shutdown
+  boot
+  check "the power is cut $s s after its first start" torn $s true
+done
+check "in the end the new one has its place, and is no try any more" on 'grep -q "live-media-path=/paritas " /proc/cmdline && ! grep -q "^paritas_trial" /boot/EFI/paritas/grubenv && paritas system update | grep -q "kept on the stick to start instead"'
+shutdown
+}
+
+# Power cuts while settings are written.
+part_cuts() {
+boot
+served || fail "the array is not served"
+echo "== settings that a power cut left empty"
+# Each has a copy beside it. As the repair of the stick's filesystem leaves them, all at once.
+on 'paritas system set --time-servers "192.0.2.1" > /dev/null; paritas share set cutter --smb public > /dev/null; paritas docker disable > /dev/null 2>&1; cd /boot/config; test -f users/shadow.tmp && test -f paritas/shares.json.tmp && test -f paritas/web-password.tmp && test -f hostname.tmp || ls -R /boot/config
+  find paritas users network hostname timezone timeservers ssh state/machine-id -type f ! -name "*.tmp" | sort | tr "\n" "\0" | xargs -0 sha256sum > /root/kept.sum; sync' || true
+on 'cat /root/kept.sum' > $work/kept.sum
+shutdown
+in_stick() { local how=$1; shift; "$how" -i $work/stick.img@@1M "$@"; }
+# The repair looks at a stick that was not unmounted, which is noted there.
+not_unmounted() { printf '\001' | dd of=$work/stick.img bs=1 seek=$((1048576 + 65)) conv=notrunc status=none; }
+: > $work/empty
+in_stick mdir -/ -b ::/config 2> /dev/null | tr -d '\r' | grep '\.tmp$' | sed 's/\.tmp$//' > $work/copied
+n=0
+while IFS= read -r f; do in_stick mcopy -o $work/empty "$f" < /dev/null && n=$((n + 1)); done < $work/copied
+echo "$n files emptied"
+# One that was removed on purpose is not to come back from its copy.
+in_stick mdel ::/config/timeservers
+in_stick mcopy -o $work/empty ::/config/ssh/ssh_host_rsa_key
+not_unmounted
+boot
+served || fail "the array is not served with settings from their copies"
+check "every one of them is taken from its copy, and said so" on "test $n -ge 12 && test \$(journalctl -b -u paritas-flash | grep -c 'was cut by the power cut') -ge \$(($n - 1)) && cat > /tmp/kept.sum << 'END'
+$(grep -v ' timeservers$\|ssh_host_rsa' $work/kept.sum)
+END
+cd /boot/config && sha256sum -c --quiet /tmp/kept.sum || { journalctl -b -u paritas-flash; false; }"
+check "shares, users, passwords, name and time zone are as they were" eval "on 'paritas share list | grep -q \"^cutter\" && paritas share list | grep -q \"^media\" && id tuser > /dev/null && test \"\$(hostname)\" = tower && test \"\$(readlink /etc/localtime)\" = /usr/share/zoneinfo/Europe/London' && smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 > $work/smb.out 2>&1 && grep -q cutter $work/smb.out && weblogin"
+check "what was removed stays away, and an SSH key that was cut is made anew" on '! test -e /boot/config/timeservers && ssh-keygen -y -f /etc/ssh/ssh_host_rsa_key > /dev/null && test -s /boot/config/ssh/ssh_host_rsa_key && sshd -t'
+on ': > /boot/config/paritas/transfer-key.pub; cp /boot/config/hostname /root/; : > /boot/config/hostname; sync'
+shutdown
+boot
+check "after a clean stop, what someone emptied stays empty" on 'test -f /boot/config/hostname && ! test -s /boot/config/hostname; r=$?; hostname tower; paritas system set --hostname tower > /dev/null; exit $r'
+# What an earlier release kept has no copy: then it is the backup on the array.
+on 'paritas share set older --smb public > /dev/null; paritas system backup > /dev/null; sync'
+shutdown
+in_stick mdel ::/config/paritas/shares.json.tmp ::/config/paritas/web-password.tmp
+for f in shares.json web-password; do in_stick mcopy -o $work/empty ::/config/paritas/$f; done
+not_unmounted
+boot
+check "without a copy, they are taken from the backup on the array, which is told" eval "served && on 'for i in \$(seq 1 20); do mountpoint -q /mnt/user/media && mountpoint -q /mnt/user/older && break; sleep 1; done; paritas share list | grep -q \"^older\" && mountpoint -q /mnt/user/media && paritas notify list | grep -q \"A setting was lost, and is back\"' && weblogin"
+echo "== a setting that a power cut left in part"
+# The file is longer than a cluster, and only its first cluster is there: as the repair finds it.
+cat > $work/cutfat.py <<'END'
+import struct, sys
+f = open(sys.argv[1], "r+b"); base = 1048576
+f.seek(base); b = f.read(512)
+bps, spc, res, nf = struct.unpack("<HBHB", b[11:17]); spf = struct.unpack("<I", b[36:40])[0]; root = struct.unpack("<I", b[44:48])[0]
+data = base + (res + nf * spf) * bps; size = spc * bps
+def fat(c): f.seek(base + res * bps + 4 * c); return struct.unpack("<I", f.read(4))[0] & 0x0FFFFFFF
+def chain(c):
+    while 2 <= c < 0x0FFFFFF8: yield c; c = fat(c)
+def entries(c):
+    raw = b"".join((f.seek(data + (k - 2) * size), f.read(size))[1] for k in chain(c)); long = ""
+    for i in range(0, len(raw), 32):
+        e = raw[i:i + 32]
+        if e[0] == 0: return
+        if e[0] == 0xE5: long = ""; continue
+        if e[11] == 15:
+            long = (e[1:11] + e[14:26] + e[28:32]).decode("utf-16-le").split("\0")[0].rstrip("\uffff") + long; continue
+        short = e[:8].decode("latin-1").strip() + ("." + e[8:11].decode("latin-1").strip() if e[8:11].strip() else "")
+        yield (long or short), struct.unpack("<H", e[20:22])[0] << 16 | struct.unpack("<H", e[26:28])[0], struct.unpack("<I", e[28:32])[0], bool(long)
+        long = ""
+c = root
+for part in sys.argv[2].split("/"):
+    name, c, length, long = next(x for x in entries(c) if x[0].lower() == part.lower())
+    print(name, "with a long name" if long else "short name only")
+assert length > size, (length, size)
+for n in range(nf): f.seek(base + (res + n * spf) * bps + 4 * c); f.write(struct.pack("<I", 0x0FFFFFFF))
+print(length, "bytes, of which", size, "are left")
+END
+for name in config CONFIG; do
+  on 'for i in $(seq 1 45); do paritas share set '"$name"'-long-name-of-a-share-$i --smb public > /dev/null || exit 1; done; sync; cat /boot/config/paritas/shares.json | sha256sum | cut -c1-64' > $work/long.sum
+  shutdown
+  # Its name in capitals only, as another computer writes it.
+  if [ $name = CONFIG ]; then in_stick mren ::/config ::/PARCONF && in_stick mren ::/PARCONF ::/CONFIG; fi
+  python3 $work/cutfat.py $work/stick.img config/paritas/shares.json
+  not_unmounted
+  boot
+  served || fail "the array is not served with a list of shares that was cut"
+  check "a list of shares cut in its middle is taken from its copy (the folder is $name)" on 'test "$(sha256sum < /boot/config/paritas/shares.json | cut -c1-64)" = '"$(tail -1 $work/long.sum)"' && journalctl -b -u paritas-flash | grep -i "config/paritas/shares.json was cut" && paritas share list | grep -c "long-name" || { journalctl -b -u paritas-flash; ls -la /boot /boot/config/paritas; false; }'
+done
+on 'for s in $(paritas share list | grep -o "^[A-Za-z]*-long-name-of-a-share-[0-9]*"); do paritas share remove $s --delete-files > /dev/null; done; paritas docker enable > /dev/null; sync'
+echo "== the power is cut just after settings were changed"
+lost= cut=0
+for n in 1 2 3 4 5 6 7 8 9 10; do
+  on "paritas share set cut$n --smb public > /dev/null && echo 'user pass' | paritas user add cutter$n --stdin > /dev/null && echo 'cut pass $n' | paritas web-password --stdin > /dev/null && paritas system set --timezone Etc/GMT-$n > /dev/null" || lost="$lost $n:not-set"
+  # A certificate, a stack and two-step login too, each time in another order.
+  ( cd $work && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=cut$n.test" -addext "subjectAltName=DNS:cut$n.test" -days 30 -keyout cut.key -out cut.crt 2> /dev/null; cat cut.crt cut.key > cut.pem )
+  on 'cat > /tmp/cut.pem' < $work/cut.pem
+  web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" > $work/login.json; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+  two() { post2 /api/two-step/new '{}' > $work/two.json; secret=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["secret"])' $work/two.json); post2 /api/two-step/on "{\"password\":\"cut pass $n\",\"secret\":\"$secret\",\"code\":\"$(code $secret)\"}" | grep -q '"codes"' || lost="$lost $n:two-step-not-set"; }
+  stack() { printf 'services: {a: {image: "paritas-test:1", command: "true # %s"}}\n' "cut$n" | on 'paritas compose set cut - > /tmp/stack 2>&1 || { cat /tmp/stack; exit 1; }' || lost="$lost $n:stack-not-set"; }
+  cert() { on 'paritas certificate set /tmp/cut.pem > /dev/null' || lost="$lost $n:certificate-not-set"; }
+  case $((n % 3)) in 0) two; stack; cert ;; 1) stack; cert; two ;; 2) cert; two; stack ;; esac
+  on "(sleep $(((n - 1) / 4)).$((n * 3 % 10)); echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true
+  sleep 8
+  served || { lost="$lost $n:not-served"; on 'journalctl -b -u paritas -u paritas-flash --no-pager | tail -40'; break; }
+  on "for i in 1 2 3 4 5 6 7 8 9 10; do paritas share list 2> /dev/null | grep -q '^media' && break; sleep 1; done; for i in \$(seq 1 $n); do paritas share list | grep -qx \"cut\$i\" && id cutter\$i > /dev/null || { echo \"cut\$i is not there\"; paritas share list; cat /boot/config/users/passwd; exit 1; }; done; grep -qx Etc/GMT-$n /boot/config/timezone" || lost="$lost $n"
+  on "grep -q 'cut$n\"' /boot/config/paritas/compose/cut/compose.yaml" || lost="$lost $n:stack"
+  on "paritas certificate show | grep -q cut$n.test" || lost="$lost $n:certificate"
+  web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" | grep -q code_needed || lost="$lost $n:two-step"
+  on 'paritas web-password --two-step-off > /dev/null'
+  web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"password\":\"cut pass $n\"}" | grep -q csrf || lost="$lost $n:password"
+  cut=$((cut + $(on 'journalctl -b -u paritas-flash | grep "was cut" >&2; journalctl -b -u paritas-flash | grep -c "was cut"' || true)))
+done
+echo "files taken from their copies in ten cuts: $cut"
+check "ten times: no share, user, password, second step, stack, certificate or setting is lost" test -z "$lost" || true
+[ -z "$lost" ] || echo "lost:$lost"
 shutdown
 }
 
@@ -1214,7 +1404,7 @@ services:
       GREETING: ${GREETING}
 EOF
 on 'cat > /tmp/app.yaml; echo "GREETING=not for the page" > /tmp/app.env' < $work/app.yaml
-check "a project has its variables beside its Compose file" on 'paritas compose set app /tmp/app.yaml --env /tmp/app.env > /dev/null; for i in $(seq 1 60); do paritas compose logs app 2> /dev/null | grep -q "it says not for the page" && break; sleep 1; done; paritas compose logs app | grep -q "it says not for the page" && test "$(ls -A /boot/config/paritas/compose/app | sort | xargs)" = ".env compose.yaml" && ! paritas compose show app | grep -q "not for" || { ls -A /boot/config/paritas/compose/app; paritas compose list; false; }'
+check "a project has its variables beside its Compose file" on 'paritas compose set app /tmp/app.yaml --env /tmp/app.env > /dev/null; for i in $(seq 1 60); do paritas compose logs app 2> /dev/null | grep -q "it says not for the page" && break; sleep 1; done; paritas compose logs app | grep -q "it says not for the page" && test "$(ls -A /boot/config/paritas/compose/app | sort | xargs)" = ".env .env.tmp compose.yaml compose.yaml.tmp" && ! paritas compose show app | grep -q "not for" || { ls -A /boot/config/paritas/compose/app; paritas compose list; false; }'
 named() { web /api/docker -b $work/cookies > $work/docker.json; grep -q '"variables":\["GREETING"\]' $work/docker.json && ! grep -q 'not for the page' $work/docker.json && web '/api/docker/env?name=app' -b $work/cookies | grep -q 'not for the page'; }
 check "the web page names them, and gives them only when asked" named
 # One that wants a login, with a certificate no public authority signed.
@@ -1406,7 +1596,7 @@ on 'paritas system set --address 10.0.2.15/24 --interface '"$iface"' --gateway 1
 sleep 10
 check "and one undone at once" on 'grep -q "went back" /tmp/revert.out && grep -q 10.0.2.3 /etc/systemd/network/10-paritas.network'
 check "the settings' format is stamped" on 'grep -q "\"format\": 1" /boot/config/format.json'
-check "a VLAN with an address waits to be confirmed as well" on 'paritas system set --vlan '"$iface"'.20=198.51.100.7/24 --vlan '"$iface"'.21 > /dev/null; sleep 5; ip -4 -o address show dev '"$iface"'.20 | grep -q 198.51.100.7/24 && ip -d link show '"$iface"'.21 | grep -q "id 21" && ! ls /boot/config/network | grep -q 12-paritas && paritas system confirm-network > /dev/null && ls /boot/config/network | grep -c "12-paritas-" | grep -q 4 && ip -4 -o address show dev '"$iface"' | grep -q 10.0.2.15'
+check "a VLAN with an address waits to be confirmed as well" on 'paritas system set --vlan '"$iface"'.20=198.51.100.7/24 --vlan '"$iface"'.21 > /dev/null; sleep 5; ip -4 -o address show dev '"$iface"'.20 | grep -q 198.51.100.7/24 && ip -d link show '"$iface"'.21 | grep -q "id 21" && ! ls /boot/config/network | grep -q 12-paritas && paritas system confirm-network > /dev/null && ls /boot/config/network | grep -v "\.tmp$" | grep -c "12-paritas-" | grep -q 4 && ip -4 -o address show dev '"$iface"' | grep -q 10.0.2.15'
 check "add an SSH key" on 'cp /root/.ssh/authorized_keys /tmp/keys && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExtraKeyForTheBootTest0000 extra@test" >> /tmp/keys && paritas system set --ssh-keys /tmp/keys > /dev/null'
 check "the system settings are on the stick" on 'grep -q tower /boot/config/hostname && grep -q Europe/London /boot/config/timezone && grep -q 10.0.2.15 /boot/config/network/10-paritas.network && test -s /boot/config/users/root && grep -q extra@test /boot/config/ssh/authorized_keys'
 check "a bad setting is refused" eval "! on 'paritas system set --hostname \"no good\"' 2> /dev/null"
@@ -1536,7 +1726,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies crash}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies crash cuts torn}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then
@@ -1545,7 +1735,8 @@ if [ -n "${BOOT_TEST_SAVE:-}" ]; then
   rm -rf "$BOOT_TEST_SAVE"; mkdir -p "$BOOT_TEST_SAVE"
   cp --sparse=always --reflink=auto $work/{stick.img,disk[1-6].img,vars.fd,key,key.pub} "$BOOT_TEST_SAVE/"
 fi
-n=0
+# Beside another run, with ports from BOOT_TEST_PORTS on, the parts have theirs after them.
+n=${BOOT_TEST_PORTS:-0}
 declare -A runs
 # side NAME PART [IMAGE OF AN EARLIER RELEASE]
 side() {
@@ -1560,6 +1751,18 @@ side() {
 room() {
   local each=$(( (${BOOT_TEST_MEMORY:-3072} + 2048) * 1024 ))
   while [ "$together" = yes ] && [ -n "$(jobs -rp)" ] && [ "$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)" -lt $((each * 2)) ]; do sleep 5; done
+  while [ "$together" = yes ] && [ -n "$(jobs -rp)" ] && [ "$(space)" -lt 8192 ]; do sleep 5; done
+}
+# The MiB free for one more. Their disks grow as they are written to, and all of
+# them stand still when there is no room: each is given 4 GiB from its start.
+space() {
+  local free=$(df --output=avail -B1M "${TMPDIR:-/var/tmp}" | tail -1) dir used
+  for dir in "${TMPDIR:-/var/tmp}"/paritas-boot-test.*; do
+    [ "$dir" != "$work" ] || continue
+    used=$(du -sm "$dir" 2> /dev/null | cut -f1)
+    [ "${used:-0}" -ge 4096 ] || free=$((free - 4096 + ${used:-0}))
+  done
+  echo $free
 }
 for p in "${parts[@]}"; do room; side $p $p; sleep 20; done
 for old in ${BOOT_TEST_FROM:-}; do
