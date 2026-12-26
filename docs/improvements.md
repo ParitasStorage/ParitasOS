@@ -127,11 +127,17 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
   previous), whether they are used or not. Making them add-ons, as the
   optional packages are, would spare small boards and sticks. Their
   versions are Debian's, and change only with an OS update.
-- **There is one release key, and no second one to change to.** The updater trusts the key built into
-  it. Since 2026-12-25 the key is kept offline, as a backup with a passphrase that was tried by signing,
-  and by the release workflow. Should both be lost, no update can be signed again; should it leak, only an
-  update signed with the same key can bring a new one. A second key, trusted from the start and
-  kept elsewhere, would help with both.
+- **There is one release key, and the second one is not made yet.** Since 2026-12-25 the key is kept offline, as a backup
+  with a passphrase that was tried by signing, and by the release workflow. Should both be lost, no update
+  can be signed again. All is ready for a second one (`docs/os.md`, *The release keys*; tried
+  with throwaway keys on 2026-12-25): the maintainer has to make it, and a release signed with the first
+  has to bring it to the servers. Every release before that one makes the way longer for those who skip it.
+- **The updater reads only minisign's oldest kind of signature** (seen 2026-12-25), made with an Ed25519 key and `-l`.
+  minisign means to stop supporting it one day, and since its version 2 makes keys of another kind
+  unless told `-E`. The release workflow has version 0.11 from Ubuntu 24.04. The updater should learn the
+  prehashed kind (BLAKE2b) long before it is needed: servers have to know it before a release can use it.
+- **`paritas-usb` checks no signature** (seen 2026-12-25). It writes any zip that looks like a release. The updater and Paritas
+  Installer do check.
 - **The files of a published release can be changed.** A release waits for a maintainer's approval (the
   `release` environment), a `v*` tag cannot be moved or deleted, and the organisation requires two-factor
   authentication (2026-12-24). Not used: GitHub's immutable releases, which would also keep the files of
