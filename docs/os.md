@@ -220,6 +220,28 @@ own driver again within seconds of its end; Debian's kernel has the IOMMU on whe
 the BIOS does. `iptables` rules share the server's address with the bridge, and let its
 traffic through, which Docker drops while it runs.
 
+## Who may reach the server
+
+`paritas serve` keeps the allowlists (`paritas allowlist`, *Settings › Remote Access*) in the kernel, with `iptables` and
+`ip6tables`. For those with rules of their own:
+
+- There are two chains, both in the `mangle` table, for IPv4 and IPv6 each: **`PARITAS-HERE`**, called from `INPUT`, for what
+  comes to the server itself, and **`PARITAS-APPS`**, called from `FORWARD`, for what Docker passes on to a container from
+  outside. The second is empty while containers are open to everyone, as at first.
+- Who is on the list goes on by `RETURN`, to all rules that come after, yours too. All else ends with `DROP`. Loopback,
+  `tailscale0`, answers to what the server asked for, ICMP, DHCP's answers and Tailscale's own port (UDP 41641) are let
+  through before that.
+- `mangle` comes before `filter`. A rule of yours there, or Docker's or Tailscale's, sees only what these let
+  through, and cannot let anything in that they drop. The order in which the services start does not matter.
+- What is in the two chains is written anew whenever the settings or the server's networks change, which is looked at every 10
+  seconds. Put your own rules elsewhere. Someone who empties a chain by hand is not noticed until then, or until
+  `paritas serve` starts again.
+- They stay while `paritas serve` is started again. The system runs from memory, so rules that you make by hand are gone
+  after a restart of the server.
+
+`iptables -t mangle -vnL PARITAS-HERE` shows them, with how much each let through. The settings are in
+`config/paritas/allowlists.json`.
+
 ## Packages
 
 Optional tools the web page's **Packages** page (or `paritas package`)

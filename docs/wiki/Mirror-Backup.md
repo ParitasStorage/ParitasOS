@@ -234,6 +234,11 @@ addresses the server has then. If it was not, make a new one.
 - The server usually keeps its Tailscale address when it is shared. If yours cannot find it, look at its address in *your*
   Tailscale: if that is another one than your friend sees, the invitation does not lead there.
 
+**Without Tailscale**, the server that *keeps* the copies drops what comes from another home, until the address of the
+server that *sends* is under *Also allowed*, on **Settings › Remote Access**: see [Who May Reach the
+Server](Remote-Access.md#who-may-reach-the-server). It also takes a public address that can be reached, which most homes
+do not have, or a port opened on the router, which we advise against. With Tailscale, nothing has to be allowed.
+
 This is how [Tailscale describes it](https://tailscale.com/kb/1084/sharing). **It has not been tried with Mirror
 Backup yet.** Tell us how it went.
 

@@ -144,7 +144,10 @@ Being tested, not released. It puts right what 0.9.9 can lose or leave out:
 - **Settings lost in a power cut.** A cut just after a setting was changed could leave an empty file on the boot
   drive: every share was gone from the list, for example (the files stayed). Each setting has a whole copy beside it now,
   which is taken at the next start. What an earlier version lost is taken from the backup on the array.
+- **A boot drive that does not start** after a power cut within half a minute of installing an update, or of going back
+  to the previous version, if the server was not restarted properly first.
 - **A scheduled transfer that goes on past midnight** counted as the next day's, which was then left out.
+- **A server that runs a beta is told of the next one** by itself, without *Show development versions* ticked.
 
 ## 1.0.0: The First Public Release
 
@@ -163,12 +166,10 @@ many people meet, the rest. **Who:** *code* is work for the project itself; *har
 | 7 | Weeks of ordinary use on several machines, and no lost file unexplained | It finds what no test thinks of | L | Outsiders |
 | 8 | A second release key (OS: *There is one release key, and no second one to change to*) | If the only one is lost or leaks, no server can be updated safely again. It has to be known to the servers before that | S | The maintainer makes it; code, in the server and the Installer |
 | 9 | Settings it does not know are kept (*Going back a version drops newer settings*) | Whoever goes back from 1.1.0 loses what was set there. Only 1.0.0 itself can prevent that | S | Code |
-| 10 | Who may reach the server: the home network and Tailscale, or everyone (*The server answers on every address it has*) | Hard to make narrower later | M | The maintainer decides; code |
-| 11 | Servers with a beta are told of the next one (*Announcing releases is set on the web page only*) | They are told only if *Show development versions* is ticked, and it is not at first | S | Code; for 0.9.9 [the guide](wiki/Updates.md) |
-| 12 | The Installer as it is downloaded: started on a Mac and on Linux, a drive written on all three systems; whether it is signed (installer: *The released programs were started on Windows only*, *A real drive was written on Windows only*, *The programs are not signed*) | It is the first thing anyone runs | M | Hardware: a Mac and a Linux PC. Signing: the maintainer, as it costs money every year |
-| 13 | The full-system test updates a server from 0.8.0 and 0.9.9, and takes it back | People run those | S | Code |
-| 14 | What was tried with stand-ins only: a UPS, a SAS card's firmware, Windows 11 in a virtual machine, Time Machine, Let's Encrypt, more USB enclosures (*The UPS support is a first version*, *Updating SAS cards has not been tried on a real card*, *Virtual machines are a first version*, *USB bridges vary*). Until then, the page for SAS cards should say that it is untried, which it does not yet | An update that fails can cost the card | M | Hardware, outsiders; code for the sentence |
-| 15 | The same source gives the same image (OS: *The build is not reproducible*, *The release workflow's builds are not reproducible*) | So that others can check a release. The first to be left out if time is short | M | Code |
+| 10 | The Installer as it is downloaded: started on a Mac and on Linux, a drive written on all three systems; whether it is signed (installer: *The released programs were started on Windows only*, *A real drive was written on Windows only*, *The programs are not signed*) | It is the first thing anyone runs | M | Hardware: a Mac and a Linux PC. Signing: the maintainer, as it costs money every year |
+| 11 | The full-system test updates a server from 0.8.0 and 0.9.9, and takes it back | People run those | S | Code |
+| 12 | What was tried with stand-ins only: a UPS, a SAS card's firmware, Windows 11 in a virtual machine, Time Machine, Let's Encrypt, more USB enclosures (*The UPS support is a first version*, *Updating SAS cards has not been tried on a real card*, *Virtual machines are a first version*, *USB bridges vary*). Until then, the page for SAS cards should say that it is untried, which it does not yet | An update that fails can cost the card | M | Hardware, outsiders; code for the sentence |
+| 13 | The same source gives the same image (OS: *The build is not reproducible*, *The release workflow's builds are not reproducible*) | So that others can check a release. The first to be left out if time is short | M | Code |
 
 ## 1.1.0: Nothing Lost
 
@@ -187,7 +188,7 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 | 7 | What is new in the engine, on real disks: adding in use, growing, the server crashing, a boot drive copied | It writes to disks that are in use, and was tried mostly on virtual ones | M | Hardware: the ZimaBoard, SATA disks |
 | 8 | Someone else reads what changed in the engine since 1.0.0 | Whoever read 1.0.0 saw the older one | M | Outsiders |
 | 9 | From 1.0.0 to 1.1.0 and back in the full-system test, with snapshots, copies and an array without parity | Versions before 1.1.0 refuse an array without parity, which people should know before they go back | S | Code |
-| 10 | Mirror Backup takes copies from the home network and Tailscale only (*The server answers on every address it has*) | [ADR 0006](https://github.com/ParitasStorage/Paritas/blob/development/docs/adr/0006-mirror-backup.md) says so, and the program does not | S | Code |
+| 10 | The allowlists tried with a public IPv6 address, with containers, and in the full-system test (*What the allowlists do not do*) | So far they have tests of their code and of the page only. One that shuts out too much, or too little, is noticed by nobody | S | Code; a connection with public IPv6 |
 | 11 | A file keeps its checksum when it is moved to another disk (*Silent damage is found by comparing, and mended when asked*) | Until the next comparison, damage to it is neither found nor repaired | M | Code |
 | 12 | Told when the place for copies is full, and to the owner of the copies too when much was removed (*What Mirror Backup cannot do yet*) | Those whose copies they are do not know | S | Code |
 | 13 | Snapshots of a share with a million files, and the room they take (*What snapshots of shares cannot do yet*) | Minutes for each, and a disk that fills up without a reason to be seen | M | Code, better on the ZimaBoard |
@@ -232,6 +233,8 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 - The Dashboard shows the processor, the memory, the network and the disks over the last hour or day; what each
   container and virtual machine takes of the processor and the memory is shown where they are listed.
 - The server is shut down and restarted from the web page.
+- Only the networks the server is in, private ones and Tailscale reach it, unless more is allowed: the allowlists, on
+  *Settings › Remote Access*. Containers are open at first.
 
 ## After That: The Large Ones
 
