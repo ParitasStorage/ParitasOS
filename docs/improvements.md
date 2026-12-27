@@ -11,7 +11,8 @@ interface, system settings) is in
 ## Priorities
 
 Read through and ranked again 2026-12-23, with the other two lists. **0.9.9**, the beta of 1.0.0 and
-the first version meant for others, is out since 2026-12-25. Every later update starts from it, so a
+the first version meant for others, is out since 2026-12-25, and 0.9.10 with its corrections since
+2026-12-26. Every later update starts from it, so a
 change to a format, a name or a default has to take along the servers that run it.
 
 What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **for 1.0.0**:

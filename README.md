@@ -258,9 +258,8 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 ## Roadmap
 
 The larger things to come, those that keep files safe first. The whole plan,
-release by release, is in [docs/roadmap.md](docs/roadmap.md). 0.9.9, the beta, is out since
-2026-12-25. Being tested is 0.9.10, which keeps settings safe in a power cut. Then comes 1.0.0: nothing new in it,
-but what the beta shows to be wrong put right. After that:
+release by release, is in [docs/roadmap.md](docs/roadmap.md). The beta is out since 2026-12-25; its
+newest version is 0.9.11, of 2026-12-27. Next is 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
