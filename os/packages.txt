@@ -65,6 +65,8 @@ smartmontools
 openssh-server
 samba
 nfs-kernel-server
+# Shares of other computers, mounted here (paritas remote-share).
+cifs-utils
 avahi-daemon
 ca-certificates
 
