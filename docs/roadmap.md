@@ -1,7 +1,7 @@
 # Roadmap
 
 What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
-the release of 0.9.10, 2026-12-26.
+the release of 0.9.11, 2026-12-27.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
@@ -153,6 +153,18 @@ the updater can take a second release key, should the first be lost; the key its
 Gone through once more before the release, the corrections had ten weak places themselves, which were put right. The
 full-system test cuts the power at the worst moments now (its parts *cuts* and *torn*): 646 checks. On the ZimaBoard
 the power was cut right after changes, and nothing was lost.
+
+## 0.9.11: Shutting Down, and a Share's Disks
+
+Released 2026-12-27, as a pre-release. What the beta showed on the test board and in the full-system test:
+
+- **A shutdown could take five minutes** and leave the array unclean, if Docker had given up on a container and left its files
+  mounted. So could one that came as a virtual machine started. No files were lost by it.
+- **Docker could come up without its containers** after a stop of the service that was refused, as a disk was in use.
+- **A share could be given the wrong disk** on the page, where a disk had been taken out of the array before.
+
+The full-system test has a part for it now (*stops*): 669 checks, with updates from all nine earlier versions. On the ZimaBoard
+Docker's fault was made on purpose, and the array stopped in 9 seconds.
 
 ## 1.0.0: The First Public Release
 
