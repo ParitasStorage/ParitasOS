@@ -1233,7 +1233,7 @@ web /api/remotes -b $work/cookies > $work/remotes.json
 web /api/diagnostics -b $work/cookies > $work/diag.txt
 seen='user pass\|a b,c'
 check "the password is not on the page, nor in the report" eval "! grep -h '$seen' $work/remotes.json $work/diag.txt | cut -c1-200 | grep . && grep -q '\"password\":\"\\*' $work/remotes.json"
-check "nor among the programs, in the log or left in a file" on '. /boot/config/remotes.sh; systemctl stop watcher; so() { "$@" || { echo "not so: $*"; tail -3 /run/watched; exit 1; }; }; none() { ! grep -h "'"$seen"'" "$@" | grep -v grep | head -3 | grep .; }
+check "nor among the programs, in the log or left in a file" on '. /boot/config/remotes.sh; for i in $(seq 1 20); do grep -q "cifs .*//127.0.0.1/private" /run/watched && break; paritas remote-share disconnect odd > /dev/null; paritas remote-share connect odd > /dev/null; done; systemctl stop watcher; so() { "$@" || { echo "not so: $*"; tail -3 /run/watched; exit 1; }; }; none() { ! grep -h "'"$seen"'" "$@" | grep -v grep | head -3 | grep .; }
   so grep -q "cifs .*//127.0.0.1/private" /run/watched; so grep -q "^-rw------- .* remote-[0-9]*$" /run/watched; so test -z "$(grep " remote-[0-9][0-9.a-z]*$" /run/watched | grep -v "^-rw-------")"; so none /run/watched; journalctl -b --no-pager > /run/said; so none /run/said; so none -r /run/paritas; so test -z "$(ls /run/paritas | grep remote-)"; rm /run/watched /run/said'
 check "the settings are for root only" on 'test "$(stat -c "%a %u" /boot/config/paritas/remotes.json)" = "600 0"'
 check "the report leaves out what they are called" eval "! grep -n 'Old NAS' $work/diag.txt | cut -c1-200 | grep ."
