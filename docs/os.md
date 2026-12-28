@@ -792,7 +792,7 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. A third start follows a crash. Then eleven parts go on, each from a copy
+  works. A third start follows a crash. Then thirteen parts go on, each from a copy
   of the disks as they are by then: *missing* starts without a disk, and restores
   a new stick's settings; *updates* has a changed release refused, one uploaded
   on the web page installed and started, a rollback, a release whose system cannot
@@ -803,13 +803,16 @@ On the dev VM (Debian 13), as root:
   Machine and a cache on two disks; *alone* has Mirror Backup's old copies removed, by the rule and by a thief, tries from a second network who may reach the
   server, and is an array that begins without parity; *crash* has the server die and
   the next one go on, and the machine turned off with none; *stops* has Docker give up on a
-  container, a program in a disk and something mounted in one, each as the array or the machine is stopped; *newstick* makes another drive a copy of the stick, and starts from it; *cuts* cuts the power
+  container, a program in a disk and something mounted in one, each as the array or the machine is stopped; *newstick* makes another drive a copy of the stick, and starts from it; *remotes* mounts shares of another
+  computer, which is this one's own Samba, and has it stop, or swallow every packet; *arrays* has a second array beside the
+  first, each of them alone, and `paritas drives` with every disk once; *cuts* cuts the power
   while settings are written; *torn* does so just after an update, a rollback and a new version's first start. They run side by side, as many as fit in the memory that is free,
   as most of the time is spent waiting, or one after another
   (`BOOT_TEST_TOGETHER=yes` or `no` says which). `BOOT_TEST_PARTS="copies disks"` runs some of them only. With
   `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
   releases, a server is set up with each, updated to this image, and taken back, with its
-  files, shares, users, settings and parity checked each time. Another part, *stacks*, runs
+  files, shares, users, settings and parity checked each time; 0.9.11, which knows of one array, is also gone back to with
+  two. Another part, *stacks*, runs
   every stack of *Docker › Templates* for real; it needs the internet and an hour, so it is run
   before each release only (the script's first lines say how). The image must
   be signed, with its zip beside it. Needs
