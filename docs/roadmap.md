@@ -1,7 +1,7 @@
 # Roadmap
 
 What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
-the release of 0.9.10, 2026-12-26.
+the release of 0.9.11, 2026-12-27.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
@@ -154,6 +154,18 @@ Gone through once more before the release, the corrections had ten weak places t
 full-system test cuts the power at the worst moments now (its parts *cuts* and *torn*): 646 checks. On the ZimaBoard
 the power was cut right after changes, and nothing was lost.
 
+## 0.9.11: Shutting Down, and a Share's Disks
+
+Released 2026-12-27, as a pre-release. What the beta showed on the test board and in the full-system test:
+
+- **A shutdown could take five minutes** and leave the array unclean, if Docker had given up on a container and left its files
+  mounted. So could one that came as a virtual machine started. No files were lost by it.
+- **Docker could come up without its containers** after a stop of the service that was refused, as a disk was in use.
+- **A share could be given the wrong disk** on the page, where a disk had been taken out of the array before.
+
+The full-system test has a part for it now (*stops*): 669 checks, with updates from all nine earlier versions. On the ZimaBoard
+Docker's fault was made on purpose, and the array stopped in 9 seconds.
+
 ## 1.0.0: The First Public Release
 
 Nothing new: what the beta shows to be wrong, put right. In order: what can cost files, what cannot be changed later, what
@@ -243,6 +255,10 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 - A template for ESPHome.
 - Only the networks the server is in, private ones and Tailscale reach it, unless more is allowed: the allowlists, on
   *Settings › Remote Access*. Containers are open at first.
+- Shares of other computers are mounted over SMB, to read and write or to read only, and come back by themselves when that computer
+  was away (*Shares › Remote Shares*). Not tried yet with a real NAS, Windows or a Mac.
+- *Storage › Array* draws what each disk is attached to: controllers, SAS shelves one behind the other, and USB hubs. Pointing at
+  one shows which disks go away with it.
 
 **Asked for by the maintainer, 2026-12-25:**
 
