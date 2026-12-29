@@ -148,7 +148,7 @@ about half a minute, and neither touched the files on the disks:
   is on the drive now before it is said to be done.
 
 Also in it: a transfer that ran past midnight left out the next night; a server with a beta is told of the next one. The build and
-the updater can take a second release key, should the first be lost; the key itself is still to be made.
+the updater can take a second release key, should the first be lost; that key came with 0.9.12.
 
 Gone through once more before the release, the corrections had ten weak places themselves, which were put right. The
 full-system test cuts the power at the worst moments now (its parts *cuts* and *torn*): 646 checks. On the ZimaBoard

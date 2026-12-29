@@ -70,10 +70,7 @@ These are the project's public keys, also in the runtime repository at
 | ID | Public key | Signs |
 | --- | --- | --- |
 | `36277244B9519B1D` | `RWQdm1G5RHInNtI/2Rzq1VoGtmrdlPywdb0uHx87amgCFqLsOlVHGc6h` | every release so far |
-
-<!-- For the second key, once a release brings it (docs/os.md, "The release keys"):
-| `ID` | `PUBLIC KEY` | nothing yet: kept offline in case the first is lost or leaks. Servers know it since VERSION |
--->
+| `B7CCB2093F518870` | `RWRwiFE/CbLMt5CdED+mA+5DUjtrNl5gOx4Kk+ZeIV0zBcat44fEBvcc` | nothing yet: kept offline in case the first is lost or leaks. Servers know it since 0.9.12 |
 
 ```sh
 minisign -Vm SHA256SUMS -P RWQdm1G5RHInNtI/2Rzq1VoGtmrdlPywdb0uHx87amgCFqLsOlVHGc6h
