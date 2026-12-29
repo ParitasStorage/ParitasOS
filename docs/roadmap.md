@@ -257,14 +257,9 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
   *Settings › Remote Access*. Containers are open at first.
 - Shares of other computers are mounted over SMB, to read and write or to read only, and come back by themselves when that computer
   was away (*Shares › Remote Shares*). Not tried yet with a real NAS, Windows or a Mac.
+- *Tools › Open Files* lists the files in use, by whom and by what, and an array that cannot stop says which files are in the way.
 - *Storage › Array* draws what each disk is attached to: controllers, SAS shelves one behind the other, and USB hubs. Pointing at
   one shows which disks go away with it.
-
-**Asked for by the maintainer, 2026-12-25:**
-
-| What | Why | Size |
-| --- | --- | --- |
-| *Tools › Open Files*: which files are in use, by whom and by what | To see what keeps a disk awake; and when the array cannot stop, to be told which files are in the way | M |
 
 ## After That: The Large Ones
 

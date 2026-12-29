@@ -51,6 +51,9 @@ added, it can be what was there before. On one that had your files, its first bl
 Something uses it: a console in a folder there, a file open on a computer. The message
 names it. Containers and virtual machines are stopped by themselves.
 
+The message names the files in the way. *Tools › Open Files* lists every file in use, on which disk it is, and who uses it: a user and their
+computer, a container, a virtual machine or a program. It also shows what keeps a disk from spinning down.
+
 ## A disk drops out again and again
 
 The cable, the port or the power, more often than the disk. USB hubs and enclosures with
