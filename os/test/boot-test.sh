@@ -234,6 +234,8 @@ goes_off() { # SECONDS AT MOST, WHAT TO DO JUST BEFORE
   qemu=
   [ $((SECONDS - a)) -le $1 ]
 }
+# The power is cut SECONDS after COMMAND began, and the machine starts by itself.
+power_cut() { on "sync; ($2) > /dev/null 2>&1 < /dev/null & (sleep $1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true; sleep $((${1%.*} + 10)); served; }
 unclean() { on 'paritas notify list | grep -c "not stopped cleanly" || true'; }
 # What the server said before this start, from the log on the stick.
 said_before() { on "cd /boot/config/logs && zcat \$(ls *.log.gz | tail -1) | grep -m1 '$1' | cut -c1-250"; }
@@ -1131,6 +1133,16 @@ done
 echo "files taken from their copies in ten cuts: $cut; lost:${lost:- nothing}"
 check "ten times: no share, user, password, second step, stack, certificate or setting is lost" test -z "$lost" || true
 [ -z "$lost" ] || echo "lost:$lost"
+echo "== the power is cut as files are moved"
+for n in 1 2 3; do
+  mounted || true
+  on 'paritas share set moving --cache yes > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/moving && break; sleep 1; done; cd /mnt/user/moving; for i in $(seq 1 30); do head -c 7M /dev/urandom > '$n'-$i; done; mkdir -p d; mkdir -p /mnt/cache/moving/d; ln /mnt/cache/moving/'$n'-1 /mnt/cache/moving/d/'$n'-link; sha256sum '$n'-* d/'$n'-link >> /boot/config/moving.sums; sync'
+  power_cut 1 'paritas cache mover start' || true
+  mounted || true
+  echo "in two places: $(on 'cd /mnt; for p in cache disk1 disk2 disk3; do (cd $p/moving 2> /dev/null && find . -type f); done | sort | uniq -d | wc -l')"
+  on 'for k in 1 2; do paritas cache mover start > /dev/null; sleep 2; for i in $(seq 1 60); do ls /mnt/cache/moving/*-* > /dev/null 2>&1 || break; sleep 1; done; done; paritas cache show | grep "left" || true'
+done
+check "each file is in one place in the end, and right" on 'cd /mnt; n=$(for p in cache disk1 disk2 disk3; do (cd $p/moving 2> /dev/null && find . -type f); done | sort | uniq -d | wc -l); echo "$n in two places"; ls cache/moving | head -3; test $n = 0 && ! find cache/moving -type f 2> /dev/null | grep . && cd /mnt/user/moving && sha256sum -c --quiet /boot/config/moving.sums && test "$(find . -type f | wc -l)" = 93 && test "$(stat -c %h /mnt/disk?/moving/d/*-link | sort -u)" = 2; r=$?; rm /boot/config/moving.sums; exit $r'
 shutdown
 }
 
@@ -1225,8 +1237,9 @@ unchanged() {
 check "nor through the page" unchanged
 check "it writes through the page where it may" eval "webpost /api/files/folder '{\"place\":\"remote/Old NAS\",\"path\":\"\",\"name\":\"by page\"}' > /dev/null; on 'rmdir \"/mnt/user/private/by page\"'"
 check "what is wrong is said in plain words" on '. /boot/config/remotes.sh; says() { echo "$said"; echo "$said" | grep -q "$1" && ! echo "$said" | grep -qi "manual\|dmesg\|exit status"; }
-  said=$(echo wrong | remote bad --from //127.0.0.1/private --user tuser --stdin); says "refused the user or the password" && said=$(remote none --from //127.0.0.1/nosuch); says "has no share called nosuch" && said=$(remote guest --from //127.0.0.1/private); says "does not let guests use private" &&
+  said=$(echo wrong | remote bad --from //127.0.0.1/private --user tuser --stdin); says "refused the user or the password" && says "tried again in an hour" && said=$(remote none --from //127.0.0.1/nosuch); says "has no share called nosuch" && said=$(remote guest --from //127.0.0.1/private); says "does not let guests use private" &&
   said=$(remote gone --from //192.0.2.55/x); says "192.0.2.55 does not answer" && said=$(remote noname --from //no-such-computer/x); says "no computer called no-such-computer"'
+check "a wrong password is not tried again soon, but at once when that is asked for" on '. /boot/config/remotes.sh; for r in none guest gone noname; do paritas remote-share disconnect $r > /dev/null; done; tried() { journalctl -b -k --no-pager | grep -c "cifs_mount failed"; }; sleep 2; n=$(tried); sleep 50; m=$(tried); echo "$n before, $m after 50 s"; test $m = $n && ! paritas remote-share connect bad 2> /dev/null && test $(tried) -gt $n && echo "user pass" | remote bad --user tuser --stdin | grep -q "is at /mnt/remotes/bad"; r=$?; echo wrong | remote bad --user tuser --stdin > /dev/null; exit $r'
 check "while nothing is mounted, its folder takes no file" on '! echo x 2> /dev/null > /mnt/remotes/none/x && ! mkdir /mnt/remotes/none/d 2> /dev/null && test -z "$(ls -A /mnt/remotes/none)"'
 check "forgotten, nothing of them is left" on 'for r in bad none guest gone noname; do paritas remote-share remove $r > /dev/null || exit 1; done; test "$(ls /mnt/remotes | wc -l)" = 3 && ! grep -q wrong /boot/config/paritas/remotes.json'
 web /api/remotes -b $work/cookies > $work/remotes.json
@@ -1259,7 +1272,7 @@ mounted || fail "the array is not served after a shutdown with a computer gone"
 check "all are mounted again after the start, and the array was stopped cleanly" eval 'now=$(unclean); [ "$now" = "$was" ] && on ". /boot/config/remotes.sh; all"'
 # Another Samba of its own, which goes on until the very end, as one on another computer does.
 on 'mkdir -p /boot/xs /run/xsmb; printf "[global]\nmap to guest = Bad User\nguest account = root\nsmb ports = 4455\ninterfaces = lo\nbind interfaces only = yes\nprivate dir = /run/xsmb\nlock directory = /run/xsmb\nstate directory = /run/xsmb\ncache directory = /run/xsmb\npid directory = /run/xsmb\nncalrpc dir = /run/xsmb/n\nstore dos attributes = no\n[xs]\npath = /boot/xs\nguest ok = yes\nread only = no\n" > /run/xsmb/conf
-  systemd-run -q --unit=xsmb --property=DefaultDependencies=no --property=IgnoreOnIsolate=yes smbd -F --no-process-group -s /run/xsmb/conf; iptables -t nat -A OUTPUT -d 127.0.0.3 -p tcp --dport 445 -j REDIRECT --to-ports 4455; sleep 2; paritas remote-share set live --from //127.0.0.3/xs'
+  systemd-run -q --unit=xsmb --property=DefaultDependencies=no --property=IgnoreOnIsolate=yes smbd -F --no-process-group -s /run/xsmb/conf; sleep 2; paritas remote-share set live --from //127.0.0.1:4455/xs; ls -d /mnt/remotes/live/' || true
 check "a server that is started anew leaves them mounted" on 'ids() { grep " /mnt/remotes/" /proc/self/mountinfo | cut -d" " -f1,5; }; ids > /tmp/ids; test "$(wc -l < /tmp/ids)" = 4 && systemctl reset-failed paritas && systemctl restart paritas && for i in $(seq 1 60); do mountpoint -q /mnt/user/media && break; sleep 1; done; sleep 6; ids | diff /tmp/ids - && test -d /mnt/remotes/live && for i in $(seq 1 120); do test -s /mnt/remotes/pub/file.txt 2> /dev/null && exit; sleep 1; done; false'
 check "with one that answers, it is turned off as quickly" goes_off 40 'head -c 60M /dev/urandom > /mnt/remotes/live/new && sha256sum < /mnt/remotes/live/new > /boot/xs.sum; sync /boot/xs.sum'
 boot
@@ -1273,7 +1286,7 @@ echo "== a second array"
 more=(-device virtio-scsi-pci,id=more,addr=0x12)
 for d in 1 2 3 4 5; do
   truncate -s $((d == 1 ? 900 : d == 5 ? 780 : 700 + 40 * d))M $work/more$d.img
-  more+=(-drive if=none,id=m$d,format=raw,file=$work/more$d.img -device scsi-hd,bus=more.0,scsi-id=$d,drive=m$d,serial=MORE$d)
+  more+=(-drive if=none,id=m$d,format=raw,file=$work/more$d.img -device scsi-hd,id=more$d,bus=more.0,scsi-id=$d,drive=m$d,serial=MORE$d)
 done
 boot
 mounted || fail "the array is not served"
@@ -1283,7 +1296,16 @@ d() { readlink -f /dev/disk/by-id/*MORE$1; }
 both() { for i in $(seq 1 ${1:-90}); do mountpoint -q /mnt/user/media && mountpoint -q /mnt/user/quickly && return 0; sleep 1; done; paritas status; paritas array; journalctl -b -u paritas --no-pager -o cat | tail -15; return 1; }
 right() { sha256sum -c --quiet /boot/config/quickly.sums && test "$(cat /mnt/user/media/file.txt)" = kept; }
 anew() { systemctl reset-failed paritas; paritas stop > /dev/null; paritas start; }
+# The server dies, now or after a while; the next one is awaited, with the first array's shares.
+dies() { sleep ${1:-0}; p=$(systemctl show -P MainPID paritas); kill -9 $p; systemctl reset-failed paritas; for i in $(seq 1 90); do q=$(systemctl show -P MainPID paritas); [ "$q" != 0 ] && [ "$q" != "$p" ] && timeout 5 paritas status 2> /dev/null | grep -q "served by process $q" && mountpoint -q /mnt/user/media && return 0; sleep 1; done; return 1; }
+# Has it started, also just after a crash, as the disks are being mounted.
+start_fast() { for i in $(seq 1 40); do paritas array start Fast > /tmp/start 2>&1 && return 0; grep -q "is started already" /tmp/start && return 0; sleep 1; done; cat /tmp/start; return 1; }
+is_stopped() { paritas array | grep -q "^Fast .*; stopped$" && ! mountpoint -q /mnt/user/quickly && ! test -e /mnt/disk5 && ! test -b /dev/ublkb4; }
+clean_parity() { for a in Main Fast; do n=$(paritas check --array $a > /dev/null; for i in $(seq 1 120); do paritas status | grep -A9 "^name  *$a$" | grep -q "^check .*last finished just now: 0 mismatched" && echo right && break; sleep 1; done); [ "$n" = right ] || { paritas status | grep "^name\|^check"; return 1; }; done; }
+image() { docker inspect -f "{{.Image}}" sleeper-sleeper-1; }
 END
+pull_more() { for d in "$@"; do monitor "device_del more$d"; done; }
+plug_more() { for d in "$@"; do monitor "drive_add 0 if=none,id=m$d,format=raw,file=$work/more$d.img"; monitor "device_add scsi-hd,id=more$d,bus=more.0,scsi-id=$d,drive=m$d,serial=MORE$d"; done; }
 drawn() { # What is on the page, and in the command, against what the kernel lists.
   web /api/drives -b $work/cookies > $work/drives.json
   on 'paritas drives' > $work/drives.txt; cat $work/drives.txt
@@ -1307,19 +1329,93 @@ print(len(got), "disks, each once")
 END
 }
 check "every disk is drawn once, behind its controller, the boot stick marked" drawn
-check "one is made beside the first, with numbers of its own" on '. /boot/config/arrays.sh; paritas create --parity $(d 1) --data $(d 2) --data $(d 3) > /tmp/made; cat /tmp/made; grep -q "its data disks are disks 4 and 5" /tmp/made && paritas array | grep -q "^(not served) .* disks 4 and 5$"'
-check "until it is let in, the first is started as before" on '. /boot/config/arrays.sh; anew; for i in $(seq 1 60); do mountpoint -q /mnt/user/media && break; sleep 1; done; test "$(cat /mnt/user/media/file.txt)" = kept && ! ls /dev/ublkb3 2> /dev/null'
-check "let in, both are served from the next start" on '. /boot/config/arrays.sh; paritas array add $(sed -n "s/^created array //p" /tmp/made) --name Fast | grep -q "Fast is served from the next start" && anew > /dev/null; for i in $(seq 1 60); do test -b /dev/ublkb4 && break; sleep 1; done; paritas array; paritas array | head -1 | grep -q "^Main .* disks 1, 2 and 3$" && paritas array | grep -q "^Fast .* disks 4 and 5$" && test -b /dev/ublkb4'
-[ $failed = 0 ] || on 'paritas status 2>&1 | head -5; systemctl cat paritas | grep ExecStart='
+check "one is made beside the first while the server runs, and is started at once" on '. /boot/config/arrays.sh; paritas create --parity $(d 1) --data $(d 2) --data $(d 3) | tee /tmp/made; grep -q "an array with disks 4 and 5 is made. Array 2 is started" /tmp/made && test -b /dev/ublkb4 && mountpoint -q /mnt/user/media'
+check "it is given a name, which counts at once" on 'paritas array rename "Array 2" Fast > /dev/null && paritas array | grep -q "^Fast .* disks 4 and 5$" && paritas status | grep -q "^name  *Fast$" && paritas status | grep -q "parity P of Fast"'
+check "forgotten, it is served no more, also after a new start" on '. /boot/config/arrays.sh; paritas array | sed -n "s/^Fast  *\([0-9a-f-]*\) .*/\1/p" > /boot/config/fast; paritas array forget Fast > /dev/null && ! ls /dev/ublkb3 2> /dev/null && anew > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/user/media && break; sleep 1; done; test "$(cat /mnt/user/media/file.txt)" = kept && ! ls /dev/ublkb3 2> /dev/null && paritas array | grep -q "^(not served) .* disks 4 and 5$"'
+check "let in again, it is served at once" on '. /boot/config/arrays.sh; paritas array add $(cat /boot/config/fast) --name Fast | grep -q "Fast is started" && test -b /dev/ublkb4 && paritas array | head -1 | grep -q "^Main .* disks 1, 2 and 3$"'
+check "nothing is said to be taken out by that" on 'sleep 12; ! paritas notify list | grep "taken out"'
 check "it takes a share of its own" on '. /boot/config/arrays.sh; for n in 4 5; do paritas format disk$n --yes > /dev/null || exit 1; done; paritas share set quickly --array Fast --allocation most-free --smb public > /dev/null; both && for i in 1 2 3 4 5 6; do head -c 8M /dev/urandom > /mnt/user/quickly/$i; done; sync; ls /mnt/disk[45]/quickly/? | wc -l; test "$(ls /mnt/disk[45]/quickly/? | wc -l)" = 6 && ! ls -d /mnt/disk[12]/quickly 2> /dev/null && sha256sum /mnt/user/quickly/? > /boot/config/quickly.sums'
 check "its parity is computed, and checked by itself" on 'for i in $(seq 1 90); do paritas status | grep -q "^ *parity P of Fast .* active" && break; sleep 1; done; before=$(paritas status | grep -m1 "^check"); paritas check --array Fast > /dev/null; for i in $(seq 1 90); do n=$(paritas status | grep "^check" | tail -1); echo "$n" | grep -q "last finished" && break; sleep 1; done; echo "$n"; echo "$n" | grep -q ": 0 mismatched" && test "$(paritas status | grep -m1 "^check" | sed "s/finished .* ago//")" = "$(echo "$before" | sed "s/finished .* ago//")"'
 check "it gets another disk" on '. /boot/config/arrays.sh; paritas add $(d 4) --array Fast | grep -q "added as disk 6" && for i in $(seq 1 90); do paritas status | grep -q "^ *disk 6 .* active" && break; sleep 1; done; paritas format disk6 --yes > /dev/null && paritas array | grep -q "^Fast .* disks 4, 5 and 6$" && paritas array | grep -q "^Main .* disks 1, 2 and 3$"'
 check "one of its disks is changed for another" on '. /boot/config/arrays.sh; new=$(d 5); paritas swap disk4 $new > /dev/null && for i in $(seq 1 120); do paritas status | grep -q "^ *disk 4  *$new .* active" && break; sleep 1; done; paritas status | grep "^ *disk 4  *$new .* active" && right'
 check "both go on after the server was killed" on '. /boot/config/arrays.sh; gone=$(dmesg | grep -c "Block device removal"); p=$(systemctl show -P MainPID paritas); kill -9 $p; for i in $(seq 1 90); do q=$(systemctl show -P MainPID paritas); [ "$q" != 0 ] && [ "$q" != "$p" ] && timeout 5 paritas status 2> /dev/null | grep -q "served by process $q" && break; sleep 1; done; journalctl _PID=$q -o cat --no-pager | grep -q "went on with the devices" && both && right && test "$(dmesg | grep -c "Block device removal")" = $gone || { echo "$gone before"; dmesg | grep "Block device removal" | tail -3; journalctl _PID=$q -o cat --no-pager | head -20; false; }'
+sleep 5
 was=$(unclean)
 shutdown
 boot
 check "both are back after a restart, stopped cleanly" eval 'on ". /boot/config/arrays.sh; both && right && paritas array" && [ "$(unclean)" = "$was" ]'
+echo "== an array is stopped by itself"
+weblogin; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "in use by a program, a container or another computer, it is not stopped, and all is as before" on '. /boot/config/arrays.sh; for i in $(seq 1 60); do docker info > /dev/null 2>&1 && break; sleep 1; done; refused() { ! paritas array stop Fast > /tmp/out 2>&1 && cat /tmp/out && grep -q "$1" /tmp/out && right && mountpoint -q /mnt/user/quickly || { echo "$2: not so"; docker rm -f holder > /dev/null 2>&1; systemctl stop reads 2> /dev/null; umount -l /tmp/smb 2> /dev/null; exit 1; }; }
+  f=$(ls /mnt/disk4/quickly/? | head -1); systemd-run -q --unit=reads --collect sh -c "exec 3< $f; sleep 1000"; sleep 1; refused "in use by sleep\|in use by sh" program; systemctl stop reads
+  docker rm -f holder > /dev/null 2>&1; docker run -d --name holder -v /mnt/user/quickly:/m --entrypoint /usr/bin/bash $(image) -c "exec 3< /m/1; sleep 1000" > /dev/null; sleep 2; refused "open in one of its shares" container; docker rm -f holder > /dev/null
+  mkdir -p /tmp/smb; mount -t cifs -o guest,soft //127.0.0.1/quickly /tmp/smb; systemd-run -q --unit=reads --collect sh -c "exec 3< /tmp/smb/2; sleep 1000"; sleep 1; refused "open in one of its shares" "another computer"; systemctl stop reads; umount /tmp/smb'
+check "it is stopped, and the others go on" on '. /boot/config/arrays.sh; paritas share set media --nfs 127.0.0.1 > /dev/null; for i in $(seq 1 20); do paritas array stop Fast > /tmp/out 2>&1 && break; sleep 1; done; cat /tmp/out; is_stopped && test "$(cat /mnt/user/media/file.txt)" = kept && ! paritas share list | grep -A3 "^media" | grep "0 B"; r=$?; paritas share set media --nfs off > /dev/null; exit $r'
+check "the page says so, and its disks are no free ones" eval "web /api/arrays -b $work/cookies | grep -q '\"name\":\"Fast\",\"served\":false' && on '. /boot/config/arrays.sh; ! paritas create --parity \$(d 1) --without-parity --data \$(d 2) 2> /dev/null; ! paritas add \$(d 1) 2> /tmp/out && cat /tmp/out && grep -q \"parity P of another array\" /tmp/out'"
+check "the page starts it, and the first one is not stopped by itself" eval "webpost /api/arrays/act '{\"array\":\"Fast\",\"action\":\"start\"}' | grep -q 'Fast is started' && webpost /api/arrays/act '{\"array\":\"Main\",\"action\":\"stop\"}' | grep -q 'does not stop by itself' && on '. /boot/config/arrays.sh; both && right'"
+check "what the cache has for it stays there until it is back" on '. /boot/config/arrays.sh; paritas share set buffered --array Fast --cache yes > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/buffered && break; sleep 1; done; head -c 5M /dev/urandom > /mnt/user/buffered/one; paritas array stop Fast > /dev/null && head -c 3M /dev/urandom > /mnt/user/buffered/two; cat /mnt/user/buffered/* | sha256sum > /tmp/buffered; moved() { paritas cache mover start > /dev/null; sleep 2; for i in $(seq 1 60); do paritas cache show | grep -q "last run just now" && break; sleep 1; done; }
+  moved; ls /mnt/cache/buffered | xargs; test "$(ls /mnt/cache/buffered | xargs)" = "one two" && ! ls -d /mnt/disk[123]/buffered 2> /dev/null && paritas array start Fast > /dev/null && moved; test "$(ls /mnt/disk[456]/buffered/* | wc -l)" = 2 && cat /mnt/user/buffered/* | sha256sum | diff - /tmp/buffered && paritas share remove buffered --delete-files > /dev/null'
+check "the server dies meanwhile: the first one goes on for who uses it, and the other stays stopped" on '. /boot/config/arrays.sh; paritas array stop Fast > /dev/null; gone=$(dmesg | grep -c "Block device removal"); docker rm -f holder > /dev/null 2>&1; docker run -d --name holder -v /mnt/disk1/media:/m --entrypoint /usr/bin/bash $(image) -c "exec 3>> /m/held; while :; do echo x >&3 || exit 7; sleep 0.1; done" > /dev/null; sleep 2; dies; journalctl _PID=$q -o cat --no-pager | grep "stays stopped\|went on with\|not taken over"; is_stopped && test "$(dmesg | grep -c "Block device removal")" = $gone && a=$(stat -c %s /mnt/disk1/media/held) && sleep 2 && test $(stat -c %s /mnt/disk1/media/held) -gt $a && test "$(docker inspect -f "{{.State.Running}} {{.RestartCount}}" holder)" = "true 0"; r=$?; docker rm -f holder > /dev/null; rm -f /mnt/user/media/held; exit $r'
+check "started again, its files are right" on '. /boot/config/arrays.sh; start_fast && both && right'
+check "an ordinary new start of the server brings it back" on '. /boot/config/arrays.sh; paritas array stop Fast > /dev/null && is_stopped; systemctl reset-failed paritas; systemctl restart paritas; both 90 && right && paritas array | grep "^Fast"'
+check "the server dies right as it stops" on '. /boot/config/arrays.sh; for w in 0.05 0.2 0.35 0.5 0.7 0.9; do (paritas array stop Fast > /tmp/out 2>&1) & dies $w || exit 1; start_fast; both 60 && right || { echo "after $w s"; exit 1; }; done'
+check "parity agrees in both" on '. /boot/config/arrays.sh; start_fast; clean_parity'
+on 'paritas array stop Fast > /dev/null'
+pull_more 1 3 4 5
+check "its disks are pulled out, and nobody minds" on 'sleep 5; paritas array; ! ls /dev/disk/by-id/*MORE1 2> /dev/null && paritas array | grep -q "^Fast .*connected$" && ! paritas array start Fast 2> /tmp/out && cat /tmp/out && mountpoint -q /mnt/user/media && paritas status | grep -m1 "^health" | grep -q "Protected"'
+plug_more 1 3 4 5
+check "put back, it is started, with its files" on '. /boot/config/arrays.sh; for i in $(seq 1 30); do ls /dev/disk/by-id/*MORE[1345] 2> /dev/null | wc -l | grep -q 4 && break; sleep 1; done; sleep 2; start_fast && both && right'
+on 'paritas array stop Fast > /dev/null'
+power_cut 1 true
+check "a power cut while it is stopped" on '. /boot/config/arrays.sh; both 150 && right'
+power_cut 0.4 'paritas array stop Fast'
+check "a power cut right as it stops" on '. /boot/config/arrays.sh; both 150 && right && clean_parity'
+# Written to alone as the power goes, and as the server dies: its parity is made anew, not only the first one's.
+power_cut 1.5 'for i in $(seq 1 40); do head -c 3M /dev/urandom > /mnt/user/quickly/w$((i % 6)); sync -d /mnt/user/quickly/w$((i % 6)); done'
+again='for i in $(seq 1 60); do paritas notify list | grep -A1 "Fast was not stopped cleanly" | tail -1 | grep -q "region(s) being written were checked" && break; sleep 1; done; journalctl -b -u paritas -o cat --no-pager | grep "Fast was not stopped cleanly: resyncing [1-9]\|Fast: resync done"'
+check "written to alone as the power is cut, its parity is made anew, which is told" on '. /boot/config/arrays.sh; both 150 && '"$again"' && paritas notify list | grep -A1 "Fast was not stopped cleanly" | cut -c1-200 && right && clean_parity'
+check "and as the server is killed, twice" on '. /boot/config/arrays.sh; for n in 1 2; do (for i in $(seq 1 30); do head -c 3M /dev/urandom > /mnt/user/quickly/w$((i % 6)); done) > /dev/null 2>&1 < /dev/null & dies 0.7 || exit 1; sleep 3; done; both && journalctl -b -u paritas -o cat --no-pager | grep -c "Fast: resync done" && test "$(journalctl -b -u paritas -o cat --no-pager | grep -c "Fast: resync done")" -ge 2 && sleep 20; for i in $(seq 1 60); do pgrep -x head > /dev/null || break; sleep 1; done; right && clean_parity && rm /mnt/user/quickly/w?'
+# And if its disks are there only later, whether it is started then or let in anew.
+for how in 'start_fast' 'paritas array forget Fast > /dev/null && paritas array add $(cat /boot/config/fast) --name Fast'; do
+  on 'sync; (for i in $(seq 1 40); do head -c 3M /dev/urandom > /mnt/user/quickly/w$((i % 6)); sync -d /mnt/user/quickly/w$((i % 6)); done) > /dev/null 2>&1 < /dev/null & (sleep 1.5; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &' || true
+  sleep 3; pull_more 1 3 4 5; sleep 8; served || true
+  on 'for i in $(seq 1 90); do mountpoint -q /mnt/user/media && break; sleep 1; done; sleep 5; test ! -b /dev/ublkb3 || echo "it is served without its disks?"' || true
+  plug_more 1 3 4 5
+  check "written to as the power is cut, and there later (${how%% >*}): the same" on '. /boot/config/arrays.sh; for i in $(seq 1 30); do ls /dev/disk/by-id/*MORE[1345] 2> /dev/null | wc -l | grep -q 4 && break; sleep 1; done; sleep 2; '"$how"' && both && '"$again"' && right && clean_parity && rm -f /mnt/user/quickly/w?'
+done
+was=$(unclean)
+on 'paritas array stop Fast > /dev/null'
+check "a poweroff while it is stopped" goes_off 60
+boot
+check "it starts with the server again, and nothing was unclean" eval 'on ". /boot/config/arrays.sh; both 150 && right" && [ "$(unclean)" = "$was" ]'
+
+echo "== a share is moved to another array"
+on 'cat >> /boot/config/arrays.sh' <<'END'
+# Moves the files of a share into its array, or only begins to.
+begin() { paritas share gather $1 > /tmp/plan || { cat /tmp/plan; return 1; }; for i in $(seq 1 30); do paritas empty start > /dev/null 2>&1 && return 0; sleep 0.2; done; paritas empty show; return 1; }
+over() { for i in $(seq 1 ${1:-180}); do paritas empty show | grep -q "no disk is being emptied" && return 0; sleep 1; done; paritas empty show; return 1; }
+in_use() { echo $(($(df -m --output=used /mnt/disk1 /mnt/disk2 | tail -2 | paste -sd+))); }
+big_right() { (cd /mnt/user/big && sha256sum -c --quiet /boot/config/big.sums); }
+only_on() { for n in 1 2 3 4 5 6; do case " $2 " in *" $n "*) ;; *) ! ls -A /mnt/disk$n/$1/* 2> /dev/null | head -3 | grep . || return 1 ;; esac; done; ls /mnt/disk*/$1/* | wc -l; }
+END
+check "while it is used over SMB, with its earlier versions" on '. /boot/config/arrays.sh; paritas share set travel --smb public --snapshots hourly=24 --cache no > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/travel && break; sleep 1; done; mkdir -p /mnt/user/travel/a/b; for i in 1 2 3 4 5 6; do head -c 12M /dev/urandom > /mnt/user/travel/a/$i; done; f=$(ls /mnt/disk[12]/travel/a/1); ln $f ${f}link; echo 1.0 > /mnt/user/travel/a/b/version; chmod -R a+rwX /mnt/user/travel/a; find /mnt/disk[12]/travel -type f | xargs touch -d "3 hours ago"; sleep 2; paritas share snapshots travel --take first > /dev/null; echo 2.0 > /mnt/user/travel/a/b/version; sync
+  cd /mnt/user/travel; sha256sum a/[1-6] a/1link a/b/version > /tmp/travel; before=$(du -scm /mnt/disk[12]/travel | tail -1 | cut -f1); paritas share set travel --array Fast > /dev/null; mkdir -p /tmp/smb; mount -t cifs -o guest,soft,actimeo=0 //127.0.0.1/travel /tmp/smb; systemd-run -q --unit=reads --collect --property=StandardOutput=file:/tmp/reads sh -c "cd /tmp/smb; while :; do sha256sum -c --quiet /tmp/travel && echo right || echo WRONG; date > a/live || echo WRONG; done"
+  used=$(in_use); begin travel && sleep 12; systemctl stop reads; cd /; umount /tmp/smb; over 200 && sort /tmp/reads | uniq -c && ! grep -q WRONG /tmp/reads && only_on travel "4 5 6" && cd /mnt/user/travel && sha256sum -c --quiet /tmp/travel && test "$(stat -c %h /mnt/disk?/travel/a/1)" -ge 2
+  s=$(ls -d /mnt/snapshots/travel/@GMT* | head -1); test "$(cat "$s/a/b/version")" = 1.0 && for i in 1 2 3 4 5 6; do cmp /mnt/user/travel/a/$i "$s/a/$i" || exit 1; done; sync; for i in $(seq 1 30); do now=$(in_use); [ $((used - now)) -ge $((before - 15)) ] && break; sleep 2; done; echo "$before MiB moved, $((used - now)) MiB freed"; test $((used - now)) -ge $((before - 15)) && cd / && paritas share remove travel --delete-files > /dev/null'
+on 'paritas share set big --smb public --cache no > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/big && break; sleep 1; done; for i in $(seq 1 60); do head -c 7M /dev/urandom > /mnt/user/big/$i; done; cd /mnt/user/big; sha256sum * > /boot/config/big.sums; sync; paritas share set big --array Fast > /dev/null'
+check "the server dies in the middle of it, twice: the next one goes on" on '. /boot/config/arrays.sh; begin big && for w in 1 0.7; do dies $w; ls /mnt/disk[12]/big 2> /dev/null | grep -c "^[0-9]"; done; over && big_right && only_on big "4 5 6"'
+check "stopped in the middle, all is in the share, and new files go to its array" on '. /boot/config/arrays.sh; paritas share set big --array Main > /dev/null; begin big && sleep 1 && paritas empty stop && big_right && ls /mnt/disk[456]/big | grep -c "^[0-9]"; test "$(ls /mnt/disk[456]/big | grep -c "^[0-9]")" -gt 0 && test "$(ls /mnt/disk[12]/big | grep -c "^[0-9]")" -gt 0 && echo new > /mnt/user/big/new && ls /mnt/disk[12]/big/new && rm /mnt/user/big/new'
+check "an array that files are moved from or to is not stopped" on '. /boot/config/arrays.sh; begin big && ! paritas array stop Fast 2> /tmp/out && cat /tmp/out && grep -q "being moved" /tmp/out; r=$?; over && big_right && only_on big "1 2 3"; exit $r'
+on '. /boot/config/arrays.sh; paritas share set big --array Fast > /dev/null; begin big'
+power_cut 1.2 true
+check "a power cut in the middle of it: it goes on by itself" on '. /boot/config/arrays.sh; both 150 && echo "left on the first: $(ls /mnt/disk[12]/big 2> /dev/null | grep -c "^[0-9]")" && over && big_right && only_on big "4 5 6" && ! ls -d /mnt/disk?/.paritas-* /mnt/disk?/*.paritas* 2> /dev/null'
+check "both arrays full to the brim: nothing is begun, and what is missing is said" on '. /boot/config/arrays.sh; paritas share set full --cache no > /dev/null; paritas share set full2 --array Fast --cache no > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/full && mountpoint -q /mnt/user/full2 && break; sleep 1; done; for s in full full2; do i=0; while head -c 9M /dev/urandom > /mnt/user/$s/$i 2> /dev/null; do i=$((i + 1)); done; rm /mnt/user/$s/$i; done; sync; cd /mnt/user/full; sha256sum * > /tmp/full; paritas share set full --array Fast > /dev/null
+  ! paritas share gather full > /tmp/plan 2>&1; tail -3 /tmp/plan; grep -q "more is needed on the disks that full may use" /tmp/plan && ! paritas empty start 2> /dev/null && sha256sum -c --quiet /tmp/full && big_right && right'
+check "room that is gone in the middle leaves files where they were, which is said" on '. /boot/config/arrays.sh; paritas empty stop > /dev/null 2>&1; paritas share remove full --delete-files > /dev/null; paritas share remove full2 --delete-files > /dev/null; paritas share set full2 --array Fast --cache no > /dev/null; paritas share set big --array Main > /dev/null; begin big && over && paritas share set big --array Fast > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/full2 && break; sleep 1; done; fallocate -l 500M /mnt/disk4/full2/a; begin big; for d in 4 5 6; do fallocate -l $(($(df -m --output=avail /mnt/disk$d | tail -1) - 60))M /mnt/disk$d/full2/b$d; done
+  for i in $(seq 1 60); do paritas empty show | grep -q "not moved\|could not\|left\|no disk has room" && break; sleep 1; done; paritas empty show | head -4; big_right && ls /mnt/disk[12]/big | grep -c "^[0-9]"; for i in $(seq 1 90); do paritas notify list | grep -q "share big was not moved wholly" && break; sleep 1; done; paritas notify list | grep -m1 -A1 "share big was not moved wholly"; rm -r /mnt/user/full2/*; paritas empty start > /dev/null; over && big_right && only_on big "4 5 6"'
+check "parity agrees in both after all of it" on '. /boot/config/arrays.sh; right && clean_parity'
+on 'paritas share remove big --delete-files > /dev/null; paritas share remove full2 --delete-files > /dev/null'
+
 # The first one's disks come late, as slow USB disks do: the second must not take its place.
 shutdown
 held=("${more[@]}")
@@ -1745,7 +1841,7 @@ shutdown
 part_older() {
 echo "== from $(basename "$BOOT_TEST_OLD")"
 # The last that knows of one array only gets a second one to see.
-case $BOOT_TEST_OLD in *-0.9.11.*)
+case $BOOT_TEST_OLD in *-0.9.11.* | *-0.9.12.*)
   more=(-device virtio-scsi-pci,id=more,addr=0x12)
   for d in 1 2; do truncate -s 700M $work/more$d.img; more+=(-drive if=none,id=m$d,format=raw,file=$work/more$d.img -device scsi-hd,bus=more.0,scsi-id=$d,drive=m$d,serial=MORE$d); done ;;
 esac
@@ -1816,25 +1912,30 @@ if [ "$was" = 0.9.9 ]; then
   check "also the password" eval "web /api/login -c $work/cookies -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"old test pass\"}' | grep -q csrf"
   check "and its network settles" on "$vlan$settled || { networkctl --no-pager; ls /etc/systemd/network /boot/config/network; paritas system show; false; }"
 fi
-if [ "$was" = 0.9.11 ]; then
+if [ "$was" = 0.9.11 ] || [ "$was" = 0.9.12 ]; then
   back() { on 'paritas system update rollback > /dev/null; sync'; shutdown; boot; }
   back
   mounted || fail "the array is not served by the new one again"
   check "forward again, all is there" eval "on 'grep -qx PARITAS_VERSION=$new /etc/paritas-release' && as_before"
-  check "a second array is made, with a share, and a share of another computer" on 'd() { readlink -f /dev/disk/by-id/*MORE$1; }; u=$(paritas create --parity $(d 1) --data $(d 2) | sed -n "s/^created array //p"); paritas array add $u --name Fast > /dev/null && paritas stop > /dev/null && paritas start > /dev/null; for i in $(seq 1 60); do test -b /dev/ublkb2 && break; sleep 1; done
+  check "a second array is made, with a share, and a share of another computer" on 'd() { readlink -f /dev/disk/by-id/*MORE$1; }; paritas create --parity $(d 1) --data $(d 2) > /dev/null && paritas array rename "Array 2" Fast > /dev/null; for i in $(seq 1 60); do test -b /dev/ublkb2 && break; sleep 1; done
     paritas format disk3 --yes > /dev/null && paritas share set quickly --array Fast --smb public > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/user/quickly && break; sleep 1; done; echo fast > /mnt/user/quickly/a; test -f /mnt/disk3/quickly/a && paritas remote-share set far --from //127.0.0.1/media > /dev/null && sync'
-  back
+  # Gone back to as the files of a share are being moved into the first array, in the middle of that.
+  on 'paritas share set wander --array Fast > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/user/wander && break; sleep 1; done; for i in $(seq 1 60); do head -c 7M /dev/urandom > /mnt/user/wander/$i; done; cd /mnt/user/wander; sha256sum * > /boot/config/wander.sums; paritas share set wander --array Main > /dev/null; paritas share gather wander > /dev/null; paritas system update rollback > /dev/null; sync'
+  power_cut 1 'paritas empty start' || true
+  on 'grep PARITAS_VERSION /etc/paritas-release; tr -d " \n" < /boot/config/state/emptying.json | cut -c1-160; echo'
   echo "--- what $was says to two arrays"
   on 'for i in $(seq 1 30); do paritas status 2>&1 | grep -q "^problem\|served by\|last error" && break; sleep 2; done; paritas status 2>&1 | head -12; journalctl -b -u paritas -o cat --no-pager | grep -v mergerfs | tail -8; paritas notify list | head -4'
   weblogin; web /api/status -b $work/cookies | cut -c1-400; echo
   check "$was starts none of two arrays, says so, and changes nothing" on 'paritas status 2>&1 | grep -q "2 arrays found" && ! ls /dev/ublkb? 2> /dev/null && ! mountpoint -q /mnt/remotes/far'
   held=("${more[@]}"); shutdown; more=(); boot
   check "without the second one it serves the first, with every file" eval "mounted && as_before"
+  check "of a move that was begun by the other version it does nothing" on 'n=$(ls /mnt/disk[12]/wander | grep -c "^[0-9]*$"); sleep 45; m=$(ls /mnt/disk[12]/wander | grep -c "^[0-9]*$"); echo "$n files of it there, $m later"; paritas empty show 2>&1 | head -4; test $n = $m && ls /mnt/disk1/media > /dev/null && echo x > /mnt/user/media/x && rm /mnt/user/media/x && cd /mnt/user/wander && sha256sum -c /boot/config/wander.sums 2> /dev/null | grep -c "OK$" && ! sha256sum -c /boot/config/wander.sums 2> /dev/null | grep "FAILED$" && ! journalctl -b -u paritas -o cat --no-pager | grep -i "panick"'
   echo "--- the shares, as it sees them"; on 'paritas share list'
   on 'paritas share set inold --smb public > /dev/null; sync'
   shutdown; more=("${held[@]}"); boot
   back
   check "forward again, both arrays are served, with what was changed meanwhile" on 'for i in $(seq 1 90); do mountpoint -q /mnt/disk3 && mountpoint -q /mnt/user/quickly && mountpoint -q /mnt/user/media && break; sleep 1; done; paritas array; test "$(cat /mnt/disk3/quickly/a)$(cat /mnt/user/quickly/a)" = fastfast && paritas share list | grep -q "^inold" && cd /mnt/user/media && sha256sum -c --quiet /boot/config/before.sum'
+  check "the move goes on, or is taken up again, with every file" on 'paritas empty show | head -4; for i in $(seq 1 120); do paritas empty show | grep -q "no disk is being emptied" && break; sleep 1; done; ls -d /mnt/disk?/wander | xargs; cd /mnt/user/wander && sha256sum -c --quiet /boot/config/wander.sums || exit 1; if ls /mnt/disk3/wander/* > /dev/null 2>&1; then paritas share gather wander && paritas empty start; for i in $(seq 1 120); do paritas empty show | grep -q "no disk is being emptied" && break; sleep 1; done; fi; ! ls /mnt/disk3/wander/* 2> /dev/null && sha256sum -c --quiet /boot/config/wander.sums'
   # Saved anew by a version that knows of one array only, it has lost which one it is of.
   check "a share that $was saved anew is the first array's, and shows what it has in the other" on 'echo later > /mnt/user/quickly/b; paritas share list | grep -A5 "^quickly"; ls /mnt/disk[12]/quickly/b && test "$(ls /mnt/user/quickly | xargs)" = "a b" && paritas share set quickly --array Fast > /dev/null && echo again > /mnt/user/quickly/c && test -f /mnt/disk3/quickly/c'
   check "and the share of the other computer is there again" on 'for i in $(seq 1 60); do mountpoint -q /mnt/remotes/far && exit; sleep 1; done; paritas remote-share; false'
@@ -1936,7 +2037,7 @@ check "paritas system diagnostics writes it too" on 'paritas system diagnostics 
 check "it refuses to make an array with the boot stick" eval "webpost /api/create '{\"parity\":[\"$stick\"],\"data\":[\"$d2\"]}' > $work/stick-create.json; grep -q 'in use: it is the boot stick' $work/stick-create.json || { echo \"stick=[$stick]\"; cat $work/stick-create.json; false; }"
 check "create the array from the web page" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\",\"$d3\"]}' | grep -q 'created and starting'"
 check "it starts by itself" on 'for i in $(seq 1 60); do paritas status 2>/dev/null | grep -q "served by process" && exit 0; sleep 2; done; exit 1'
-check "and a second array is refused" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\"]}' | grep -q 'one array'"
+check "one on disks that are in use is refused" eval "webpost /api/create '{\"parity\":[\"$d1\"],\"data\":[\"$d2\"]}' | grep -q 'is not an unassigned disk'"
 check "format disk 1" on 'paritas format disk1 --yes > /dev/null && findmnt -no FSTYPE /mnt/disk1 | grep -q xfs'
 check "make a share" on 'paritas share set media --smb public > /dev/null && echo kept > /mnt/user/media/file.txt'
 # Damaged at the end, below the array (see "silent damage").

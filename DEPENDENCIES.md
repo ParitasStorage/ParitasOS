@@ -15,7 +15,7 @@ fails when this file is out of date.
 
 The `paritas` program (array, server, command line, web interface) is the
 `runtime` submodule ([ParitasStorage/Paritas](https://github.com/ParitasStorage/Paritas)),
-at commit `eb5d1bb373c6f3b429ce974ac6fed37cc2a8482b`. Its crates are listed in
+at commit `9c7a5a4f37374e428982c13b80d0277ba036e1f3`. Its crates are listed in
 [`runtime/DEPENDENCIES.md`](runtime/DEPENDENCIES.md); its web interface
 uses no JavaScript or CSS libraries.
 

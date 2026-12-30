@@ -804,15 +804,16 @@ On the dev VM (Debian 13), as root:
   server, and is an array that begins without parity; *crash* has the server die and
   the next one go on, and the machine turned off with none; *stops* has Docker give up on a
   container, a program in a disk and something mounted in one, each as the array or the machine is stopped; *newstick* makes another drive a copy of the stick, and starts from it; *remotes* mounts shares of another
-  computer, which is this one's own Samba, and has it stop, or swallow every packet; *arrays* has a second array beside the
-  first, each of them alone, and `paritas drives` with every disk once; *cuts* cuts the power
-  while settings are written; *torn* does so just after an update, a rollback and a new version's first start. They run side by side, as many as fit in the memory that is free,
+  computer, which is this one's own Samba, and has it stop, or swallow every packet, answer on a port of its own, or refuse the password; *arrays* has a second array beside the
+  first, each of them alone, and `paritas drives` with every disk once; it is made, renamed, stopped, forgotten and added again
+  while the server runs, its parity is made anew after a power cut or a dead server, and shares are moved between the two, with the server killed, the power cut, and no room left in the middle of it; *cuts* cuts the power
+  while settings are written, and while the mover runs; *torn* does so just after an update, a rollback and a new version's first start. They run side by side, as many as fit in the memory that is free,
   as most of the time is spent waiting, or one after another
   (`BOOT_TEST_TOGETHER=yes` or `no` says which). `BOOT_TEST_PARTS="copies disks"` runs some of them only. With
   `BOOT_TEST_FROM="paritas-0.2.0.img.xz paritas-0.3.0.img.xz"`, the images of earlier
   releases, a server is set up with each, updated to this image, and taken back, with its
-  files, shares, users, settings and parity checked each time; 0.9.11, which knows of one array, is also gone back to with
-  two. Another part, *stacks*, runs
+  files, shares, users, settings and parity checked each time; 0.9.11 and 0.9.12, which know of one array, are also gone back to with
+  two, and with a share moved half way from one to the other. Another part, *stacks*, runs
   every stack of *Docker › Templates* for real; it needs the internet and an hour, so it is run
   before each release only (the script's first lines say how). The image must
   be signed, with its zip beside it. Needs
