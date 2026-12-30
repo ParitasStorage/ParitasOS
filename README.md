@@ -96,8 +96,8 @@ On real hardware, a ZimaBoard (a small Intel board) with USB drives and its buil
 - A 1 TB USB hard disk as parity and as the cache, which spins down when idle.
 - Updates from one version to the next, and starting from a new USB drive. The update to 0.9.9 came over the
   internet; 923 files compared after it were the same.
-- Paritas Installer writing USB drives on Windows, with an earlier build. The one to download now, 0.1.0-rc.2, was
-  started there, and has not written a drive yet.
+- Paritas Installer writing USB drives on Windows, with an earlier build. The one before the one to download
+  now, 0.1.0-rc.2, was started there. Neither has written a drive yet, and 0.1.0-rc.3 differs only in taking a second key.
 
 **Not tested yet**, beyond simulation: everything under *Most wanted* above. No one outside the
 project has reviewed the parity engine. Both are what the beta is for.
@@ -259,7 +259,7 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
 
 The larger things to come, those that keep files safe first. The whole plan,
 release by release, is in [docs/roadmap.md](docs/roadmap.md). The beta is out since 2026-12-25; its
-newest version is 0.9.11, of 2026-12-27. Next is 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
+newest version is 0.9.13, of 2026-12-30. Next is 1.0.0: nothing new in it, but what the beta shows to be wrong put right. After that:
 
 - **[Mirror Backup](docs/wiki/Mirror-Backup.md)**: shares copied by themselves to another Paritas server,
   your own at another place or a friend's, encrypted so that the friend cannot
