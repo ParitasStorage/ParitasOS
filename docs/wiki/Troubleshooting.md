@@ -93,6 +93,9 @@ the network: if the share has a recycle bin, open it from the **Shares** page, c
 version of one that was overwritten. Otherwise, from a backup. If there is none, stop writing to that disk at once, and read
 about PhotoRec in [Packages](Packages.md).
 
+Not there either? A deleted file stays on its disk until something else is written there. Stop writing to the share at once, and open
+*Tools › Deleted Files*. It works for disks with XFS, the usual filesystem.
+
 ## Ask for help
 
 **Settings › Diagnostics** makes a report. It leaves out passwords, keys and the names of your folders,

@@ -257,6 +257,7 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
   *Settings › Remote Access*. Containers are open at first.
 - Shares of other computers are mounted over SMB, to read and write or to read only, and come back by themselves when that computer
   was away (*Shares › Remote Shares*). Not tried yet with a real NAS, Windows or a Mac.
+- *Tools › Deleted Files* brings deleted files back from a disk with XFS, to another disk.
 - *Tools › Open Files* lists the files in use, by whom and by what, and an array that cannot stop says which files are in the way.
 - *Storage › Array* draws what each disk is attached to: controllers, SAS shelves one behind the other, and USB hubs. Pointing at
   one shows which disks go away with it.
