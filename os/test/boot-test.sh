@@ -217,6 +217,8 @@ goes_off() { # SECONDS AT MOST
   qemu=
   [ $((SECONDS - a)) -le $1 ]
 }
+# The power is cut SECONDS after COMMAND began, and the machine starts by itself.
+power_cut() { on "sync; ($2) > /dev/null 2>&1 < /dev/null & (sleep $1; echo b > /proc/sysrq-trigger) > /dev/null 2>&1 < /dev/null &" || true; sleep $((${1%.*} + 10)); served; }
 unclean() { on 'paritas notify list | grep -c "not stopped cleanly" || true'; }
 # What the server said before this start, from the log on the stick.
 said_before() { on "cd /boot/config/logs && zcat \$(ls *.log.gz | tail -1) | grep -m1 '$1' | cut -c1-250"; }
@@ -1238,6 +1240,7 @@ on 'for s in $(paritas share list | grep -o "^[A-Za-z]*-long-name-of-a-share-[0-
 echo "== the power is cut just after settings were changed"
 lost= cut=0
 for n in 1 2 3 4 5 6 7 8 9 10; do
+  mounted || true
   on "paritas share set cut$n --smb public > /dev/null && echo 'user pass' | paritas user add cutter$n --stdin > /dev/null && echo 'cut pass $n' | paritas web-password --stdin > /dev/null && paritas system set --timezone Etc/GMT-$n > /dev/null" || lost="$lost $n:not-set"
   # A certificate, a stack and two-step login too, each time in another order.
   ( cd $work && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=cut$n.test" -addext "subjectAltName=DNS:cut$n.test" -days 30 -keyout cut.key -out cut.crt 2> /dev/null; cat cut.crt cut.key > cut.pem )
@@ -1261,6 +1264,16 @@ done
 echo "files taken from their copies in ten cuts: $cut; lost:${lost:- nothing}"
 check "ten times: no share, user, password, second step, stack, certificate or setting is lost" test -z "$lost" || true
 [ -z "$lost" ] || echo "lost:$lost"
+echo "== the power is cut as files are moved"
+for n in 1 2 3; do
+  mounted || true
+  on 'paritas share set moving --cache yes > /dev/null; for i in $(seq 1 20); do mountpoint -q /mnt/user/moving && break; sleep 1; done; cd /mnt/user/moving; for i in $(seq 1 30); do head -c 7M /dev/urandom > '$n'-$i; done; mkdir -p d; mkdir -p /mnt/cache/moving/d; ln /mnt/cache/moving/'$n'-1 /mnt/cache/moving/d/'$n'-link; sha256sum '$n'-* d/'$n'-link >> /boot/config/moving.sums; sync'
+  power_cut 1 'paritas cache mover start' || true
+  mounted || true
+  echo "in two places: $(on 'cd /mnt; for p in cache disk1 disk2 disk3; do (cd $p/moving 2> /dev/null && find . -type f); done | sort | uniq -d | wc -l')"
+  on 'for k in 1 2; do paritas cache mover start > /dev/null; sleep 2; for i in $(seq 1 60); do ls /mnt/cache/moving/*-* > /dev/null 2>&1 || break; sleep 1; done; done; paritas cache show | grep "left" || true'
+done
+check "each file is in one place in the end, and right" on 'cd /mnt; n=$(for p in cache disk1 disk2 disk3; do (cd $p/moving 2> /dev/null && find . -type f); done | sort | uniq -d | wc -l); echo "$n in two places"; ls cache/moving | head -3; test $n = 0 && ! find cache/moving -type f 2> /dev/null | grep . && cd /mnt/user/moving && sha256sum -c --quiet /boot/config/moving.sums && test "$(find . -type f | wc -l)" = 93 && test "$(stat -c %h /mnt/disk?/moving/d/*-link | sort -u)" = 2; r=$?; rm /boot/config/moving.sums; exit $r'
 shutdown
 }
 

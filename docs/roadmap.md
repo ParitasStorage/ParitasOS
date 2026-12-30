@@ -1,7 +1,7 @@
 # Roadmap
 
 What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
-the release of 0.9.11, 2026-12-27.
+the release of 0.9.13, 2026-12-30.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
@@ -130,6 +130,7 @@ comes later:
   machine is deleted. GitHub's release workflow has its own, which waits for an approval.
 - The name was searched for: no live trademark for software was found in the registers of the EU and the US.
 - Paritas Installer 0.1.0-rc.2 was started on Windows as it is downloaded, and Windows Defender did not complain.
+  0.1.0-rc.3, out since 2026-12-28, differs in taking the second release key, and in one library with a known fault renewed.
   Nobody has started it on macOS or Linux yet (installer: *The released programs were started on Windows only*).
 - 0.9.9 was installed over the internet on the ZimaBoard, from 0.8.0: 923 files were compared after it, and all
   were the same.
@@ -165,6 +166,27 @@ Released 2026-12-27, as a pre-release. What the beta showed on the test board an
 
 The full-system test has a part for it now (*stops*): 669 checks, with updates from all nine earlier versions. On the ZimaBoard
 Docker's fault was made on purpose, and the array stopped in 9 seconds.
+
+## 0.9.12: The Second Release Key
+
+Released 2026-12-28, as a pre-release. It brings the second release key, and nothing else: should the first be lost, a
+version signed with the second one is taken by every server that has 0.9.12 or later. So everybody needs this one, once, and
+it stays on GitHub.
+
+## 0.9.13: Two Faults After a Power Cut
+
+Released 2026-12-30, as a pre-release. Both were in every version before it, and were found by cutting the power in the middle of things:
+
+- **A file could be on two data disks**, if the power was cut while the mover ran or a disk was emptied. The share shows one of
+  them, and the other was out of date once that was changed. The move is ended now where it was; the server looks for such pairs once, and
+  `paritas share doubles` lists them.
+- **Parity could stay wrong after a crash**, if a disk was added to the array while it was stopped: that it was to be made right was
+  forgotten.
+
+The full-system test cuts the power three times while the mover runs now: 697 checks, and updates from all eleven earlier versions.
+
+Known and not in it: a server that is killed, or crashes, just while it moves files itself hangs until the machine is reset
+(runtime: *The server's own files*). No file was lost by that in nineteen tries. It is mended on the development branch, and comes once that was tried for longer.
 
 ## 1.0.0: The First Public Release
 
