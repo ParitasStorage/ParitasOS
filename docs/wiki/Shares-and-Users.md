@@ -40,9 +40,27 @@ and parity does not bring them back.
 | Private | chosen users | those you allow |
 
 Add people on **Users**. They sign in to the shares with their name and password,
-and to nothing else: not to the web page, and not to the server itself.
+and to nothing else, unless you give them a login to the web page too (see below). Nobody signs in to the
+server itself.
 
 **A share for each user** gives everyone a private folder under their own name.
+
+## Letting others use the web page
+
+**Web Login…**, beside a user's name on **Users**, lets them log in to this page with their name:
+
+| They are | What they can do |
+| --- | --- |
+| User | Use the File Explorer, with the shares they may use over SMB and the same rights there, and their own folder if users have one. Nothing else. |
+| Viewer | See how the server, its disks, containers and VMs are. They change nothing, and get no Console, logs or files, and nothing with passwords or keys in it. |
+| Administrator | Everything, as you do. Only for people you trust with every file. |
+
+They get a password for the page, which is not the one for the shares. They can change it under **My Login**
+(their name, at the top right) and turn on two-step login there. If someone forgets theirs or loses their phone, give them a
+new password in **Web Login…**: that ends their two-step login too.
+
+You keep logging in with the web password: leave the name empty. *Not let in*, or removing the user, ends their
+login at once.
 
 ## Time Machine
 

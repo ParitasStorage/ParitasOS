@@ -59,7 +59,7 @@ at `/boot` (root only), and maps `config/` into the system:
 
 | On the stick | In the system | How |
 | --- | --- | --- |
-| `config/paritas/` | `/etc/paritas` (shares, web password, notification settings) | bind mount |
+| `config/paritas/` | `/etc/paritas` (shares, web password, the logins of others to the web page, notification settings) | bind mount |
 | `config/state/` | `/var/lib/paritas` (web certificate and key, notifications kept, disks' health history) | bind mount |
 | `config/samba/` | `/var/lib/samba/private` (SMB passwords) | bind mount |
 | `config/users/passwd`, `shadow` | Paritas users' lines in `/etc/passwd`, `/etc/shadow` | added at boot; `paritas user` saves them back |
@@ -365,7 +365,7 @@ files).
 writes a stick on Windows, macOS and Linux, with a window. It lays out what
 `paritas-usb write` does: a GPT disk with one FAT32 partition over all of
 it, labelled `PARITAS`, holding the release's `EFI/`, `paritas/` and
-`config/`, the server's password as its hashes (`config/paritas/web-password`
+`config/`, the server's password as its hashes (`config/paritas/web-password`, others' in `web-users.json`,
 for the web page, `config/users/root` for root on the console), and a few
 settings if they were given (`config/hostname`, `config/timezone`,
 `config/ssh/authorized_keys`).

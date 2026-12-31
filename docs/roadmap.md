@@ -293,7 +293,7 @@ In this order, each in a release of its own:
 | 1.2.0 | Several arrays | *Only one array* | L |
 | With it, or after it | Pools with ZFS, as TrueNAS has them, beside the arrays with parity | *Only one array* | L |
 | 1.3.0 | Getting deleted files back from a disk | *No recovery of deleted or formatted-over files* | L |
-| 1.4.0 | Several people on the web page, with less than all rights | *One web password, no users*, *Every file is the administrator's* | L |
+| 1.4.0 | Several people on the web page, with less than all rights: on `development` since 2026-12-31 | *Logins to the web page: what is not there*, *Every file is an administrator's* | L |
 | 1.5.0 | Encrypted array, encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
 
 If Mirror Backup gets a release of its own after all, it is 1.2.0, and each of these comes one later. With several web users go

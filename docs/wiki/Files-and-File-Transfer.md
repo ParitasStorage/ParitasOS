@@ -13,6 +13,9 @@ when you close the page.
 - **Upload ▾** also downloads a file from an address on the internet straight to
   the server.
 
+Other people can use it too, each with their own rights: see
+[Letting others use the web page](Shares-and-Users.md#letting-others-use-the-web-page).
+
 ## File Transfer
 
 **Tools › File Transfer** copies between this server and another computer: an old NAS, a

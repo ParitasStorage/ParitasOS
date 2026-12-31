@@ -2055,6 +2055,33 @@ check "giving each user a share of their own" on 'paritas user shares --in media
 check "the user can write to it" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/tuser -c 'put /etc/hostname mine.txt'
 check "one with a name that is not known is refused, not made a guest" eval "! smbclient -p $smb_port -U 'somebody%x' //127.0.0.1/media -c ls > $work/smb.txt 2>&1 && grep -q LOGON_FAILURE $work/smb.txt"
 check "it is listed to them, not to a guest" eval "smbclient -p $smb_port -U 'tuser%user pass' -L //127.0.0.1 -g 2> /dev/null | grep -q '^Disk|tuser|' && ! smbclient -N -p $smb_port -L //127.0.0.1 -g 2> /dev/null | grep -q '|tuser|'"
+# People with a login of their own: the web server says what each may ask for,
+# and their files are worked on with their own rights, as over SMB.
+who() { web /api/login -c "$work/$1.cookies" -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d "{\"name\":\"$1\",\"password\":\"$2\"}" > "$work/$1.login" && grep -q csrf "$work/$1.login"; }
+get_as() { web "$2" -b "$work/$1.cookies" "${@:3}"; }
+ask_as() { web "$2" -b "$work/$1.cookies" -H 'Origin: https://localhost' -H 'Content-Type: application/json' -H "X-Paritas-CSRF: $(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' "$work/$1.login")" -d "$3"; }
+send_as() { web "/api/files/upload?$2" -b "$work/$1.cookies" -H 'Origin: https://localhost' -H 'Content-Type: application/octet-stream' -H "X-Paritas-CSRF: $(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' "$work/$1.login")" --data-binary "@$3"; }
+# How the latest job of someone ended.
+job_of() { for i in $(seq 1 30); do get_as "$1" /api/files/jobs > "$work/$1.jobs"; grep -q '"state":"running"' "$work/$1.jobs" || break; sleep 1; done; python3 -c 'import json, sys; j = json.load(open(sys.argv[1]))["jobs"]; print(j[0]["kind"], j[0]["state"], j[0].get("message")) if j else print("none")' "$work/$1.jobs"; }
+check "users get logins to the web page" on 'echo "user pass" | paritas user add other --stdin > /dev/null && echo "user pass" | paritas user add looker --stdin > /dev/null && for u in tuser:user other:user looker:viewer; do echo "web of ${u%:*}" | paritas user web ${u%:*} --role ${u#*:} --stdin > /dev/null || exit 1; done; paritas user web | grep -q "looker.*viewer"'
+check "kept on the stick, for root alone" on 'test "$(stat -c %a /etc/paritas/web-users.json)" = 600 && test -s /boot/config/paritas/web-users.json && ! grep -q "web of" /boot/config/paritas/web-users.json'
+check "each logs in with their own password" eval "who tuser 'web of tuser' && who other 'web of other' && who looker 'web of looker' && ! who tuser 'user pass' && ! who tuser 'web test pass' && who tuser 'web of tuser'"
+check "a viewer sees how the server is, and changes nothing" eval "get_as looker /api/status | grep -q '\"running\":true' && ask_as looker /api/stop '{}' | grep -q 'may not do this' && get_as looker '/api/files/roots' | grep -q 'may not' && ask_as looker /api/console/open '{\"cols\":80,\"rows\":24}' | grep -q 'may not'"
+check "a user has their folder and the shares, and no more" eval "get_as tuser /api/files/roots > $work/roots.json && grep -q 'own/media/tuser' $work/roots.json && grep -q 'share/media' $work/roots.json && ! grep -q 'disk/1\|own/media/other' $work/roots.json && get_as tuser /api/status | grep -q 'may not' && get_as tuser '/api/files/list?place=disk%2F1&path=' | grep -q 'no such share'"
+check "their folder has what they put there over SMB" eval "get_as tuser '/api/files/list?place=own%2Fmedia%2Ftuser&path=' | grep -q mine.txt"
+head -c 300K /dev/urandom > $work/theirs.bin
+check "a file they send is theirs" eval "send_as tuser 'place=own%2Fmedia%2Ftuser&path=&name=in/own.bin' $work/theirs.bin | grep -q own.bin && send_as tuser 'place=share%2Fmedia&path=&name=theirs/one.bin' $work/theirs.bin | grep -q one.bin && on 'cd /mnt/user/media; test \"\$(stat -c %U:%G:%a tuser/in/own.bin theirs theirs/one.bin | tr \"\n\" \" \")\" = \"tuser:users:600 tuser:users:2775 tuser:users:664 \" || { stat -c \"%n %U:%G:%a\" tuser/in/own.bin theirs theirs/one.bin; false; }'"
+check "and comes back whole" eval "get_as tuser '/api/files/download?place=own%2Fmedia%2Ftuser&path=in%2Fown.bin' -o $work/back.bin && cmp $work/theirs.bin $work/back.bin && get_as other '/api/files/download?place=share%2Fmedia&path=theirs%2Fone.bin' -o $work/back.bin && cmp $work/theirs.bin $work/back.bin"
+on 'cd /mnt/user/media; echo "for root" > rootonly.txt; chmod 600 rootonly.txt; echo "for tuser" > tuser/note.txt; chown tuser:users tuser/note.txt; chmod 600 tuser/note.txt'
+check "what is not theirs to read is not read, by any way" eval "for q in 'list?place=share%2Fmedia&path=tuser' 'download?place=share%2Fmedia&path=tuser%2Fnote.txt' 'download?place=share%2Fmedia&path=rootonly.txt' 'list?place=own%2Fmedia%2Ftuser&path=' 'zip?place=share%2Fmedia&item=tuser%2Fnote.txt'; do get_as other \"/api/files/\$q\" > $work/refused.txt || true; grep -q error $work/refused.txt || { echo \"\$q\"; cat $work/refused.txt; exit 1; }; done; get_as other '/api/files/zip?place=share%2Fmedia&item=tuser&item=rootonly.txt' -o $work/refused.zip || true; ! grep -aq 'for tuser\|for root' $work/refused.zip"
+check "nor copied, moved or deleted" eval "for what in copy:tuser move:tuser delete:tuser copy:rootonly.txt; do k=\${what%:*} i=\${what#*:}; ask_as other /api/files/op \"{\\\"op\\\":{\\\"kind\\\":\\\"\$k\\\",\\\"place\\\":\\\"share/media\\\",\\\"items\\\":[\\\"\$i\\\"],\\\"to_place\\\":\\\"own/media/other\\\",\\\"to_path\\\":\\\"\\\"}}\" > /dev/null; job_of other >> $work/kept.txt; done; ! grep -q \" done\" $work/kept.txt && on 'cd /mnt/user/media; ! grep -rq \"for tuser\|for root\" other && test -f tuser/note.txt && test \"\$(stat -c %U:%a tuser)\" = tuser:700' || { cat $work/kept.txt; on 'ls -laR /mnt/user/media/other /mnt/user/media/tuser'; false; }"
+check "what they delete is put back, still theirs" eval "ask_as tuser /api/files/op '{\"op\":{\"kind\":\"delete\",\"place\":\"own/media/tuser\",\"items\":[\"in\"]}}' | grep -q job; job_of tuser | grep '^delete done' && on 'test ! -e /mnt/user/media/tuser/in' && ask_as tuser /api/files/undo \"{\\\"id\\\":\$(grep -o '\"id\":[0-9]*' $work/tuser.jobs | head -1 | cut -d: -f2)}\" | grep -q job && job_of tuser | grep '^undo done' && on 'test \"\$(stat -c %U:%a /mnt/user/media/tuser/in/own.bin)\" = tuser:600' || { cat $work/tuser.jobs; false; }"
+check "another cannot undo it for them" eval "ask_as other /api/files/undo \"{\\\"id\\\":\$(grep -o '\"id\":[0-9]*' $work/tuser.jobs | head -1 | cut -d: -f2)}\" | grep -q 'no such job'"
+check "from their folder to a share, and its name back" eval "ask_as tuser /api/files/op '{\"op\":{\"kind\":\"move\",\"place\":\"own/media/tuser\",\"items\":[\"in/own.bin\"],\"to_place\":\"share/media\",\"to_path\":\"theirs\"}}' | grep -q job; job_of tuser | grep '^move done' && ask_as tuser /api/files/rename '{\"place\":\"share/media\",\"path\":\"theirs/own.bin\",\"name\":\"new.bin\"}' | grep -q renamed && job_of tuser | grep '^rename' && on 'test -f /mnt/user/media/theirs/new.bin' && ask_as tuser /api/files/undo \"{\\\"id\\\":\$(grep -o '\"id\":[0-9]*' $work/tuser.jobs | head -1 | cut -d: -f2)}\" | grep -q job && job_of tuser | grep '^undo done' && on 'test -f /mnt/user/media/theirs/own.bin'"
+check "the server itself is root for files again" eval "web '/api/files/download?place=share%2Fmedia&path=rootonly.txt' -b $work/cookies | grep -qx 'for root'"
+check "a login taken away ends at once" eval "on 'paritas user web other --off > /dev/null' && get_as other /api/files/roots | grep -q 'log in first' && ! who other 'web of other'"
+check "so does that of a user removed" eval "on 'paritas user remove looker > /dev/null && paritas user remove other > /dev/null && ! grep -q looker /etc/paritas/web-users.json' && get_as looker /api/status | grep -q 'log in first'"
+on 'cd /mnt/user/media; rm -rf rootonly.txt theirs other looker tuser/in tuser/note.txt'
 check "and turning it off" on 'paritas user shares --off > /dev/null && ! grep -q "^\[tuser\]" /etc/samba/paritas-shares.conf && test -f /mnt/user/media/tuser/mine.txt'
 # The file browser, through the web server in its sandbox: the server
 # opens the files and hands them over.
@@ -2365,6 +2392,7 @@ check "and it reads the same" on 'cd /mnt/user/media && sha256sum -c --quiet cac
 check "the user is back" on 'id tuser > /dev/null'
 check "and signs in over SMB" smbclient -p $smb_port -U 'tuser%user pass' //127.0.0.1/media -c 'get file.txt /dev/null'
 check "the web password was kept" eval "web /api/login -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{\"password\":\"web test pass\"}' | grep -q csrf"
+check "and the login of a user" who tuser 'web of tuser'
 check "so was the web certificate" on 'test -s /boot/config/state/web-cert.pem'
 check "the host name was kept" on 'test "$(hostname)" = tower'
 check "the time zone was kept" on 'test "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/London'
@@ -2381,7 +2409,7 @@ check "the VLANs are there after the restart, with their address" on 'ip -4 -o a
 check "back to DHCP, with no VLANs" on 'paritas system set --dhcp --vlan none > /dev/null && sleep 8 && paritas system confirm-network > /dev/null && ! ls /boot/config/network | grep -q paritas && ! ip link show '"$iface"'.20 > /dev/null 2>&1'
 check "SSH answers over DHCP" on true
 if [ -n "${HEADSCALE:-}" ]; then
-  check "Tailscale is back after the restart, as the same device" eval "[ \"\$(on 'tailscale ip -4')\" = $ts_ip ] && from_away $ts_ip"
+  check "Tailscale is back after the restart, as the same device" eval "on 'for i in \$(seq 1 30); do [ \"\$(tailscale ip -4 2> /dev/null)\" = $ts_ip ] && exit 0; sleep 1; done; tailscale status; exit 1' && from_away $ts_ip"
   on 'paritas stop > /dev/null'
   check "and does without the array" from_away "$ts_ip"
   on 'paritas start > /dev/null'

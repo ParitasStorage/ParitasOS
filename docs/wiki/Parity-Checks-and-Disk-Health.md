@@ -21,7 +21,17 @@ reports changes nothing.
 **Do not start a check that repairs right away.** With one parity disk it takes what is on the data disks as right, and
 makes parity agree with it. If a file is damaged, parity still has what it takes to repair it, and has not
 afterwards. So look at the files that are named first, and with [file checksums](#file-checksums) repair the damaged
-ones. Only then run a check that repairs.
+ones. Only then run a check that changes something.
+
+There are two that do:
+
+| Choose | When |
+| --- | --- |
+| **Repair it** | A disk gives wrong data. With two parity disks, the wrong one is found and put right. |
+| **Make parity anew** | Parity is out of date, as after a power cut or a crash, and the files are fine. The data stays as it is. |
+
+Take care not to mix them up: *Repair it* can give files that were just written their old contents back, if it is parity
+that is out of date.
 
 The check names the files where it found something. With two parity disks it can tell
 which disk is wrong. With one it cannot: it names the files at that place on every disk,
