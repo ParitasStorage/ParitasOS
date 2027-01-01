@@ -84,38 +84,43 @@ function draw(t) {
   });
   block(0, 292, W, 62, 'share', 'Shares', SHARES);
 
-  // Where files are.
-  const [ax, aw] = [350, 320];
-  block(0, 410, 210, 92, 'once', 'Cache', 'A fast SSD. One copy, or two on a pair that mirror each other');
-  block(ax, 410, aw, 92, 'safe', 'Array: Data Disks', 'Any size, each with a filesystem of its own that any Linux computer can read. One array, or several*');
-  arrow(105, 356, 105, 408);
-  words(117, 386, 'new files first, if you like', { anchor: 'start', color: t.soft });
-  const mid = ax + aw / 2;
-  arrow(mid, 356, mid, 408);
-  words(mid + 12, 386, 'or straight there', { anchor: 'start', color: t.soft });
-  arrow(212, 456, ax - 2, 456);
-  words((210 + ax) / 2, 448, 'mover, daily', { color: t.soft });
-  block(740, 410, 260, 92, 'safe', ...POOLS);
-  arrow(870, 356, 870, 408);
-  words(882, 386, 'or in a pool', { anchor: 'start', color: t.soft });
+  // Where files are: each kind of place in a frame that says what protects it.
+  const frame = (x, w, h, label) => {
+    out.push(`<rect x="${x + 0.5}" y="410.5" width="${w - 1}" height="${h - 1}" rx="10" fill="none" stroke="${t.safe[1]}"/>`);
+    words(x + w / 2, 431, label, { bold: true });
+  };
+  frame(270, 460, 364, 'Protected by parity');
+  frame(760, 240, 136, 'Protected by copies');
+  block(0, 442, 180, 92, 'once', 'Cache', 'A fast SSD. One copy, or two if it is mirrored');
+  block(290, 442, 420, 92, 'safe', 'Array: Data Disks', 'Any size, each with a filesystem of its own that any Linux computer can read. One array, or several*');
+  block(780, 442, 200, 92, 'safe', ...POOLS);
+  arrow(90, 356, 90, 440);
+  words(102, 388, 'new files first, if you like', { anchor: 'start', color: t.soft });
+  arrow(500, 356, 500, 408);
+  words(512, 388, 'or straight there', { anchor: 'start', color: t.soft });
+  arrow(880, 356, 880, 408);
+  words(892, 388, 'or in a pool', { anchor: 'start', color: t.soft });
+  arrow(182, 488, 288, 488);
+  words(225, 480, 'mover, daily', { color: t.soft });
 
-  // Parity.
-  block(0, 550, 210, 76, 'plain', 'Parity Disks', PARITY);
-  block(ax, 550, aw, 76, 'plain', 'Parity Engine', 'Every read and write goes through it. It makes up for a disk that failed');
-  arrow(mid, 504, mid, 548, true);
-  arrow(ax - 2, 588, 212, 588);
-  words((210 + ax) / 2, 580, 'keeps parity right', { color: t.soft });
-  block(740, 550, 260, 76, 'plain', 'Array Upkeep', 'Checks, rebuilds, adding and taking out disks');
-  arrow(738, 588, ax + aw + 2, 588);
+  // Parity, which belongs to the array alone.
+  arrow(500, 536, 500, 568, true);
+  block(290, 570, 420, 64, 'plain', 'Parity Engine', 'Every read and write goes through it. It makes up for a disk that failed');
+  arrow(390, 636, 390, 668);
+  block(290, 670, 200, 90, 'plain', 'Parity Disks', PARITY);
+  arrow(610, 668, 610, 636);
+  block(510, 670, 200, 90, 'plain', 'Array Upkeep', 'Checks, rebuilds, adding and taking out disks');
+  wrap('An array and a pool are two places for files, with disks of their own. A share is in one or the other.', 240, TEXT).forEach((line, n) =>
+    words(760, 576 + n * 18, line, { anchor: 'start', color: t.soft }));
 
   // What runs all of it.
-  words(0, 664, 'What runs all of it', { size: TITLE, bold: true, anchor: 'start' });
-  words(W, 664, MARKS, { anchor: 'end', color: t.soft });
+  words(0, 812, 'What runs all of it', { size: TITLE, bold: true, anchor: 'start' });
+  words(W, 812, MARKS, { anchor: 'end', color: t.soft });
   const each = (W - 60) / 4;
-  RUNS.forEach(([name, text], i) => block(i * (each + 20), 676, each, 84, 'plain', name, text));
+  RUNS.forEach(([name, text], i) => block(i * (each + 20), 824, each, 84, 'plain', name, text));
 
-  const says = 'How Paritas fits together: computers and browsers come in over the network to file sharing, Docker, virtual machines and file tools. All of them work on the shares, whose files lie on the cache, on the data disks of the array, which a parity engine protects, or in pools. Some of it is under development.';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${W + 8} 768" role="img" aria-label="${says}" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  const says = 'How Paritas fits together: computers and browsers come in over the network to file sharing, Docker, virtual machines and file tools. All of them work on the shares, whose files lie on the cache, on the data disks of the array, which a parity engine protects, or in pools, which keep two or three copies. Some of it is under development.';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${W + 8} 916" role="img" aria-label="${says}" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
 <title>How Paritas fits together</title>
 <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${t.line}"/></marker></defs>
 ${out.join('\n')}
