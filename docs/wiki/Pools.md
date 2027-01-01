@@ -22,6 +22,16 @@ A pool is several disks as one, with everything on two of them, or three. It sta
 Under **Shares**, choose **New share…** or **Edit…**, and the pool under *Where it is*. Files that a share has already stay where they are until
 you choose **Move Them Here…** in its row.
 
+## Docker and Virtual Machines in It
+
+Choose the pool under **Docker › Docker Settings** or **VMs › VM Settings**. The share `appdata` belongs to the pool too then, and for
+machines the share `vms`.
+
+What is there already is not moved: Docker begins with no images and containers in the new place, and the old data stays where it was. For machines, the place
+cannot be changed while there are some with disks on it. So choose the pool before you begin, if you can.
+
+If the pool is not there when the array starts, Docker and the machines wait for it, and start by themselves once it is back.
+
 ## When a Disk Fails
 
 You are told, and the pool goes on without it. Then, on its page:
