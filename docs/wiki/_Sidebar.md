@@ -12,6 +12,7 @@
 - [Remove a Disk](Remove-a-Disk.md)
 - [Parity Checks and Disk Health](Parity-Checks-and-Disk-Health.md)
 - [Cache](Cache.md)
+- [Pools](Pools.md)
 
 **Files**
 - [Shares and Users](Shares-and-Users.md)

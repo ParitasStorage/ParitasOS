@@ -24,7 +24,7 @@ You are told when the power goes and comes back, and when the battery is worn ou
 
 ## Turn the server off
 
-Do not switch it off at its button or the plug while it works. Open **Settings › System** and choose **Shut Down…**.
+Do not switch it off at its button or the plug while it works. Choose **Quick Actions** at the top of any page, then **Shut Down…** or **Reboot…**.
 
 Containers and virtual machines are stopped, then the array, which can take some minutes. The page stops answering
 before the server is off: wait until its light is out. **Restart…**, beside it, turns it off and on again.

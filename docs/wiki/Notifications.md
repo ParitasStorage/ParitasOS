@@ -5,6 +5,7 @@ The bell shows what happened. **Settings › Notification Delivery** sends it to
 - **Email**, through your mail provider's server. Many providers want an *app
   password* made for this, not your own.
 - **Push services**: ntfy, Gotify, Pushover, Telegram, Discord, Slack, or a webhook.
+- **Syslog**: a server in your network that collects the logs of all your devices, over UDP or TCP.
 
 Choose **Send a test**. If you never set this up, you learn of a failed disk when the
 second one fails.

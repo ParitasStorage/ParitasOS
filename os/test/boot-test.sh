@@ -1436,6 +1436,65 @@ check "every disk is drawn once, with both arrays" eval "weblogin; drawn && grep
 shutdown
 }
 
+# Pools: disks that come and go while all runs, and a power cut at work.
+part_pools() {
+echo "== pools"
+more=(-device virtio-scsi-pci,id=pool,addr=0x12)
+for d in 1 2 3 4; do
+  truncate -s $((d == 4 ? 3600 : 3000))M $work/pool$d.img
+  more+=(-drive if=none,id=p$d,format=raw,file=$work/pool$d.img -device scsi-hd,id=pool$d,bus=pool.0,scsi-id=$d,drive=p$d,serial=POOL$d)
+done
+boot
+mounted || fail "the array is not served"
+weblogin
+csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+on 'cat > /boot/config/pools.sh' <<'END'
+d() { readlink -f /dev/disk/by-id/*POOL$1; }
+# Nothing is being done, and every disk has everything.
+calm() { for i in $(seq 1 ${1:-120}); do paritas pool > /tmp/pool 2> /dev/null && grep -q "may fail without loss" /tmp/pool && ! grep -qE "^  (copying|spreading|putting|checking|going)|does not have|  gone " /tmp/pool && ! grep -qE '"(jobs|stale|uneven)"' /boot/config/paritas/pools.json && return 0; sleep 1; done; paritas pool; journalctl -b -u paritas -o cat --no-pager | tail -15; return 1; }
+right() { (cd /mnt/user/vms && sha256sum -c --quiet /boot/config/vms.sums); }
+more_files() { for i in 1 2 3; do head -c 60M /dev/urandom > /mnt/user/vms/$1$i; done; sync -f /mnt/pools/Fast; (cd /mnt/user/vms && sha256sum * > /boot/config/vms.sums); sync; }
+told() { for i in $(seq 1 60); do paritas notify list | grep -q "$1" && return 0; sleep 1; done; paritas notify list | head; return 1; }
+number() { paritas pool | sed -nE "s#^  disk ([0-9]+) +$1 .*#\1#p"; }
+whole() { btrfs scrub start -B /mnt/pools/Fast | grep -q "no errors found" && ! btrfs filesystem df /mnt/pools/Fast | grep -v GlobalReserve | grep -q single; }
+END
+check "one is made on the page" eval "webpost /api/pools \"{\\\"pool\\\":\\\"Fast\\\",\\\"act\\\":{\\\"act\\\":\\\"create\\\",\\\"copies\\\":2,\\\"disks\\\":[\\\"\$(on '. /boot/config/pools.sh; d 1')\\\",\\\"\$(on '. /boot/config/pools.sh; d 2')\\\",\\\"\$(on '. /boot/config/pools.sh; d 3')\\\"]}}\" | tee $work/pool.json | grep -q 'pool Fast was made' || { cat $work/pool.json; false; }"
+check "its disks are offered for nothing else" on '. /boot/config/pools.sh; paritas pool | grep -q "1 may fail without loss" && ! paritas disks 2> /dev/null | grep -q "$(d 1) " && ! paritas add $(d 1) --erase 2> /tmp/err && grep -q "of a pool\|not an unassigned" /tmp/err'
+check "a share is in it, on Windows too" on '. /boot/config/pools.sh; paritas share set vms --pool Fast --smb public --snapshots hourly=24 > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/user/vms && break; sleep 1; done; more_files a && test "$(ls /mnt/pools/Fast/vms | wc -l)" = 3 && ! ls -d /mnt/disk*/vms 2> /dev/null'
+check "its first snapshot is there by itself" on 'for i in $(seq 1 60); do ls -d /mnt/snapshots/vms/@GMT* > /dev/null 2>&1 && break; sleep 1; done; s=$(ls -d /mnt/snapshots/vms/@GMT* | head -1); cmp "$s/a1" /mnt/user/vms/a1 && ! echo x 2> /dev/null > "$s/a1" && cmp "$s/a1" /mnt/user/vms/a1 && test "$(stat -c %i "/mnt/pools/Fast/.snapshots/vms/$(basename "$s")")" = 256'
+pool_out() { monitor "device_del pool$1"; }
+pool_in() { monitor "drive_add 0 if=none,id=p$1,format=raw,file=$work/pool$1.img"; monitor "device_add scsi-hd,id=pool$1,bus=pool.0,scsi-id=$1,drive=p$1,serial=POOL$1"; }
+on 'systemd-run -q --unit=writes sh -c "i=0; while sleep 0.05; do i=\$((i+1)); echo \$i >> /mnt/user/vms/../vms/log && sync /mnt/user/vms/log && echo \$i > /tmp/noted; done"'
+pool_out 2
+check "a disk is pulled out: the pool goes on, and it is told" on '. /boot/config/pools.sh; told "A disk of the pool Fast is gone" && paritas pool | grep -q "none may fail now" && a=$(cat /tmp/noted) && sleep 2 && test $(cat /tmp/noted) -gt $a && grep -q "\"stale\"" /boot/config/paritas/pools.json'
+check "files are written without it" on 'systemctl stop writes; test "$(tail -1 /mnt/user/vms/log)" -ge "$(cat /tmp/noted)" && test "$(wc -l < /mnt/user/vms/log)" = "$(tail -1 /mnt/user/vms/log)"; r=$?; rm /mnt/user/vms/log; . /boot/config/pools.sh; more_files b; exit $r'
+pool_in 2
+check "put back, it is filled again while all runs" on '. /boot/config/pools.sh; told "has a disk more that is whole" && calm && right && whole'
+pool_out 3
+check "then another may go, and what is there is right" on '. /boot/config/pools.sh; for i in $(seq 1 60); do paritas pool | grep -q "none may fail now" && break; sleep 1; done; echo 3 > /proc/sys/vm/drop_caches; right'
+check "a larger disk takes its place" on '. /boot/config/pools.sh; n=$(paritas pool | sed -nE "s/^  disk ([0-9]+) +gone .*/\1/p"); paritas pool replace Fast $n $(d 4) > /dev/null && calm && right && test "$(number $(d 4))" = "$n" && whole'
+pool_in 3
+check "the old one, put in again, is not taken for it" on '. /boot/config/pools.sh; for i in $(seq 1 30); do [ -b "$(d 3)" ] && break; sleep 1; done; sleep 8; ! paritas pool | grep -q "$(d 3) " && more_files c && right'
+echo "== the power is cut while the files are spread"
+check "it can be added, and the files are spread over it" on '. /boot/config/pools.sh; head -c 900M /dev/urandom > /mnt/user/vms/big && sync -f /mnt/pools/Fast && (cd /mnt/user/vms && sha256sum * > /boot/config/vms.sums); sync; paritas pool add Fast $(d 3) --erase > /dev/null && for i in $(seq 1 50); do paritas pool | grep "^  spreading" && break; sleep 0.1; done; grep -q "\"spread\"" /boot/config/paritas/pools.json'
+power_cut 0.2 true || true
+check "the pool is there, with every file, and the work goes on" on '. /boot/config/pools.sh; for i in $(seq 1 90); do mountpoint -q /mnt/user/vms && break; sleep 1; done; right && calm 180 && right && whole && test "$(paritas pool | grep -c "^  disk ")" = 4 || { paritas pool; btrfs filesystem df /mnt/pools/Fast; btrfs scrub status /mnt/pools/Fast; journalctl -b -u paritas -o cat --no-pager | grep -i pool; exit 1; }'
+check "a check is done when asked, and said" on '. /boot/config/pools.sh; paritas pool check Fast > /dev/null && for i in $(seq 1 60); do paritas pool | grep -q "checked .*: in order" && break; sleep 1; done; paritas pool | grep "checked .*: in order" && told "The pool Fast is in order"'
+check "a syslog server gets what is told" on 'python3 -c "
+import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((\"127.0.0.1\", 5514)); s.settimeout(30); open(\"/tmp/syslog\", \"wb\").write(s.recv(4096))" & sleep 1; paritas notify syslog --server 127.0.0.1 --port 5514 --facility local3 > /dev/null; paritas notify send --level warning "Hello there" "from the test" > /dev/null; wait; grep -aq "^<156>1 .* paritas - warning - .*Hello there: from the test" /tmp/syslog; r=$?; cat /tmp/syslog; paritas notify syslog --off > /dev/null; exit $r'
+check "the array stops with it, and starts again" on '. /boot/config/pools.sh; paritas stop > /dev/null && ! mountpoint -q /mnt/pools/Fast && paritas start > /dev/null; for i in $(seq 1 60); do mountpoint -q /mnt/user/vms && break; sleep 1; done; right'
+shutdown
+kept=("${more[@]}"); more=()
+boot
+check "without its disks the array is served, and its share takes nothing" on 'for i in $(seq 1 120); do paritas share list 2> /dev/null | grep -q "its pool Fast is not in use" && break; sleep 1; done; for i in $(seq 1 60); do mountpoint -q /mnt/user/media && break; sleep 1; done; ls -la /mnt/user /mnt/pools; paritas share list | grep -q "its pool Fast is not in use" && mountpoint -q /mnt/user/media && ! touch /mnt/user/vms/lost 2> /dev/null && ! ls -d /mnt/disk*/vms /mnt/pools/Fast/vms 2> /dev/null'
+shutdown
+more=("${kept[@]}")
+boot
+check "with them, all is there" on '. /boot/config/pools.sh; for i in $(seq 1 90); do mountpoint -q /mnt/user/vms && break; sleep 1; done; right && calm'
+shutdown
+}
+
 # What is left mounted in a disk, which nobody uses any more, keeps neither the array nor the machine on.
 part_stops() {
 boot
@@ -2458,7 +2517,7 @@ first() { ls -d /mnt/snapshots/papers/@GMT* 2> /dev/null | head -1; }
 last() { ls -d /mnt/snapshots/papers/@GMT* 2> /dev/null | tail -1; }
 END
   cd /mnt/user/papers; find . -type f | sort | xargs sha256sum > /root/papers.sum'
-check "one is taken by itself, with the files of every disk" on '. /tmp/snaps; for i in $(seq 1 60); do [ -n "$(first)" ] && break; sleep 1; done; paritas share snapshots papers; cd "$(first)" && sha256sum -c --quiet /root/papers.sum && ! touch x 2> /dev/null'
+check "one is taken by itself, with the files of every disk" on '. /tmp/snaps; for i in $(seq 1 60); do [ -n "$(first)" ] && break; sleep 1; done; paritas share snapshots papers; cd "$(first)" && sha256sum -c --quiet /root/papers.sum && ! touch x 2> /dev/null && ! echo x 2> /dev/null > note.txt && grep -qx first note.txt'
 check "one is taken by hand, with what changed, folders that changed places too" on '. /tmp/snaps; sleep 2; cd /mnt/user/papers; echo second > note.txt; mv now old; mv next now; rm far/2; paritas share snapshots papers --take "Before the move" | grep -q "Before the move"; test "$(cat "$(first)"/{note.txt,now/version} | xargs)" = "first 1.0" && test "$(cat "$(last)"/{note.txt,now/version} | xargs)" = "second 1.1" && test -s "$(first)/far/2" && ! test -e "$(last)/far/2"'
 previous() { local t; smbclient -p $smb_port -N //127.0.0.1/papers -c 'allinfo note.txt' > $work/smb.out 2>&1; t=$(grep -o '^@GMT-[0-9.-]*' $work/smb.out | tail -1); [ "$(grep -c '^@GMT-' $work/smb.out)" = 2 ] && smbclient -p $smb_port -N //127.0.0.1/papers -c "get $t\\note.txt $work/note.txt" >> $work/smb.out 2>&1 && grep -qx first $work/note.txt || { cat $work/smb.out; false; }; }
 check "Windows finds them as previous versions" previous
@@ -2512,7 +2571,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash newstick stops remotes arrays cuts torn}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash newstick stops remotes arrays pools cuts torn}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then

@@ -291,7 +291,7 @@ In this order, each in a release of its own:
 | Release | What | Entry | Size |
 | --- | --- | --- | --- |
 | 1.2.0 | Several arrays | *Only one array* | L |
-| With it, or after it | Pools with ZFS, as TrueNAS has them, beside the arrays with parity | *Only one array* | L |
+| With it, or after it | Pools beside the arrays with parity: with Btrfs, on `development` since 2027-01-01 (runtime ADR 0009) | *Only one array* | L |
 | 1.3.0 | Getting deleted files back from a disk | *No recovery of deleted or formatted-over files* | L |
 | 1.4.0 | Several people on the web page, with less than all rights: on `development` since 2026-12-31 | *Logins to the web page: what is not there*, *Every file is an administrator's* | L |
 | 1.5.0 | Encrypted array, encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
