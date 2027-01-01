@@ -42,6 +42,16 @@ break.*
 Everything on the web page can also be done with the [`paritas`
 command](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md).
 
+### How It Fits Together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture-light.svg" alt="Computers and browsers come in over the network to file sharing, Docker, virtual machines and file tools. All of them work on the shares. A share's files lie on the cache first, on the data disks of the array, which a parity engine and its parity disks protect, or in a pool. The web page, the command line, notifications, updates and the boot drive run all of it.">
+</picture>
+
+*Green places keep your files when a disk fails. The orange one does only with two disks that mirror each other. **Some of what is shown is
+under development and not in a release yet**: it has a dashed outline, or a \*.*
+
 ## Beta Testers Wanted
 
 Paritas works, and has been tested hard on little hardware. **What it needs now is

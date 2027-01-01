@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 1008 768" role="img" aria-label="How Paritas fits together: computers and browsers come in over the network to file sharing, Docker, virtual machines and file tools. All of them work on the shares, whose files lie on the cache, on the data disks of the array, which a parity engine protects, or in pools. Some of it is under development." font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+<title>How Paritas fits together</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b98a5"/></marker></defs>
+<rect x="0.5" y="0.5" width="316.3333333333333" height="39" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="158.66666666666666" y="25.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Computers, Phones, TVs</text>
+<line x1="158.66666666666666" y1="42" x2="158.66666666666666" y2="70" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="341.8333333333333" y="0.5" width="316.3333333333333" height="39" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="500" y="25.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Web Browser</text>
+<line x1="500" y1="42" x2="500" y2="70" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="683.1666666666666" y="0.5" width="316.3333333333333" height="39" rx="8" fill="#1c232c" stroke="#3d4854" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="841.3333333333333" y="25.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Another Paritas Server</text>
+<line x1="841.3333333333333" y1="42" x2="841.3333333333333" y2="70" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="0.5" y="72.5" width="999" height="55" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="500" y="96.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Network</text>
+<text x="500" y="114.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Ports and VLANs, Tailscale from anywhere, an allowlist of who may reach the server*</text>
+<line x1="92" y1="130" x2="92" y2="158" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="0.5" y="160.5" width="183" height="99" rx="8" fill="#15314e" stroke="#3f7ab3"/>
+<text x="92" y="188.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">File Sharing</text>
+<text x="92" y="206.75" font-size="13" fill="#a9b4c0" text-anchor="middle">SMB and NFS, with</text>
+<text x="92" y="224.75" font-size="13" fill="#a9b4c0" text-anchor="middle">users, Time Machine for</text>
+<text x="92" y="242.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Macs</text>
+<line x1="92" y1="262" x2="92" y2="290" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<line x1="296" y1="130" x2="296" y2="158" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="204.5" y="160.5" width="183" height="99" rx="8" fill="#15314e" stroke="#3f7ab3"/>
+<text x="296" y="197.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Docker</text>
+<text x="296" y="215.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Compose stacks and</text>
+<text x="296" y="233.75" font-size="13" fill="#a9b4c0" text-anchor="middle">ready-made apps</text>
+<line x1="296" y1="262" x2="296" y2="290" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<line x1="500" y1="130" x2="500" y2="158" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="408.5" y="160.5" width="183" height="99" rx="8" fill="#15314e" stroke="#3f7ab3"/>
+<text x="500" y="188.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Virtual Machines</text>
+<text x="500" y="206.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Their screen in the</text>
+<text x="500" y="224.75" font-size="13" fill="#a9b4c0" text-anchor="middle">browser, devices passed</text>
+<text x="500" y="242.75" font-size="13" fill="#a9b4c0" text-anchor="middle">through</text>
+<line x1="500" y1="262" x2="500" y2="290" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<line x1="704" y1="130" x2="704" y2="158" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="612.5" y="160.5" width="183" height="99" rx="8" fill="#15314e" stroke="#3f7ab3"/>
+<text x="704" y="179.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Files</text>
+<text x="704" y="197.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Explorer, transfers,</text>
+<text x="704" y="215.75" font-size="13" fill="#a9b4c0" text-anchor="middle">open* and deleted*</text>
+<text x="704" y="233.75" font-size="13" fill="#a9b4c0" text-anchor="middle">files, other computers’</text>
+<text x="704" y="251.75" font-size="13" fill="#a9b4c0" text-anchor="middle">shares*</text>
+<line x1="704" y1="262" x2="704" y2="290" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<line x1="908" y1="130" x2="908" y2="158" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="816.5" y="160.5" width="183" height="99" rx="8" fill="#15314e" stroke="#3f7ab3" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="908" y="197.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Mirror Backup</text>
+<text x="908" y="215.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Encrypted copies on</text>
+<text x="908" y="233.75" font-size="13" fill="#a9b4c0" text-anchor="middle">another Paritas server</text>
+<line x1="908" y1="262" x2="908" y2="290" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<rect x="0.5" y="292.5" width="999" height="61" rx="8" fill="#57400f" stroke="#d79a1e"/>
+<text x="500" y="319.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Shares</text>
+<text x="500" y="337.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Each is one folder over several disks, and every file lies whole on one of them. Permissions, recycle bin, snapshots*</text>
+<rect x="0.5" y="410.5" width="209" height="91" rx="8" fill="#4d2b17" stroke="#c27643"/>
+<text x="105" y="434.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Cache</text>
+<text x="105" y="452.75" font-size="13" fill="#a9b4c0" text-anchor="middle">A fast SSD. One copy, or</text>
+<text x="105" y="470.75" font-size="13" fill="#a9b4c0" text-anchor="middle">two on a pair that mirror</text>
+<text x="105" y="488.75" font-size="13" fill="#a9b4c0" text-anchor="middle">each other</text>
+<rect x="350.5" y="410.5" width="319" height="91" rx="8" fill="#173b22" stroke="#4a9160"/>
+<text x="510" y="434.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Array: Data Disks</text>
+<text x="510" y="452.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Any size, each with a filesystem of its</text>
+<text x="510" y="470.75" font-size="13" fill="#a9b4c0" text-anchor="middle">own that any Linux computer can read. One</text>
+<text x="510" y="488.75" font-size="13" fill="#a9b4c0" text-anchor="middle">array, or several*</text>
+<line x1="105" y1="356" x2="105" y2="408" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="117" y="386" font-size="13" fill="#a9b4c0" text-anchor="start">new files first, if you like</text>
+<line x1="510" y1="356" x2="510" y2="408" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="522" y="386" font-size="13" fill="#a9b4c0" text-anchor="start">or straight there</text>
+<line x1="212" y1="456" x2="348" y2="456" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="280" y="448" font-size="13" fill="#a9b4c0" text-anchor="middle">mover, daily</text>
+<rect x="740.5" y="410.5" width="259" height="91" rx="8" fill="#173b22" stroke="#4a9160" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="870" y="443.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Pools</text>
+<text x="870" y="461.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Btrfs: everything on two or three</text>
+<text x="870" y="479.75" font-size="13" fill="#a9b4c0" text-anchor="middle">disks, without parity</text>
+<line x1="870" y1="356" x2="870" y2="408" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="882" y="386" font-size="13" fill="#a9b4c0" text-anchor="start">or in a pool</text>
+<rect x="0.5" y="550.5" width="209" height="75" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="105" y="575.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Parity Disks</text>
+<text x="105" y="593.75" font-size="13" fill="#a9b4c0" text-anchor="middle">One or two, or up to six*:</text>
+<text x="105" y="611.75" font-size="13" fill="#a9b4c0" text-anchor="middle">as many disks may fail</text>
+<rect x="350.5" y="550.5" width="319" height="75" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="510" y="575.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Parity Engine</text>
+<text x="510" y="593.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Every read and write goes through it. It</text>
+<text x="510" y="611.75" font-size="13" fill="#a9b4c0" text-anchor="middle">makes up for a disk that failed</text>
+<line x1="510" y1="504" x2="510" y2="548" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)" marker-start="url(#head)"/>
+<line x1="348" y1="588" x2="212" y2="588" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="280" y="580" font-size="13" fill="#a9b4c0" text-anchor="middle">keeps parity right</text>
+<rect x="740.5" y="550.5" width="259" height="75" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="870" y="575.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Array Upkeep</text>
+<text x="870" y="593.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Checks, rebuilds, adding and</text>
+<text x="870" y="611.75" font-size="13" fill="#a9b4c0" text-anchor="middle">taking out disks</text>
+<line x1="738" y1="588" x2="672" y2="588" stroke="#8b98a5" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="0" y="664" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="start">What runs all of it</text>
+<text x="1000" y="664" font-size="13" fill="#a9b4c0" text-anchor="end">Dashed, or marked *: under development, not in a release yet</text>
+<rect x="0.5" y="676.5" width="234" height="83" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="117.5" y="705.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Web Page, Command Line</text>
+<text x="117.5" y="723.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Every part is set up and</text>
+<text x="117.5" y="741.75" font-size="13" fill="#a9b4c0" text-anchor="middle">watched here</text>
+<rect x="255.5" y="676.5" width="234" height="83" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="372.5" y="696.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Watching</text>
+<text x="372.5" y="714.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Disk health, checksums, a UPS.</text>
+<text x="372.5" y="732.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Tells you by email, push or</text>
+<text x="372.5" y="750.75" font-size="13" fill="#a9b4c0" text-anchor="middle">syslog*</text>
+<rect x="510.5" y="676.5" width="234" height="83" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="627.5" y="696.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Updates</text>
+<text x="627.5" y="714.75" font-size="13" fill="#a9b4c0" text-anchor="middle">Signed. They go back by</text>
+<text x="627.5" y="732.75" font-size="13" fill="#a9b4c0" text-anchor="middle">themselves if they do not</text>
+<text x="627.5" y="750.75" font-size="13" fill="#a9b4c0" text-anchor="middle">start</text>
+<rect x="765.5" y="676.5" width="234" height="83" rx="8" fill="#1c232c" stroke="#3d4854"/>
+<text x="882.5" y="705.75" font-size="15.5" font-weight="600" fill="#e6edf3" text-anchor="middle">Boot Drive</text>
+<text x="882.5" y="723.75" font-size="13" fill="#a9b4c0" text-anchor="middle">The system and its settings,</text>
+<text x="882.5" y="741.75" font-size="13" fill="#a9b4c0" text-anchor="middle">backed up to the disks</text>
+</svg>
