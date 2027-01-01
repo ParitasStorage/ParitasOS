@@ -52,6 +52,28 @@ command](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md).
 *Green places keep your files when a disk fails. The orange one does only with two disks that mirror each other. **Some of what is shown is
 under development and not in a release yet**: it has a dashed outline, or a \*.*
 
+### Array or Pool?
+
+An array and a pool are **two separate places for files**. Each has disks of its own, and keeps files safe in its own way. Every share is in one
+or the other, and looks the same on your computers either way.
+
+| | Array | Pool *(under development)* |
+| --- | --- | --- |
+| **How files lie on it** | Each whole on one disk | Each on two disks, or on three |
+| **What keeps them when a disk fails** | Parity disks: the lost files are worked out from the others | The other copy |
+| **Room, with four disks of 4 TB** | 12 TB with one parity disk | 8 TB with two copies |
+| **Speed** | Reads as fast as one disk, writes slower | Usually faster: there is no parity to keep right |
+| **Disks** | Any sizes. Idle ones can spin down | Any sizes. All of them stay on |
+| **Good for** | Films, photos, backups: what is kept | Docker, virtual machines, databases: what is worked on |
+
+- **They do not depend on each other for safety.** Parity does not cover a pool, and if one of the two fails, the files in the other are as they were.
+- **Nothing moves between them by itself.** You can move a whole share from one to the other.
+- **The cache is neither.** It stands in front of the array: new files go there first, and the mover takes them to the array daily. In a pool, files stay.
+- **You do not need a pool.** An array is a complete setup, with or without a cache. A common one is an array of large hard disks, and a pool of two SSDs for
+  apps. For now, a pool needs an array beside it that is started.
+
+More in the guide: [How Parity Works](docs/wiki/How-Parity-Works.md), [Pools](docs/wiki/Pools.md) and [Cache](docs/wiki/Cache.md).
+
 ## Beta Testers Wanted
 
 Paritas works, and has been tested hard on little hardware. **What it needs now is
