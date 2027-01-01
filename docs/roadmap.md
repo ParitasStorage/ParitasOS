@@ -170,8 +170,8 @@ Docker's fault was made on purpose, and the array stopped in 9 seconds.
 ## 0.9.12: The Second Release Key
 
 Released 2026-12-28, as a pre-release. It brings the second release key, and nothing else: should the first be lost, a
-version signed with the second one is taken by every server that has 0.9.12 or later. So everybody needs this one, once, and
-it stays on GitHub.
+version signed with the second one is taken by every server that has 0.9.12 or later. 0.9.13 brings it too, and is signed with the first,
+so it took this one's place on GitHub on 2027-01-01, and stays there: servers older than these two need it.
 
 ## 0.9.13: Two Faults After a Power Cut
 
