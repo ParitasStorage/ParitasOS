@@ -1,0 +1,2 @@
+# Wi-Fi adapters join the network that is set, also one that is plugged in later.
+ACTION=="add|change|move", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", TAG+="systemd", ENV{SYSTEMD_WANTS}+="paritas-wifi@$name.service"

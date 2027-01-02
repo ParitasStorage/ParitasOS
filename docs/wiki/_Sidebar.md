@@ -13,6 +13,8 @@
 - [Parity Checks and Disk Health](Parity-Checks-and-Disk-Health.md)
 - [Cache](Cache.md)
 - [Pools](Pools.md)
+- [Several Arrays](Several-Arrays.md)
+- [Encryption](Encryption.md)
 
 **Files**
 - [Shares and Users](Shares-and-Users.md)

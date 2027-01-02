@@ -1,0 +1,18 @@
+# Wi-Fi on one adapter: started by udev as the adapter appears, if a network is
+# set (Settings › Network, or paritas wifi), and by `paritas serve` when that
+# changes. Apart from the server, so that the system can be reached over Wi-Fi
+# when that has trouble. systemd-networkd gives the address.
+[Unit]
+Description=Wi-Fi on %I
+Documentation=https://github.com/ParitasStorage/ParitasOS/blob/main/docs/os.md
+ConditionPathExists=/etc/paritas/wifi.json
+BindsTo=sys-subsystem-net-devices-%i.device
+# The setting is on the stick, which that puts in its place.
+After=sys-subsystem-net-devices-%i.device paritas-flash.service
+
+[Service]
+# From the setting on the stick, which holds the password.
+ExecStartPre=/usr/local/sbin/paritas wifi write-config
+ExecStart=/usr/sbin/wpa_supplicant -c /run/paritas/wifi.conf -i %I -D nl80211
+Restart=on-failure
+RestartSec=5

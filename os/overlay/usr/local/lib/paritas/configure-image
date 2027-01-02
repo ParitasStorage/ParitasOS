@@ -79,7 +79,7 @@ IPv6 address:  \6
 ISSUE
 
 systemctl enable paritas-flash.service paritas.service paritas-web.service paritas-logs.service paritas-trial-watchdog.service \
-  paritas-setup-code.path paritas-setup-code.service \
+  paritas-setup-code.path paritas-setup-code.service paritas-hotspot.service \
   systemd-networkd.service systemd-resolved.service ssh.service smbd.service \
   avahi-daemon.service > /dev/null
 # Nothing installs or upgrades packages on a running system, and the
@@ -97,5 +97,8 @@ systemctl mask smartmontools.service > /dev/null
 # Docker keeps its data on a data disk, so paritas serve starts it once the
 # array is, and stops it before; at boot its data would go to memory.
 systemctl disable docker.service docker.socket containerd.service > /dev/null 2>&1
+# Wi-Fi is joined by paritas-wifi@.service, one for each adapter, and not by
+# the one that other programs ask over D-Bus.
+systemctl disable wpa_supplicant.service > /dev/null 2>&1 || true
 
 update-initramfs -u -k all

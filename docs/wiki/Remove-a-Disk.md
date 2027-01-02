@@ -22,6 +22,8 @@ Files that are open are tried again later, and listed if they could not be moved
 Docker and virtual machines keep their data on one disk: if it is this one, move
 that first (**Docker › Docker Settings** and **VMs › VM Settings**).
 
+Earlier versions of files, the [snapshots](Snapshots.md), do not move with them. They are lost once the disk is taken out.
+
 ## 2. Take it out
 
 1. On the same page, choose **Take It Out of the Array…**

@@ -1,0 +1,17 @@
+# A server that has no cable, and was not set up yet, opens the Wi-Fi network
+# PARITAS, whose only page asks which Wi-Fi it is to join. Never on a server
+# that has a password. See the runtime's hotspot.rs.
+[Unit]
+Description=Wi-Fi network to set the server up in
+Documentation=https://github.com/ParitasStorage/ParitasOS/blob/main/docs/os.md
+ConditionPathExists=!/etc/paritas/wifi.json
+ConditionPathExists=!/etc/paritas/web-password
+After=paritas-flash.service network.target
+
+[Service]
+ExecStart=/usr/local/sbin/paritas wifi hotspot
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

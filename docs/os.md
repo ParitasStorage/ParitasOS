@@ -14,7 +14,7 @@ disk), readable from any computer:
 | `EFI/BOOT/BOOTX64.EFI`, `grubx64.efi`, `mmx64.efi` | Debian's signed shim and GRUB: boots with UEFI Secure Boot on or off. |
 | `EFI/debian/grub.cfg` | The boot menu (a copy is in `EFI/BOOT/`). |
 | `paritas/vmlinuz`, `initrd.img` | Debian's kernel, and an initramfs with `live-boot`. |
-| `paritas/filesystem.squashfs` | The whole system, compressed and read-only (about 230 MB). |
+| `paritas/filesystem.squashfs` | The whole system, compressed and read-only (about 400 MB). |
 | `paritas/version` | The release. |
 | `paritas/packages/` | The optional packages (see [Packages](#packages)). |
 | `paritas/SHA256SUMS`, `SHA256SUMS.minisig` | Every system file's SHA-256, and the release key's signature over that list (see [Updates](#updates)). |
@@ -59,7 +59,7 @@ at `/boot` (root only), and maps `config/` into the system:
 
 | On the stick | In the system | How |
 | --- | --- | --- |
-| `config/paritas/` | `/etc/paritas` (shares, web password, the logins of others to the web page, notification settings) | bind mount |
+| `config/paritas/` | `/etc/paritas` (shares, arrays, pools, remote shares, web password, the logins of others to the web page, notification settings; `encryption/`, see [Encrypted disks](#encrypted-disks)) | bind mount |
 | `config/state/` | `/var/lib/paritas` (web certificate and key, notifications kept, disks' health history) | bind mount |
 | `config/samba/` | `/var/lib/samba/private` (SMB passwords) | bind mount |
 | `config/users/passwd`, `shadow` | Paritas users' lines in `/etc/passwd`, `/etc/shadow` | added at boot; `paritas user` saves them back |
@@ -177,6 +177,31 @@ The defaults:
   runs.
 - **No package updates** run on the system: updates come as a new release.
 
+## Wi-Fi
+
+`config/paritas/wifi.json` has the network to join, with its password as it is, as WPA3 needs it. udev starts `paritas-wifi@.service` for an adapter as it appears:
+it makes `/run/paritas/wifi.conf` from that (`paritas wifi write-config`) and runs `wpa_supplicant`, apart from `paritas serve`. The address comes from
+systemd-networkd (`85-wifi.network`), with a metric above a cable's, so that a cable is used where there is one. Listening for networks is done with `iw`.
+
+`paritas-hotspot.service` (`paritas wifi hotspot`) runs at the start while there is neither a web password nor a Wi-Fi network. If no wired port has a link for 25
+seconds, it opens the network `PARITAS` with `wpa_supplicant`, gives addresses with systemd-networkd (`84-paritas-hotspot.network`), answers every name with
+10.42.0.1, and leads port 80 there to its page; `iptables` drops the rest. To try the network that was chosen it goes off, and comes back with the result. The
+reasons are in the runtime's `hotspot.rs`.
+
+## Encrypted disks
+
+The image has Debian's `cryptsetup-bin`. Data disks, the cache and pools can be encrypted with LUKS2 (*Storage › Encryption*, `paritas
+encryption`; why and how is in the runtime's [ADR 0010](https://github.com/ParitasStorage/Paritas/blob/main/docs/adr/0010-encryption.md)). Once
+there is an encrypted disk, a start is in two steps: the web interface, SSH, disk health, checks and rebuilds run at once. Shares, Docker and virtual
+machines wait until the passphrase, or the recovery key, is given on the web page or with `paritas unlock`. What is opened is
+`/dev/mapper/paritas-…`. Stopping the array closes it.
+
+On the stick, `config/paritas/encryption/` has a copy of each disk's header (`disk1.luks`, …), and `recovery.luks`, which holds the recovery key,
+encrypted. The passphrase itself is not there, so the server cannot open the disks by itself. The stick is not encrypted.
+
+The backups of the settings on encrypted disks are encrypted with them. So a recovery drive without a backup file finds none of them before the disks are
+unlocked: see [the wiki](wiki/Encryption.md#if-the-usb-drive-fails).
+
 ## Docker
 
 The image has Debian's Docker (`docker.io`, `docker-cli`) and Compose v2
@@ -185,7 +210,7 @@ enabled: Docker keeps its data on a data disk (chosen, or the one with the
 most free space), so `paritas serve` starts it once the array is started
 (writing `/etc/docker/daemon.json` with the disk's `.paritas/docker` as its
 data root) and stops it, with its containers, before stopping the array.
-It can keep its data on the boot stick instead, in `docker.img` at the
+The cache or a pool can have its data, too. It can also be on the boot stick, in `docker.img` at the
 stick's top: an ext4 image (the stick's FAT cannot hold Docker's data),
 mounted on `/run/paritas/docker` while Docker runs, outside the array and
 the settings' backups. It is turned on, and its projects
@@ -204,7 +229,7 @@ TPM of those that have one. As with Docker,
 them down before stopping it; they are made and run from the web page or
 `paritas vm` (see [the CLI guide](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md)).
 Their settings are with the others on the stick, in `config/paritas/vms/`,
-and their disks on a data disk, in its `vms` folder.
+and their disks on a data disk or in a pool, in the `vms` folder there.
 
 Each runs in a transient unit, `paritas-vm-<name>.service`
 (`journalctl -u` has what QEMU said), with a read-only system, only its own
@@ -340,6 +365,11 @@ stick and of memory alike:
   on test hardware (`runtime/tools/hw-tests/workload.py`) use it. The build
   fails if one of these is no longer there to leave out, so the list
   follows Debian's packages.
+- Wi-Fi firmware that nothing can load (`os/firmware-unused.sh`, 97 MB of
+  files): of Intel's, the versions newer than the kernel's driver knows and
+  those older than the best it can load, worked out from the driver in the
+  image; of Qualcomm's and MediaTek's, those of phone and router processors.
+  The build's hardware check runs after that.
 - In the initrd (initramfs-tools' `kms` hook is left out, in `build.sh`):
   the graphics drivers and their firmware, about half of it: the initrd
   only finds the stick and mounts the system image, with the firmware's
@@ -379,7 +409,7 @@ them is written or replayed), restores the newest backup it finds
 restarts the system. So it works with an array disk missing too, when the
 array is held back until someone starts it. If that finds nothing, it looks
 once more when the array has started, and says so in a notification if
-there is no backup. If any
+there is no backup. On [encrypted disks](#encrypted-disks) it cannot look. If any
 setting was made meanwhile, such as the web password, it does nothing.
 
 ### `paritas-usb`
@@ -585,7 +615,8 @@ any order. `minisign -p` reads only the first key of such a file; by hand, use `
    it brings the second key, and note its version in `SECURITY.md`: every server has to pass through this
    release or a later one that is signed with the first key.
 4. Publish a release of the installer.
-5. Never delete that release of Paritas OS.
+5. Keep that release of Paritas OS on GitHub, or a later one that is signed with the first key and brings the second one too. At
+   present that is 0.9.13, in the place of 0.9.12.
 
 #### Taking a key into use
 
@@ -646,7 +677,7 @@ A server older than the release that brought the second key knows only the first
 one: *signed with a key Paritas does not know*. Its files and settings are not touched, and there are three ways on,
 the best one first:
 
-- **In two steps.** Install the release that brought the second key, by its version: **Install…** beside it in
+- **In two steps.** Install a release that brings the second key and is signed with the first (0.9.13), by its version: **Install…** beside it in
   **Settings › Update**, or `paritas system update install VERSION`. Restart, then install the newest. The list
   shows the 30 newest releases; from an older one, download the zip and use **Install from a file**. After a leak, first
   compare the zip with the SHA-256 in the advisory, as this step relies on the leaked key.
@@ -729,8 +760,7 @@ covers.
 
 Known gaps, noted in the list: the USB-C controller of NVIDIA Turing
 cards (Debian's kernel has no `ucsi_ccg`; the port still works as USB).
-Wi-Fi has its driver and firmware, but the system cannot yet be set to
-join a network. To add a device, add its line (`lspci -nn` shows the ID
+To add a device, add its line (`lspci -nn` shows the ID
 and class) and rebuild.
 
 ### UGREEN NASync DXP4800, DXP4800 Plus, DXP6800 Pro, DXP8800 Plus
@@ -792,7 +822,7 @@ On the dev VM (Debian 13), as root:
   confirmed (and one undone by itself) and another SSH key (from the
   shell). Second boot: checks that all of it was kept, that the array and
   the Compose project started by themselves, and that going back to DHCP
-  works. A third start follows a crash. Then thirteen parts go on, each from a copy
+  works. A third start follows a crash. Then fifteen parts go on, each from a copy
   of the disks as they are by then: *missing* starts without a disk, and restores
   a new stick's settings; *updates* has a changed release refused, one uploaded
   on the web page installed and started, a rollback, a release whose system cannot
@@ -806,7 +836,9 @@ On the dev VM (Debian 13), as root:
   container, a program in a disk and something mounted in one, each as the array or the machine is stopped; *newstick* makes another drive a copy of the stick, and starts from it; *remotes* mounts shares of another
   computer, which is this one's own Samba, and has it stop, or swallow every packet, answer on a port of its own, or refuse the password; *arrays* has a second array beside the
   first, each of them alone, and `paritas drives` with every disk once; it is made, renamed, stopped, forgotten and added again
-  while the server runs, its parity is made anew after a power cut or a dead server, and shares are moved between the two, with the server killed, the power cut, and no room left in the middle of it; *cuts* cuts the power
+  while the server runs, its parity is made anew after a power cut or a dead server, and shares are moved between the two, with the server killed, the power cut, and no room left in the middle of it; *pools* has pools beside the array, with disks that are pulled out, and a power cut; *locked* has an
+  encrypted array and pool: nothing of their files can be read on the disks, all waits for the passphrase after a start, also after a power cut, and a server that is
+  killed goes on without it; *cuts* cuts the power
   while settings are written, and while the mover runs; *torn* does so just after an update, a rollback and a new version's first start. They run side by side, as many as fit in the memory that is free,
   as most of the time is spent waiting, or one after another
   (`BOOT_TEST_TOGETHER=yes` or `no` says which). `BOOT_TEST_PARTS="copies disks"` runs some of them only. With

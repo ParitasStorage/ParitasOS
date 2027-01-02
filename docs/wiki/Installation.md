@@ -22,7 +22,8 @@
 - *Disks:* a parity disk and at least one data disk, of any size. You can begin with data disks alone, even just
   one, but until you add a parity disk, a disk that fails takes its files with it. They must be empty, or hold nothing you need. Disks on USB work, but their
   cables and enclosures fail more often than disks do.
-- *Network:* Wi-Fi cannot be used yet.
+- *Network:* a cable. The released versions cannot use Wi-Fi. The next one can: without a cable, it opens a [network of its
+  own](Network.md#a-new-server-without-a-cable) to be set up in.
 - You also need another computer, to make the USB drive and open the web page.
 - Take a PC that is free for this: it can do nothing else while it is your server. It needs a screen and a
   keyboard until it starts from the USB drive, and not after that.

@@ -21,7 +21,7 @@ machine), press **Ctrl+D**, and it goes on as before. A [UPS](UPS-and-Power.md) 
 ## Make one yourself
 
 1. Put the installer's `.iso` file into a share.
-2. Turn virtual machines on in **VMs › VM Settings**, and choose the disk they lie on.
+2. Turn virtual machines on in **VMs › VM Settings**, and choose the disk they lie on, or a [pool](Pools.md).
 3. **VMs › Virtual Machines › Add VM…**: a name, processors, memory, the size of
    its disk, and the `.iso` in its CD drive. The disk takes only the room that is
    used.

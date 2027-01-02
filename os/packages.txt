@@ -43,8 +43,16 @@ firmware-qlogic
 firmware-intel-graphics
 firmware-amd-graphics
 firmware-nvidia-graphics
-# Wi-Fi channels and power allowed per country, read by the kernel.
+# Wi-Fi: the firmware of Intel's, MediaTek's, Qualcomm's and Broadcom's
+# adapters (about 70 MB; Realtek's is above), the channels and power allowed
+# per country, and what listens for networks and joins them (paritas wifi).
+firmware-iwlwifi
+firmware-mediatek
+firmware-atheros
+firmware-brcm80211
 wireless-regdb
+iw
+wpasupplicant
 pciutils
 usbutils
 hdparm
@@ -58,6 +66,8 @@ btrfs-progs
 dosfstools
 # sfdisk: the stick grows to fill itself at its first start (flash).
 fdisk
+# Encrypted disks (LUKS2; runtime ADR 0010).
+cryptsetup-bin
 mergerfs
 smartmontools
 

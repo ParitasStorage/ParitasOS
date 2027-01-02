@@ -14,6 +14,7 @@ macOS and Linux computers open it over the network. On the server it is at
   disk.
 - **Leave free on each disk:** set it a little above your largest file.
 - **May use:** all disks, or only some.
+- **Where it is:** an array or a [pool](Pools.md). It is asked only if there is [more than one place](Several-Arrays.md).
 - **Network:** SMB for Windows, macOS and Linux; NFS mostly for other Linux
   servers.
 
@@ -61,6 +62,22 @@ new password in **Web Login…**: that ends their two-step login too.
 
 You keep logging in with the web password: leave the name empty. *Not let in*, or removing the user, ends their
 login at once.
+
+## Shares of Other Computers
+
+The server can use a share of another NAS, a Windows PC or a Mac as a folder: in the File Explorer, in containers and in virtual machines.
+
+1. Open **Shares › Remote Shares** and choose **New Remote Share…**.
+2. Give a name for it here, the computer, its share, and your user and password there.
+3. Choose whether it is read only. Leave *Connect whenever the server runs* ticked, and it comes back by itself after the other computer was
+   away.
+
+- **Parity does not protect these files**, as they are on the other computer.
+- It is at `/mnt/remotes/<name>`. Give it to a container with `:rslave` at the end, as `/mnt/remotes/films:/films:rslave`. Otherwise the container sees
+  an empty folder if the share is connected later than it starts.
+- Only SMB is spoken, not NFS.
+
+This is new, and has not been tried with a real NAS, Windows or a Mac yet.
 
 ## Time Machine
 

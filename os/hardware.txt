@@ -41,6 +41,16 @@
 8086:1528 020000 ixgbe                                   | Intel X540-AT2 10GbE
 10ec:8125 020000 r8169 r8169:rtl_nic/rtl8125*            | Realtek RTL8125 2.5GbE
 10ec:b852 028000 rtw89_8852be,~rtw89_8852b rtw89_8852b:rtw89/rtw8852b_fw* | Realtek RTL8852BE Wi-Fi 6
+8086:2526 028000 iwlwifi iwlwifi:iwlwifi-9260-th-b0-jf-b0-*| Intel Wireless-AC 9260
+8086:2723 028000 iwlwifi iwlwifi:iwlwifi-cc-a0-*        | Intel Wi-Fi 6 AX200
+8086:2725 028000 iwlwifi iwlwifi:iwlwifi-ty-a0-gf-a0-*  | Intel Wi-Fi 6E AX210
+8086:51f0 028000 iwlwifi iwlwifi:iwlwifi-so-a0-gf-a0-*  | Intel Wi-Fi 6E AX211 (Alder Lake)
+168c:003e 028000 ath10k_pci ath10k_pci:ath10k/QCA6174/hw3.0/firmware-6.bin | Qualcomm QCA6174 Wi-Fi 5
+17cb:1103 028000 ath11k_pci                             | Qualcomm WCN6855 Wi-Fi 6E
+17cb:1107 028000 ath12k                                 | Qualcomm WCN7850 Wi-Fi 7
+14c3:7961 028000 mt7921e mt7921e:mediatek/WIFI_*MT7961* | MediaTek MT7921 Wi-Fi 6
+14c3:0616 028000 mt7921e mt7921e:mediatek/WIFI_*MT7922* | MediaTek MT7922 Wi-Fi 6E (AMD RZ616)
+14c3:7925 028000 mt7925e mt7925e:mediatek/mt7925/*      | MediaTek MT7925 Wi-Fi 7
 
 # --- Graphics
 1002:13c0 030000 amdgpu amdgpu:amdgpu/gc_10_3_6_* amdgpu:amdgpu/psp_13_0_5_* amdgpu:amdgpu/sdma_5_2_6* amdgpu:amdgpu/dcn_3_1_5_* amdgpu:amdgpu/vcn_3_1_2* | AMD Granite Ridge Radeon Graphics (iGPU)

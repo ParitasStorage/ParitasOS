@@ -35,7 +35,7 @@ this:
 2. Open **Storage › Array › Assignment**. In the empty slot at the end (*Disk 4 (empty)*,
    say), choose the new disk. Check its model and serial number.
 3. Tick the box to erase it, if it is not blank, and choose **Add as disk 4**.
-4. On **Storage › Array**, choose **Format…** for the new disk.
+4. On **Storage › Array**, choose **Format…** for the new disk. In an [encrypted](Encryption.md) array it is encrypted like the others.
 
 ![Assignment: the new disk is chosen in the empty slot and added, and is folded in](images/add-disk.webp)
 
@@ -53,7 +53,7 @@ stay where they are.
 
 **Storage › Actions › Add a Second Parity Disk**, or by hand the same way, in the slot *Parity Q (empty)*. It must be at least as large as the
 largest data disk. It is computed in the background; until then, the array
-survives as many failures as before, not more.
+survives as many failures as before, not more. Up to six are possible, by hand.
 
 ## On the command line
 

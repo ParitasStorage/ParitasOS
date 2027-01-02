@@ -170,8 +170,8 @@ Docker's fault was made on purpose, and the array stopped in 9 seconds.
 ## 0.9.12: The Second Release Key
 
 Released 2026-12-28, as a pre-release. It brings the second release key, and nothing else: should the first be lost, a
-version signed with the second one is taken by every server that has 0.9.12 or later. So everybody needs this one, once, and
-it stays on GitHub.
+version signed with the second one is taken by every server that has 0.9.12 or later. 0.9.13 brings it too, and is signed with the first,
+so it took this one's place on GitHub on 2027-01-01, and stays there: servers older than these two need it.
 
 ## 0.9.13: Two Faults After a Power Cut
 
@@ -203,7 +203,7 @@ many people meet, the rest. **Who:** *code* is work for the project itself; *har
 | 5 | The health of a disk whose USB enclosure always says that it sleeps (*Spinning down has not been tried on a real hard disk*, *USB bridges vary*) | It is never read, so nobody is told that the disk fails. Seen with a real drive | S | Code, and that drive |
 | 6 | Someone else reads the parity engine, and what faces the network (*Nobody else has reviewed it*) | Everything rests on it | L | Outsiders |
 | 7 | Weeks of ordinary use on several machines, and no lost file unexplained | It finds what no test thinks of | L | Outsiders |
-| 8 | A second release key (OS: *There is one release key, and no second one to change to*) | If the only one is lost or leaks, no server can be updated safely again. It has to be known to the servers before that | S | The maintainer makes it; code, in the server and the Installer |
+| 8 | A second release key. Done 2026-12-28, with 0.9.12 | If the only one is lost or leaks, no server can be updated safely again. It has to be known to the servers before that | S | The maintainer makes it; code, in the server and the Installer |
 | 9 | Settings it does not know are kept (*Going back a version drops newer settings*) | Whoever goes back from 1.1.0 loses what was set there. Only 1.0.0 itself can prevent that | S | Code |
 | 10 | The Installer as it is downloaded: started on a Mac and on Linux, a drive written on all three systems; whether it is signed (installer: *The released programs were started on Windows only*, *A real drive was written on Windows only*, *The programs are not signed*) | It is the first thing anyone runs | M | Hardware: a Mac and a Linux PC. Signing: the maintainer, as it costs money every year |
 | 11 | The full-system test updates a server from 0.8.0 and 0.9.9, and takes it back | People run those | S | Code |
@@ -275,6 +275,8 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 - Disks spin up one after another, or a few at a time, and wait for each other above a power limit for the whole server.
   Not tried yet with real SATA disks that sleep.
 - A template for ESPHome.
+- Wi-Fi: a network is joined on *Settings › Network* or with `paritas wifi`, and a new server without a cable opens the network `PARITAS` to be set up
+  from a phone. Not tried with a real adapter yet.
 - Only the networks the server is in, private ones and Tailscale reach it, unless more is allowed: the allowlists, on
   *Settings › Remote Access*. Containers are open at first.
 - Shares of other computers are mounted over SMB, to read and write or to read only, and come back by themselves when that computer
@@ -283,6 +285,14 @@ only copy*, as [the guide](wiki/Mirror-Backup.md) does.
 - *Tools › Open Files* lists the files in use, by whom and by what, and an array that cannot stop says which files are in the way.
 - *Storage › Array* draws what each disk is attached to: controllers, SAS shelves one behind the other, and USB hubs. Pointing at
   one shows which disks go away with it.
+- Several arrays, each with parity of its own, made, stopped and started while the others go on (*Storage › Array*, *Arrays*). A share
+  is moved from one to the other with its files.
+- Pools with Btrfs beside the arrays (*Storage › Pools*), also for Docker's data and the disks of virtual machines.
+- Several people log in to the web page, as administrator, as viewer, or as user with the File Explorer alone.
+- *Quick Actions* at the top of every page: an array stopped or started, the server shut down or rebooted.
+- Notifications go to a syslog server too.
+- Encrypted disks in arrays, pools and the cache (*Storage › Encryption*, [the guide](wiki/Encryption.md)), also for an array that
+  has files: one disk after the other is emptied, encrypted and used again. Being built, and not tried on real disks.
 
 ## After That: The Large Ones
 
@@ -290,17 +300,20 @@ In this order, each in a release of its own:
 
 | Release | What | Entry | Size |
 | --- | --- | --- | --- |
-| 1.2.0 | Several arrays | *Only one array* | L |
-| With it, or after it | Pools beside the arrays with parity: with Btrfs, on `development` since 2027-01-01 (runtime ADR 0009) | *Only one array* | L |
-| 1.3.0 | Getting deleted files back from a disk | *No recovery of deleted or formatted-over files* | L |
+| 1.2.0 | Several arrays: on `development` since 2026-12-27 (runtime ADR 0008) | *Several arrays are half built* | L |
+| With it, or after it | Pools beside the arrays with parity: with Btrfs, on `development` since 2027-01-01 (runtime ADR 0009) | *What pools cannot do yet* | L |
+| 1.3.0 | Getting deleted files back from a disk: with XFS on `development` since 2026-12-30 | *Deleted files come back from XFS only*, *No recovery of deleted or formatted-over files* | L |
 | 1.4.0 | Several people on the web page, with less than all rights: on `development` since 2026-12-31 | *Logins to the web page: what is not there*, *Every file is an administrator's* | L |
-| 1.5.0 | Encrypted array, encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
+| 1.5.0 | Encrypted array, cache and pools: being built on `development` since 2027-01-01 (runtime ADR 0010); encrypted shares | *No encrypted array*, *No encrypted shares* | L, a new format |
+| With it, or after it | Unlocking by itself with the board's TPM, for a server that is to start alone after a power cut; safe only with Secure Boot and a signed image, which come first | *No encrypted array*; runtime ADR 0010 | M |
+| After it | A pool as the cache; files moved by age or when it is full, for each share | *A pool cannot be the cache, and there are no tiers* | M |
+| After that | Disks over the network: volumes for other computers over NVMe-oF (TCP) and iSCSI, then using such disks here; RDMA and Fibre Channel with hardware to test | *No disks over the network: NVMe-oF, iSCSI* | L |
 
 If Mirror Backup gets a release of its own after all, it is 1.2.0, and each of these comes one later. With several web users go
 two small things: Tailscale's own certificate for the server's name there (*Remote access is Tailscale only*), and groups of users
 (*SMB permissions are share-wide*).
 
-Encryption is the last of them: a mistake in it loses files as surely as a failed disk, so it
+Encryption comes after the four above it: a mistake in it loses files as surely as a failed disk, so it
 is built on repairs, snapshots and backups that are there already.
 
 ## Between Them: Small Things That Add Up
@@ -320,7 +333,7 @@ order:
 
 ## Later
 
-In order: speed, once measured; Wi-Fi; *No backup of removable media*; *Points of failure are
+In order: speed, once measured; *No backup of removable media*; *Points of failure are
 not shown*; *No SNMP monitoring*; UGREEN's lights and fans; ARM; scale-out.
 
 ## What Only People Can Give

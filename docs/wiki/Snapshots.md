@@ -44,6 +44,7 @@ it.
   power cut. Stop the app first, or keep the exports that it makes itself.
 - **Leave them off for the disks of virtual machines and for unfinished downloads.** Every version
   of them takes room.
+- **They are lost when an array that has files is [encrypted](Encryption.md#an-array-that-has-files).**
 - **The disks need XFS or Btrfs.** Paritas formats disks with XFS, unless you choose otherwise. A
   disk with ext4 cannot have snapshots.
 - They stay when a disk is replaced. When one is [emptied and taken out](Remove-a-Disk.md), they

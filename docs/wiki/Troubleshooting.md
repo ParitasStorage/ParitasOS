@@ -26,6 +26,11 @@
 | More disks missing than parity covers | Find what they share: a cable, a hub, the power supply. See [Replace a Failing Disk](Replace-a-Failing-Disk.md). |
 | Out of date | A disk was away while others were written. Read before you choose **Accept as it is…** |
 
+## The shares are gone after a start
+
+If you have [encrypted disks](Encryption.md#unlock-the-server), the server waits for its passphrase. Type it on **Storage ›
+Encryption**. Docker and the virtual machines wait for it, too.
+
 ## The disks on a SAS card are not found
 
 **Tools › Hardware › SAS Cards** shows the card and its disks. It should have *IT* firmware: with
@@ -90,11 +95,16 @@ own](First-Setup.md#a-certificate-of-your-own).
 Deleted in the **File Explorer** less than 10 minutes ago: **Undo**, under *Transfers*. Deleted over
 the network: if the share has a recycle bin, open it from the **Shares** page, choose the file and
 **Put Back**. If the share has [snapshots](Snapshots.md), one from before has the file, also an older
-version of one that was overwritten. Otherwise, from a backup. If there is none, stop writing to that disk at once, and read
-about PhotoRec in [Packages](Packages.md).
+version of one that was overwritten. Otherwise, from a backup.
 
-Not there either? A deleted file stays on its disk until something else is written there. Stop writing to the share at once, and open
-*Tools › Deleted Files*. It works for disks with XFS, the usual filesystem.
+**There is none?** A deleted file stays on its disk until something else is written there. Stop writing to the share at once:
+
+1. Open **Tools › Deleted Files**, choose the disk the file was on, and **Look for Deleted Files**. It works for data disks with XFS, the
+   usual filesystem. For a folder that was deleted whole, tick *Look through all free room, too*.
+2. Choose the files, and a share whose files go to another disk. **Bring Back** puts them into its folder `Recovered Files`.
+3. Open what you got back. A file that looks whole can have been written over all the same.
+
+For a disk with another filesystem, read about PhotoRec in [Packages](Packages.md).
 
 ## Ask for help
 

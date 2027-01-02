@@ -7,7 +7,7 @@ lies. It runs while the array is started.
 **The cache is the fastest place**, if you have one: starting and updating apps writes a lot, and on an
 array disk parity is written with it. But a cache on one disk protects nothing: make it of two
 that mirror each other, or have the apps' folders copied elsewhere on a schedule ([Files and File
-Transfer](Files-and-File-Transfer.md)).
+Transfer](Files-and-File-Transfer.md)). A [pool](Pools.md#docker-and-virtual-machines-in-it) is a good place as well: it is fast, and any one of its disks may fail.
 
 ## Install an app
 

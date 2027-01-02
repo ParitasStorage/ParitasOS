@@ -1,0 +1,23 @@
+# The Wi-Fi network PARITAS, while a server without a cable is set up
+# (paritas-hotspot.service): it gives addresses, and says that it knows every name.
+[Match]
+Type=wlan
+WLANInterfaceType=ap
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+Address=10.42.0.1/24
+DHCPServer=yes
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+MulticastDNS=no
+
+[DHCPServer]
+PoolOffset=10
+PoolSize=100
+EmitDNS=yes
+DNS=10.42.0.1
+EmitRouter=yes
+DefaultLeaseTimeSec=120

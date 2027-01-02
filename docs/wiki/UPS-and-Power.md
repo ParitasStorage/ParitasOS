@@ -27,12 +27,14 @@ You are told when the power goes and comes back, and when the battery is worn ou
 Do not switch it off at its button or the plug while it works. Choose **Quick Actions** at the top of any page, then **Shut Down…** or **Reboot…**.
 
 Containers and virtual machines are stopped, then the array, which can take some minutes. The page stops answering
-before the server is off: wait until its light is out. **Restart…**, beside it, turns it off and on again.
+before the server is off: wait until its light is out. **Reboot…** turns it off and on again. Both are on **Settings › System**, too.
 
 ## Turning on again
 
 Set the BIOS to start when the power comes back (often *Restore on AC Power Loss*). If
 the power is back before the UPS is empty, the server stays off: press its button.
+
+A server with [encrypted disks](Encryption.md) then waits for its passphrase: no share, container or virtual machine runs before that.
 
 ## Without a UPS
 

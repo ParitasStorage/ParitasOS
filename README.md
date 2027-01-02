@@ -32,12 +32,15 @@ break.*
 
 | | |
 | --- | --- |
-| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two, up to six. Begin with one disk, unprotected, and add parity later. Add a disk while the shares are in use, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. |
-| **Looking after files** | Snapshots of shares, also as *Previous Versions* in Windows. Scheduled parity checks that name the files at a mismatch, checksums that find silent damage and repair from parity, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
-| **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. |
+| **Storage** | Mix disks of any size. One parity disk covers one failed disk, two cover two, up to six\*. Begin with one disk, unprotected, and add parity later\*. Add a disk, while the shares are in use\*, replace one, take one out, or move to larger ones, led step by step; the rest stays protected and in use. Several arrays\*, and pools\* that keep everything on two or three disks. |
+| **Looking after files** | Snapshots of shares\*, also as *Previous Versions* in Windows. Deleted files brought back from a disk with XFS\*. Scheduled parity checks that name the files at a mismatch, checksums that find silent damage, and repair from parity\*, disk health (SMART) with self-tests, and a clean shutdown when a UPS runs low. |
+| **Keeping files secret** | Encrypted disks\* (LUKS2): a disk that is sent in, sold or stolen cannot be read without your passphrase. For a whole array, also one that has files, for the cache and for pools. |
+| **Sharing** | Shares that span disks, over SMB (Windows, macOS) and NFS, for everyone or for some. Time Machine for Macs. An SSD as a cache in front of them, or two that mirror each other. Shares of other computers, used here as folders\*. |
 | **Apps** | Docker, with Compose stacks, 31 ready-made ones to choose from, and registries of your own. Virtual machines (KVM), one with Home Assistant ready made, with their screen in the browser, and USB and PCI devices passed through. |
-| **Access** | A web page for all of it, on a phone too. Only your own networks reach the server, unless you allow more, and you from anywhere with Tailscale. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Notifications by email and push. |
+| **Access** | A web page for all of it, on a phone too. Only your own networks reach the server, unless you allow more\*, and you from anywhere with Tailscale. Other people log in with their own name, to see or do less than you\*. Two-step login, and a certificate from Let's Encrypt. File transfers from and to other computers over SFTP, SCP, FTP and SMB, also on a schedule, for a second copy. Encrypted copies on another Paritas server (*Mirror Backup*\*). Notifications by email, push and syslog\*. |
 | **The system** | A small Debian that runs from memory, so the USB drive rests. Signed updates that go back by themselves if they do not start. Settings backed up to the disks. |
+
+\* Under development, and not in a release yet.
 
 Nearly everything on the web page can also be done with the [`paritas`
 command](https://github.com/ParitasStorage/Paritas/blob/main/docs/cli.md).
@@ -109,7 +112,7 @@ A security problem is reported [privately](SECURITY.md) instead.
 
 Every change passes all of this before it is kept:
 
-- **Over 590 checks on a started system.** The image that is released starts in a virtual
+- **Over 690 checks on a started system.** The image that is released starts in a virtual
   machine with USB disks, more than ten times over, and is used through its web page, command
   line and network: arrays made, disks pulled and replaced, crashes, settings restored to a new
   USB drive, updates that fail and go back, containers, virtual machines, file transfers.
@@ -146,7 +149,7 @@ project has reviewed the parity engine. Both are what the beta is for.
 | **Disks** | 2: one for parity, one for files. (1 is enough to begin, without protection) | 3 or more on SATA, SAS or NVMe, and an SSD as a cache |
 | **Network** | Wired | Wired, 1 Gbit/s or faster |
 
-The disks and the boot drive are erased. Not supported: ARM, Wi-Fi, and PCs without UEFI.
+The disks and the boot drive are erased. Not supported: ARM, and PCs without UEFI. Wi-Fi is under development.
 [More about each, and how it was measured](docs/wiki/Installation.md#what-you-need).
 
 ### Install It
@@ -199,7 +202,8 @@ NAS boxes. Not on ARM, such as a Raspberry Pi. [More on hardware](docs/os.md#har
 network with *File Transfer*, or from a single disk with XFS, Btrfs, ext4 or NTFS connected to the
 server.
 
-**Does it encrypt my disks?** Not yet. It is on the [roadmap](docs/roadmap.md).
+**Does it encrypt my disks?** No released version does. It is [under development](docs/wiki/Encryption.md): arrays, also ones that have
+files, the cache and pools, with a passphrase that you type in after each start. It has not been tried on real disks yet.
 
 **Does it send anything home?** No. It asks GitHub for new versions, if you let it, and says nothing
 of your server. It talks to others only for what you set up, such as Docker images, notifications or
@@ -257,9 +261,9 @@ Paritas is a beta: whatever you store on it, keep a copy elsewhere. The rest mak
   in files nobody opens, while parity can still mend them. A scheduled check
   only reports. If it finds that parity disagrees with the data, look for the
   cause first (memory, a cable, a disk) and repair parity after that.
-- **Turn on snapshots** for what people work in (*Shares › Edit…*). They bring back what was deleted,
+- **Turn on snapshots**\* for what people work in (*Shares › Edit…*). They bring back what was deleted,
   overwritten or encrypted by ransomware, which parity does not. They are on the same disks, so they are
-  no backup.
+  no backup. (\* Not in a release yet.)
 - **Remember what waits on the cache.** Parity does not protect it: on one disk, new
   files have no second copy until the mover has run, and shares kept on the
   cache never do. Give it two disks that mirror each other, or do not use it
@@ -298,10 +302,10 @@ newest version is 0.9.13, of 2026-12-30. Next is 1.0.0: nothing new in it, but w
   read them, with their versions, and got back from there. It is built, not yet tried between two homes. Copying to another computer on a schedule is there (*File
   Transfer*), as is a private network between two homes (*Remote Access*); Mirror
   Backup adds the pairing, the encryption and the versions.
-- **Several arrays** in one server, such as one of SSDs beside one of hard disks.
-- **Getting deleted files back** from a disk, where neither the recycle bin nor a snapshot has them.
-- **Several people on the web page**, with less than all rights.
-- **Encrypted array**: disks that give nothing away when sent back or stolen.
+- **[Several arrays](docs/wiki/Several-Arrays.md)** in one server, such as one of SSDs beside one of hard disks, and **[pools](docs/wiki/Pools.md)** beside them. Both are built.
+- **Getting deleted files back** from a disk, where neither the recycle bin nor a snapshot has them. It is built for disks with XFS.
+- **Several people on the web page**, with less than all rights. It is built.
+- **[Encrypted disks](docs/wiki/Encryption.md)**: disks that give nothing away when sent back or stolen. Being built, and not yet tried on real disks.
 - **Encrypted shares**: single shares with a passphrase of their own, locked
   until someone unlocks them.
 

@@ -24,7 +24,7 @@ checks that the Paritas project signed it, puts it on the USB drive, and asks fo
 - **If the new version does not start, the server goes back** to the one before by
   itself, and tells you. You can also go back by hand: **Start the previous version
   instead**.
-- Containers and virtual machines are stopped for the restart.
+- Containers and virtual machines are stopped for the restart. A server with [encrypted disks](Encryption.md) waits for its passphrase after it.
 - The download is held in memory until it is on the drive, more than half a gigabyte. If the server has little memory, stop
   large apps and virtual machines first.
 

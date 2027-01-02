@@ -17,10 +17,8 @@ change to a format, a name or a default has to take along the servers that run i
 
 What is worked on in which order is in [the roadmap](roadmap.md). Of this list, **for 1.0.0**:
 
-1. *There is one release key, and no second one to change to*: the servers have to know the second before the
-   first is lost.
-2. What the beta's testers find in the image, the boot drive or a release.
-3. *The build is not reproducible*, with *The release workflow's builds are not reproducible*, so that
+1. What the beta's testers find in the image, the boot drive or a release.
+2. *The build is not reproducible*, with *The release workflow's builds are not reproducible*, so that
    others can check a release.
 
 ## OS image and USB stick
@@ -68,11 +66,16 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
     update.
   - Programs using a library a removed package had go on with the old one
     until they end.
-- **Wi-Fi cannot be used.** The image has Wi-Fi drivers and firmware
-  (Realtek RTL8852BE and others) and the regulatory database, but nothing
-  to join a network: no wpa_supplicant or iwd, no country setting, and no
-  page for it. A Wi-Fi panel on Settings › Network would make boards
-  without a wired link usable.
+- **Wi-Fi is a first version** (2027-01-01: `paritas wifi`, *Settings › Network*). Tried with radios that the kernel makes up, not with a real adapter yet.
+  Left: One network only, and no fixed address of its own on it. No networks with a login of one's own (WPA2-Enterprise) and no WEP. Virtual
+  machines cannot have addresses of their own over it, as an access point takes one for each device; those on the private network work. The
+  firmware of the four makers adds about 90 MB to the image, after what nothing can load is left out (`os/firmware-unused.sh`).
+- **A release uploaded on the web page is held in memory** until it is on the stick, and has to fit with 64 MiB to spare: a server with 3 GB has about 720 MiB free
+  for the 644 MiB of today's. When it does not fit, it is refused before it is sent. It could go to the stick at once instead, where there is room for it.
+- **The network PARITAS is a first version** (2027-01-01: a new server without a cable opens it to be set up, `hotspot.rs`). Tried with radios that the kernel
+  makes up, not with a real adapter and phone yet. Left: it is open, as nobody could be told a password: who sets up a `PARITAS` of their own nearby could ask for
+  the home's password in its place. It is there for a server that was never set up only: one that was, and has lost its cable or its Wi-Fi, needs a screen
+  and a keyboard. An adapter that cannot be a network (some USB ones) leaves the cable, or a screen.
 - **USB-C controllers on NVIDIA cards are not managed.** Debian's kernel
   builds neither `i2c_nvidia_gpu` nor `ucsi_ccg`, and its signed kernel
   loads only Debian's modules, so the USB-C port of a GTX 16xx/RTX 20xx
@@ -126,11 +129,6 @@ What is worked on in which order is in [the roadmap](roadmap.md). Of this list, 
   previous), whether they are used or not. Making them add-ons, as the
   optional packages are, would spare small boards and sticks. Their
   versions are Debian's, and change only with an OS update.
-- **There is one release key, and the second one is not made yet.** Since 2026-12-25 the key is kept offline, as a backup
-  with a passphrase that was tried by signing, and by the release workflow. Should both be lost, no update
-  can be signed again. All is ready for a second one (`docs/os.md`, *The release keys*; tried
-  with throwaway keys on 2026-12-25): the maintainer has to make it, and a release signed with the first
-  has to bring it to the servers. Every release before that one makes the way longer for those who skip it.
 - **The updater reads only minisign's oldest kind of signature** (seen 2026-12-25), made with an Ed25519 key and `-l`.
   minisign means to stop supporting it one day, and since its version 2 makes keys of another kind
   unless told `-E`. The release workflow has version 0.11 from Ubuntu 24.04. The updater should learn the

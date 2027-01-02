@@ -22,10 +22,11 @@ drive, give it disks of any size, and manage everything from a web page.
 | --- | --- |
 | Server | The PC that runs Paritas. It does nothing else, and stays on. |
 | Web page | Where you manage it, from the browser of any other computer in your home. |
-| Array | The server's disks, working together. |
+| Array | Disks of the server, working together. Most servers have one. |
 | Data disk | A disk of the array that your files are on. |
 | Parity disk | A disk of the array that makes up for one that fails. You see no files on it. |
 | Share | A folder on the server that your other computers open over the network. |
+| Pool | Disks beside the array, with everything on two or three of them. You do not need one. |
 
 ## Start here
 
@@ -43,8 +44,12 @@ drive, give it disks of any size, and manage everything from a web page.
 | swap a small disk for a larger one | [Move to Larger Disks](Move-to-Larger-Disks.md) |
 | take a disk out for good | [Remove a Disk](Remove-a-Disk.md) |
 | check that all is well | [Parity Checks and Disk Health](Parity-Checks-and-Disk-Health.md) |
+| make virtual machines and apps faster | [Pools](Pools.md), [Cache](Cache.md) |
+| keep some disks apart, with parity of their own | [Several Arrays](Several-Arrays.md) |
+| keep a lost or stolen disk from being read | [Encryption](Encryption.md) |
 | share a folder with my family | [Shares and Users](Shares-and-Users.md) |
-| get back what was deleted or overwritten | [Snapshots](Snapshots.md) |
+| get back what was deleted or overwritten | [Snapshots](Snapshots.md), [A File Is Gone](Troubleshooting.md#a-file-is-gone) |
+| use the shares of another computer here | [Shares of Other Computers](Shares-and-Users.md#shares-of-other-computers) |
 | keep a copy at a friend's, or in another place | [Mirror Backup](Mirror-Backup.md) |
 | copy files from my old NAS | [Files and File Transfer](Files-and-File-Transfer.md) |
 | reach my files from away | [Remote Access](Remote-Access.md) |

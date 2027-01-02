@@ -45,13 +45,14 @@ a file *without a word*. Only looking finds that.
 On **Storage › Settings**, under *File Checksums*, choose **Every 90 days**, or
 **Compare Now**. The first time takes a checksum of every file. Each time after, every
 file is read and compared. It takes hours, gives way to everything else, and wakes the
-disks, so once in a season is enough.
+disks, so once in a season is enough. [Pools](Pools.md#checks) are left out, as they have checks of their own.
 
 **If a file is damaged**, you are told its name:
 
 1. Choose **Repair from Parity** beside it. Its old contents are made anew from parity and the other disks,
    and written only if the checksum says that they are right.
-2. If that does not work, put it back from your backup. The page says why.
+2. If that does not work, put it back from your backup. The page says why. On an [encrypted](Encryption.md) disk, the
+   server needs the passphrase for it.
 3. Look for the cause: the disk's page, its cable, and the memory (memtest86+ from a USB
    drive, overnight).
 4. If you open the file and it is right after all, choose **It Is Right**.
@@ -81,3 +82,10 @@ failing places before a rebuild needs them.
 Disks nobody uses can stop, to save power and noise: **Storage › Settings**. Half
 an hour is a fair start. Each start wears a disk a little, so do not choose a very
 short time.
+
+## Spin Up
+
+A disk takes about three times its usual power while it starts. With many disks and a small power supply, let them start one after
+another, or a few at a time, or keep to a power limit for the whole server: **Storage › Settings**, *Spin Up*. Files on the last disks then open
+later. It does not count for the moment the server is turned on, as Paritas does not run yet then. This has not been tried yet with real
+SATA disks that sleep.

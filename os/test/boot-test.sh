@@ -34,6 +34,8 @@
 # coordination server for Tailscale), the server also joins a Tailscale
 # network of the test's own, whose other device reaches it.
 #
+# With HOSTAPD=/path/to/hostapd (the program in Debian's package `hostapd`), Wi-Fi
+# is tried with an access point, on radios that the kernel makes up.
 # With PEBBLE=/path/to/pebble (Debian's package `pebble`, a certificate
 # authority for tests), the web page's certificate is gotten from it.
 #
@@ -1500,6 +1502,116 @@ check "with them, all is there, and Docker and the machine run" on '. /boot/conf
 shutdown
 }
 
+# A server with encrypted disks waits for its passphrase.
+part_locked() {
+echo "== encrypted disks"
+more=(-device virtio-scsi-pci,id=locked,addr=0x12)
+for d in 1 2 3 4; do
+  truncate -s $((d < 3 ? 1000 : 3000))M $work/locked$d.img
+  more+=(-drive if=none,id=l$d,format=raw,file=$work/locked$d.img -device scsi-hd,id=locked$d,bus=locked.0,scsi-id=$d,drive=l$d,serial=LOCKED$d)
+done
+boot
+mounted || fail "the array is not served"
+weblogin; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+on 'cat > /boot/config/locked.sh' <<'END'
+d() { readlink -f /dev/disk/by-id/*LOCKED$1; }
+open() { find /dev/mapper -name "paritas-*" | wc -l; }
+right() { (cd /mnt/user && sha256sum -c --quiet /boot/config/locked.sums) && test "$(cat /mnt/user/media/file.txt)" = kept; }
+back() { for i in $(seq 1 ${1:-90}); do mountpoint -q /mnt/user/media && mountpoint -q /mnt/user/secret && mountpoint -q /mnt/user/vms && return 0; sleep 1; done; paritas encryption; paritas share list; journalctl -b -u paritas --no-pager -o cat | tail -20; return 1; }
+beats() { for i in $(seq 1 90); do docker inspect -f "{{.State.Running}}" pooled 2> /dev/null | grep -q true && return 0; sleep 1; done; docker ps -a; paritas docker show; return 1; }
+waits() { for i in $(seq 1 60); do paritas encryption 2> /dev/null | grep -q "waits for its passphrase" && return 0; sleep 1; done; paritas encryption; paritas status; return 1; }
+END
+says() { webpost /api/encryption "$1" > $work/said.json; cat $work/said.json; echo; grep -q "$2" $work/said.json; }
+chosen() {
+  says '{"act":{"prepare":{"passphrase":"correct horse battery staple"}}}' recovery_key || return 1
+  key=$(sed -n 's/.*"recovery_key":"\([0-9A-Z-]*\)".*/\1/p' $work/said.json)
+  says "{\"act\":{\"set_up\":{\"recovery\":\"$key\"}}}" "has a passphrase now"
+}
+check "a passphrase is chosen on the page" chosen
+check "a second array is made, and its disk encrypted" on '. /boot/config/locked.sh; paritas create --parity $(d 1) --data $(d 2) | tee /tmp/made; grep -q "Array 2 is started" /tmp/made && ! paritas format disk4 --encrypt --yes 2> /tmp/err && grep "the cache is not encrypted" /tmp/err && for c in $(paritas share list | sed -nE "s/^([a-z]+) .*/\1/p"); do paritas share set $c --cache no > /dev/null 2>&1; done; paritas cache mover start > /dev/null; sleep 5; paritas cache remove --force > /dev/null && paritas format disk4 --encrypt --yes | tee /tmp/made && grep -q "xfs, encrypted" /tmp/made && paritas share set secret --array "Array 2" > /dev/null; for i in $(seq 1 30); do mountpoint -q /mnt/user/secret && exit 0; sleep 1; done; paritas share list; exit 1'
+check "an encrypted pool, with Docker on it" on '. /boot/config/locked.sh; paritas pool create Fast $(d 3) $(d 4) --encrypt > /dev/null && paritas share set vms --pool Fast > /dev/null && for i in $(seq 1 60); do docker inspect sleeper-sleeper-1 > /dev/null 2>&1 && break; sleep 1; done; name=$(docker inspect -f "{{.Config.Image}}" sleeper-sleeper-1); docker save "$name" > /root/image.tar; paritas docker enable --on pool:Fast | grep -q started && docker load < /root/image.tar > /dev/null && docker run -d --restart unless-stopped --name pooled -v /mnt/user/vms:/m --entrypoint /usr/bin/bash "$name" -c "while :; do sleep 1; done" > /dev/null; rm /root/image.tar; test "$(open)" = 3 && beats && cd /mnt/user && for i in 1 2 3; do head -c 20M /dev/urandom > secret/a$i; head -c 20M /dev/urandom > vms/a$i; done; echo "plain words in a file" | tee secret/words > vms/words; sync; sha256sum secret/* vms/* > /boot/config/locked.sums; sync'
+was=$(unclean)
+shutdown
+check "nothing of it can be read on the disks" eval 'for d in 1 2 3 4; do if LC_ALL=C grep -qaF "plain words in a file" $work/locked$d.img; then echo "disk $d"; false; break; fi; done'
+boot
+served || fail "the server does not answer while it is locked"
+check "after a start the server waits, and nothing runs" on '. /boot/config/locked.sh; waits && sleep 5 && test "$(open)" = 0 && ! mountpoint -q /mnt/disk1 && ! mountpoint -q /mnt/user/media && ! systemctl is-active -q docker.service && paritas notify list | grep -q "waits for its passphrase" && ! paritas disks 2> /dev/null | grep -q "$(d 3) "'
+check "the page can be logged in to, and a wrong passphrase is refused" eval 'weblogin; csrf=$(sed -n "s/.*\"csrf\":\"\([^\"]*\)\".*/\1/p" $work/login.json); says "{\"act\":{\"unlock\":{\"secret\":\"not the one it is\"}}}" neither'
+check "with the right one everything comes up" eval 'says "{\"act\":{\"unlock\":{\"secret\":\"correct horse battery staple\"}}}" unlocked && on ". /boot/config/locked.sh; back && right && beats && test \$(open) = 3"'
+check "the array was stopped cleanly before" eval 'now=$(unclean); echo "$was before, $now after"; [ "$now" = "$was" ]'
+check "the array stops, which locks the disks, and starts again" on '. /boot/config/locked.sh; paritas stop > /dev/null && test "$(open)" = 0 && paritas start > /dev/null; waits && echo "correct horse battery staple" | paritas unlock --stdin && back && right && beats'
+echo "== the power is cut with encrypted disks"
+power_cut 2 'for i in $(seq 1 50); do head -c 5M /dev/urandom > /mnt/user/secret/w$i; head -c 5M /dev/urandom > /mnt/user/vms/w$i; done' || true
+check "the server waits after it, and its files are right" eval "on '. /boot/config/locked.sh; waits' && on '. /boot/config/locked.sh; echo \"$key\" | paritas unlock --stdin && back && right && beats'"
+check "the server is killed: everything goes on without the passphrase" on '. /boot/config/locked.sh; kill -9 $(systemctl show -P MainPID paritas); systemctl reset-failed paritas; sleep 5; for i in $(seq 1 60); do timeout 5 paritas encryption > /tmp/enc 2> /dev/null && break; sleep 1; done; cat /tmp/enc; ! grep -q waits /tmp/enc && back && right && beats && test "$(open)" = 3'
+was=$(unclean)
+shutdown
+boot
+served || fail "the server does not answer"
+check "it can be shut down while it waits" eval "on '. /boot/config/locked.sh; waits' && shutdown && boot && on '. /boot/config/locked.sh; waits && echo \"correct horse battery staple\" | paritas unlock --stdin && back && right' && now=\$(unclean) && echo \"\$was before, \$now after\" && [ \"\$now\" = \"\$was\" ]"
+shutdown
+}
+
+# Wi-Fi, with radios that the kernel makes up: an access point in a network of its own, and the server joins it.
+part_wifi() {
+echo "== Wi-Fi"
+if [ -z "${HOSTAPD:-}" ]; then echo "skipped: HOSTAPD names no hostapd"; return 0; fi
+boot
+mounted || fail "the array is not served"
+weblogin; csrf=$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' $work/login.json)
+check "without an adapter nothing is offered" eval "web /api/wifi -b $work/cookies | grep -q '\"adapters\":\[\]' && ! webpost /api/wifi '{\"act\":\"scan\"}' | grep -q networks"
+on 'cat > /boot/config/hostapd && chmod +x /boot/config/hostapd' < "$HOSTAPD"
+on 'cat > /boot/config/wifi.sh' <<'END'
+# The access point is in a namespace of its own, as another machine would be.
+point() { # name, password
+  modprobe mac80211_hwsim radios=2; for i in $(seq 1 20); do [ -e /sys/class/net/wlan1 ] && break; sleep 0.5; done
+  ip netns add point 2> /dev/null; iw phy "$(cat /sys/class/net/wlan1/phy80211/name)" set netns name point
+  printf 'interface=wlan1\ndriver=nl80211\nssid=%s\ncountry_code=DE\nhw_mode=g\nchannel=6\nwpa=2\nwpa_key_mgmt=WPA-PSK SAE\nrsn_pairwise=CCMP\nieee80211w=1\nwpa_passphrase=%s\n' "$1" "$2" > /tmp/point.conf
+  ip netns exec point ip address add 10.99.0.1/24 dev wlan1; ip netns exec point ip link set wlan1 up
+  install -m 755 /boot/config/hostapd /tmp/hostapd; systemd-run -q --unit=point ip netns exec point /tmp/hostapd /tmp/point.conf
+  systemd-run -q --unit=leases ip netns exec point python3 /boot/config/leases.py; sleep 3
+}
+inside() { for i in $(seq 1 ${1:-60}); do paritas wifi | grep -q "wlan0 .*in $2.*10\.99\.0\.50" && return 0; sleep 1; done; paritas wifi; ip address show wlan0; journalctl -b --no-pager -o cat -u paritas-wifi@wlan0 -u point -u leases | tail -25; networkctl status wlan0 --no-pager | tail; return 1; }
+END
+on 'cat > /boot/config/leases.py' < os/test/wifi/leases.py
+check "an adapter that is plugged in hears a network" on '. /boot/config/wifi.sh; point "Test Net" "the right one"; for i in $(seq 1 10); do paritas wifi scan > /tmp/scan 2>&1; grep -q "Test Net$" /tmp/scan && break; sleep 2; done; cat /tmp/scan; grep -q "%  Test Net$" /tmp/scan'
+check "a wrong password is said, and nothing is kept" on 'echo "not the one it is" | timeout 60 paritas wifi join "Test Net" --country de --stdin > /tmp/out 2>&1; cat /tmp/out; grep -q "Test Net was not joined: the password is not right" /tmp/out && ! ls /boot/config/paritas | grep -q wifi && ! systemctl is-active -q paritas-wifi@wlan0'
+joins='{"act":{"join":{"country":"DE","ssid":"Test Net","password":"the right one"}}}'
+check "it is joined on the page, with an address" eval "webpost /api/wifi '$joins' | tee $work/wifi.json; grep -q 'joined Test Net: the address is 10.99.0.50' $work/wifi.json && on '. /boot/config/wifi.sh; inside 10 \"Test Net\"'"
+check "the cable is used where there is one" on 'ip route get 192.0.2.1 | grep -q "dev enp" && ip route show default | grep wlan0'
+check "its password is in no answer and no log" eval "! web /api/wifi -b $work/cookies | grep -q 'the right' && on '! journalctl -b --no-pager | grep -v hostapd | grep -q \"the right one\" && ! ps -eo args | grep -v grep | grep -q \"the right one\" && test \"\$(stat -c %a /run/paritas/wifi.conf)\" = 600'"
+check "another that cannot be joined leaves it in this one" on '. /boot/config/wifi.sh; echo "whatever it is" | timeout 90 paritas wifi join "Not There" --stdin > /tmp/out 2>&1; cat /tmp/out; grep -q "goes back to Test Net" /tmp/out && inside 40 "Test Net"'
+check "the access point is off for a while, and it joins again" on '. /boot/config/wifi.sh; systemctl stop point; sleep 12; paritas wifi | grep -q "in no network" || exit 1; systemctl reset-failed point 2> /dev/null; systemd-run -q --unit=point2 ip netns exec point /tmp/hostapd /tmp/point.conf; inside 90 "Test Net"'
+shutdown
+boot
+mounted || fail "the array is not served"
+check "after a restart it joins as soon as the adapter is there, without the server" on '. /boot/config/wifi.sh; systemctl stop paritas-web; point "Test Net" "the right one"; for i in $(seq 1 60); do ip -4 address show wlan0 | grep -q 10.99.0.50 && break; sleep 1; done; inside 5 "Test Net"'
+check "left, its password is gone" on 'paritas wifi forget > /dev/null && ! ls /boot/config/paritas | grep -q "^wifi" && ! test -e /run/paritas/wifi.conf && ! systemctl is-active -q paritas-wifi@wlan0 && paritas wifi | grep -q "in no network"; r=$?; rm -f /boot/config/hostapd /boot/config/wifi.sh /boot/config/leases.py; exit $r'
+shutdown
+}
+
+# A new server without a cable opens a Wi-Fi network of its own, in which a phone tells it of the one to join.
+part_hotspot() {
+echo "== a new server without a cable"
+if [ -z "${HOSTAPD:-}" ]; then echo "skipped: HOSTAPD names no hostapd"; return 0; fi
+boot
+mounted || fail "the array is not served"
+check "a server that is set up opens none" on 'systemctl show -P ConditionResult paritas-hotspot | grep -qx no && ! systemctl is-active -q paritas-hotspot'
+on 'cat > /boot/config/hostapd && chmod +x /boot/config/hostapd' < "$HOSTAPD"
+on 'cat > /boot/config/leases.py' < os/test/wifi/leases.py
+on 'cat > /boot/config/phone.py' < os/test/wifi/phone.py
+on 'cat > /boot/config/hotspot.sh' < os/test/wifi/hotspot.sh
+hot() { on ". /boot/config/hotspot.sh; $1"; }
+check "it opens the network PARITAS, gives a phone an address, and heard the home's network before" hot opens
+check "a phone is led to its page, whatever it looks for" hot captive
+check "nothing else of the server is reached there, and no code is shown" hot closed
+check "with a wrong password it comes back, and says so" hot wrong
+check "with the right one it comes back, with its new address and the code for the setup" hot joins
+check "then it is in the home's network for good, and can be set up there" hot stays
+on 'mv /run/was-password /etc/paritas/web-password; rm -f /etc/paritas/web-password.code /etc/paritas/wifi.json /boot/config/hostapd /boot/config/*.py /boot/config/hotspot.sh; sync'
+shutdown
+}
+
 # What is left mounted in a disk, which nobody uses any more, keeps neither the array nor the machine on.
 part_stops() {
 boot
@@ -2576,7 +2688,7 @@ check "a server ended by request stays ended" on 'paritas stop --exit > /dev/nul
 shutdown
 
 # Some of them only: BOOT_TEST_PARTS="copies disks".
-read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash newstick stops remotes arrays pools cuts torn}"
+read -ra parts <<< "${BOOT_TEST_PARTS:-missing updates disks machines copies alone crash newstick stops remotes arrays pools locked wifi hotspot cuts torn}"
 together=${BOOT_TEST_TOGETHER:-$(awk '/^MemAvailable/ { print ($2 > 16 * 1024 * 1024) ? "yes" : "no" }' /proc/meminfo)}
 echo "== the rest: ${parts[*]} (side by side: $together)"
 if [ -n "${BOOT_TEST_SAVE:-}" ]; then

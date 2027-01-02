@@ -13,7 +13,8 @@ can sleep during the day.
 **Storage › Actions › Add a Cache** leads you through it. By hand:
 
 1. Open **Storage › Array › Cache** and choose **Make a cache…**. The disk is erased. With a second
-   disk under **Mirror it on**, everything on the cache is on both.
+   disk under **Mirror it on**, everything on the cache is on both. **Encrypt it** is for a server with
+   [encrypted disks](Encryption.md). It cannot be done later.
 2. In a share's settings (**Shares**, **Edit…**), choose how it uses the cache:
 
 | Choice | Good for |
@@ -22,6 +23,8 @@ can sleep during the day.
 | New files to the cache first, moved by the mover | Most shares. |
 | Kept on the cache only | Scratch files. Never protected by parity. |
 | Kept on the cache, its files on the data disks brought over | App data that should be fast. |
+
+A share in a [pool](Pools.md) does not use the cache.
 
 The mover runs every day at the time you choose, or when you press **Move now**.
 

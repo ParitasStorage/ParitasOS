@@ -32,6 +32,9 @@ page shows how far it is.
 On **Storage › Array**, each new data disk has a **Format…** button. Keep
 **XFS** unless you have a reason not to.
 
+Should nobody be able to read the disks without a passphrase? Decide that now, as it is easiest while they are empty: see
+[Encryption](Encryption.md).
+
 ## 3. Make a share
 
 A share is a folder that spans the disks and appears on your network.
@@ -77,7 +80,7 @@ or a push service, and choose **Send a test**. See
 - Set the time zone and temperatures in °C or °F: **Settings › System**.
 - Give the server a fixed address, if your router does not:
   [Network](Network.md).
-- Have a [cache](Cache.md), if you have an SSD.
+- Have a [cache](Cache.md), if you have an SSD, or a [pool](Pools.md) of two or more for apps and virtual machines.
 - Connect a [UPS](UPS-and-Power.md).
 - Download the settings once: **Settings › Boot Disk**.
 - Know how to [turn the server off](UPS-and-Power.md#turn-the-server-off), before you need it.

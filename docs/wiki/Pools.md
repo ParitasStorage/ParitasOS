@@ -16,6 +16,9 @@ A pool is several disks as one, with everything on two of them, or three. It sta
 1. Open **Storage › Pools** and choose **New Pool…**.
 2. Give it a name, and choose whether everything is on two disks (one may fail) or three (two may fail).
 3. Tick the disks. They are erased. The page says how much fits on them.
+4. Tick **Encrypt it** if nobody is to read the disks without your passphrase: see [Encryption](Encryption.md). It cannot be done later.
+
+An array has to be there beside it, and started.
 
 ## Put a Share in It
 

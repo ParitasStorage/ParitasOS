@@ -44,6 +44,9 @@ The array is not affected: the disks know that they belong together.
 
 If you have a backup file, the installer can put it on the new drive instead.
 
+**Are your disks [encrypted](Encryption.md)?** Then the backups on them are, too, and the new drive cannot find them by itself: you
+need the backup file. [Without one](Encryption.md#if-the-usb-drive-fails) it takes a few steps more.
+
 ## Things to know
 
 - Do not take the drive out while the server runs.

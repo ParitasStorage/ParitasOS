@@ -1,0 +1,27 @@
+# DHCP over Wi-Fi, once paritas-wifi@.service joined a network (Settings ›
+# Network, or paritas wifi). A cable is used where there is one: its routes
+# have the lower metric.
+[Match]
+Type=wlan
+WLANInterfaceType=station
+
+[Link]
+# Never waited for as the system starts.
+RequiredForOnline=no
+
+[Network]
+DHCP=yes
+LinkLocalAddressing=ipv6
+MulticastDNS=no
+# Not given up at once where the signal is lost for a moment.
+IgnoreCarrierLoss=5s
+
+[DHCPv4]
+ClientIdentifier=mac
+RouteMetric=2048
+
+[DHCPv6]
+DUIDType=link-layer
+
+[IPv6AcceptRA]
+RouteMetric=2048
