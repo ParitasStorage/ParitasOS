@@ -288,7 +288,9 @@ keys in `runtime/crates/paritasd/release-key.pub`, built into `paritas`; to
 change them, see [The release keys](#the-release-keys).
 
 It downloads the packages listed in `os/packages.txt` from Debian
-(`MIRROR=` picks another mirror), adds the files in `os/overlay/` and the
+(`MIRROR=` picks another mirror) and from its archive of security updates
+(`SECURITY_MIRROR=`), so a release has the fixes there are on the day it is
+built; without one of them, the build fails. It then adds the files in `os/overlay/` and the
 `paritas` binary with its systemd units, runs
 `os/overlay/usr/local/lib/paritas/configure-image` inside the new system,
 checks the hardware support (below), and writes to `out/`:

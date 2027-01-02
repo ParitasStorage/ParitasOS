@@ -155,7 +155,7 @@ paritas-usb v0.1.0
 <!-- debian packages: start -->
 ## Debian packages (trixie, main and non-free-firmware)
 
-From the image built as : 337 packages from
+From the image built as 0.9.14: 337 packages from
 215 source packages. **Asked for** marks those named in
 `os/packages.txt`; the rest come with them. Debian's advisories name
 the source package.
@@ -173,15 +173,15 @@ the source package.
 | btrfs-progs | 6.14-1 | btrfs-progs | 6.14-1 | yes |
 | busybox | 1:1.37.0-6+b9 | busybox | 1:1.37.0-6 |  |
 | ca-certificates | 20250419+deb13u1 | ca-certificates | 20250419+deb13u1 | yes |
-| containerd | 1.7.24~ds1-6+deb13u1 | containerd | 1.7.24~ds1-6+deb13u1 |  |
+| containerd | 1.7.24~ds1-6+deb13u2 | containerd | 1.7.24~ds1-6+deb13u2 |  |
 | coreutils | 9.7-3 | coreutils | 9.7-3 |  |
 | cpio | 2.15+dfsg-2 | cpio | 2.15+dfsg-2 |  |
 | dash | 0.5.12-12 | dash | 0.5.12-12 |  |
-| dbus | 1.16.2-2 | dbus | 1.16.2-2 | yes |
-| dbus-bin | 1.16.2-2 | dbus | 1.16.2-2 |  |
-| dbus-daemon | 1.16.2-2 | dbus | 1.16.2-2 |  |
-| dbus-session-bus-common | 1.16.2-2 | dbus | 1.16.2-2 |  |
-| dbus-system-bus-common | 1.16.2-2 | dbus | 1.16.2-2 |  |
+| dbus | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 | yes |
+| dbus-bin | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 |  |
+| dbus-daemon | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 |  |
+| dbus-session-bus-common | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 |  |
+| dbus-system-bus-common | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 |  |
 | debconf | 1.5.91 | debconf | 1.5.91 |  |
 | debian-archive-keyring | 2025.1 | debian-archive-keyring | 2025.1 |  |
 | debianutils | 5.23.2 | debianutils | 5.23.2 |  |
@@ -258,13 +258,13 @@ the source package.
 | libbrotli1 | 1.1.0-2+deb13u1 | brotli | 1.1.0-2+deb13u1 |  |
 | libbsd0 | 0.12.2-2 | libbsd | 0.12.2-2 |  |
 | libbz2-1.0 | 1.0.8-6 | bzip2 | 1.0.8-6 |  |
-| libc6 | 2.41-12+deb13u5 | glibc | 2.41-12+deb13u5 |  |
+| libc6 | 2.41-12+deb13u6 | glibc | 2.41-12+deb13u6 |  |
 | libcacard0 | 1:2.8.0-3+b2 | libcacard | 1:2.8.0-3 |  |
 | libcap2 | 1:2.75-10+deb13u1+b3 | libcap2 | 1:2.75-10+deb13u1 |  |
 | libcap2-bin | 1:2.75-10+deb13u1+b3 | libcap2 | 1:2.75-10+deb13u1 |  |
 | libcap-ng0 | 0.8.5-4+b1 | libcap-ng | 0.8.5-4 |  |
 | libcapstone5 | 5.0.7-1~deb13u1 | capstone | 5.0.7-1~deb13u1 |  |
-| libc-bin | 2.41-12+deb13u5 | glibc | 2.41-12+deb13u5 |  |
+| libc-bin | 2.41-12+deb13u6 | glibc | 2.41-12+deb13u6 |  |
 | libcbor0.10 | 0.10.2-2 | libcbor | 0.10.2-2 |  |
 | libcom-err2 | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 |  |
 | libcrypt1 | 1:4.4.38-1 | libxcrypt | 1:4.4.38-1 |  |
@@ -273,7 +273,7 @@ the source package.
 | libdaemon0 | 0.14-7.1+b3 | libdaemon | 0.14-7.1 |  |
 | libdaxctl1 | 81-1 | ndctl | 81-1 |  |
 | libdb5.3t64 | 5.3.28+dfsg2-9 | db5.3 | 5.3.28+dfsg2-9 |  |
-| libdbus-1-3 | 1.16.2-2 | dbus | 1.16.2-2 |  |
+| libdbus-1-3 | 1.16.6-0+deb13u1 | dbus | 1.16.6-0+deb13u1 |  |
 | libdebconfclient0 | 0.280 | cdebconf | 0.280 |  |
 | libdevmapper1.02.1 | 2:1.02.205-2 | lvm2 | 2.03.31-2 |  |
 | libedit2 | 3.1-20250104-1 | libedit | 3.1-20250104-1 |  |
@@ -301,7 +301,7 @@ the source package.
 | libgmp10 | 2:6.3.0+dfsg-3 | gmp | 2:6.3.0+dfsg-3 |  |
 | libgnutls30t64 | 3.8.9-3+deb13u4 | gnutls28 | 3.8.9-3+deb13u4 |  |
 | libgpg-error0 | 1.51-4 | libgpg-error | 1.51-4 |  |
-| libgssapi-krb5-2 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
+| libgssapi-krb5-2 | 1.21.3-5+deb13u2 | krb5 | 1.21.3-5+deb13u2 |  |
 | libhogweed6t64 | 3.10.1-1 | nettle | 3.10.1-1 |  |
 | libibverbs1 | 56.1-1 | rdma-core | 56.1-1 |  |
 | libicu76 | 76.1-4 | icu | 76.1-4 |  |
@@ -314,15 +314,15 @@ the source package.
 | libjemalloc2 | 5.3.0-3 | jemalloc | 5.3.0-3 |  |
 | libjpeg62-turbo | 1:2.1.5-4 | libjpeg-turbo | 1:2.1.5-4 |  |
 | libjson-c5 | 0.18+ds-1 | json-c | 0.18+ds-1 |  |
-| libk5crypto3 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
+| libk5crypto3 | 1.21.3-5+deb13u2 | krb5 | 1.21.3-5+deb13u2 |  |
 | libkeyutils1 | 1.6.3-6 | keyutils | 1.6.3-6 |  |
 | libklibc | 2.0.14-1 | klibc | 2.0.14-1 |  |
 | libkmod2 | 34.2-2 | kmod | 34.2-2 |  |
-| libkrb5-3 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
-| libkrb5support0 | 1.21.3-5+deb13u1 | krb5 | 1.21.3-5+deb13u1 |  |
+| libkrb5-3 | 1.21.3-5+deb13u2 | krb5 | 1.21.3-5+deb13u2 |  |
+| libkrb5support0 | 1.21.3-5+deb13u2 | krb5 | 1.21.3-5+deb13u2 |  |
 | liblastlog2-2 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | libldap2 | 2.6.10+dfsg-1 | openldap | 2.6.10+dfsg-1 |  |
-| libldb2 | 2:2.11.0+samba4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
+| libldb2 | 2:2.11.0+samba4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
 | liblmdb0 | 0.9.31-1+b2 | lmdb | 0.9.31-1 |  |
 | libltdl7 | 2.5.4-4 | libtool | 2.5.4-4 |  |
 | liblz4-1 | 1.10.0-4 | lz4 | 1.10.0-4 |  |
@@ -384,14 +384,14 @@ the source package.
 | libsmartcols1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | libsqlite3-0 | 3.46.1-7+deb13u2 | sqlite3 | 3.46.1-7+deb13u2 |  |
 | libss2 | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 |  |
-| libssl3t64 | 3.5.9-1~deb13u1 | openssl | 3.5.9-1~deb13u1 |  |
+| libssl3t64 | 3.5.10-1~deb13u1 | openssl | 3.5.10-1~deb13u1 |  |
 | libstdc++6 | 14.2.0-19 | gcc-14 | 14.2.0-19 |  |
 | libsystemd0 | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 |  |
 | libsystemd-shared | 257.13-1~deb13u1 | systemd | 257.13-1~deb13u1 |  |
-| libtalloc2 | 2:2.4.3+samba4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
+| libtalloc2 | 2:2.6.0+samba4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
 | libtasn1-6 | 4.20.0-2+deb13u1 | libtasn1-6 | 4.20.0-2+deb13u1 |  |
-| libtdb1 | 2:1.4.13+samba4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
-| libtevent0t64 | 2:0.16.2+samba4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
+| libtdb1 | 2:1.4.13+samba4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
+| libtevent0t64 | 2:0.16.2+samba4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
 | libtext-charwidth-perl | 0.04-11+b4 | libtext-charwidth-perl | 0.04-11 |  |
 | libtext-wrapi18n-perl | 0.06-10 | libtext-wrapi18n-perl | 0.06-10 |  |
 | libtinfo6 | 6.5+20250216-2 | ncurses | 6.5+20250216-2 |  |
@@ -407,20 +407,20 @@ the source package.
 | libusbredirparser1t64 | 0.15.0-1 | usbredir | 0.15.0-1 |  |
 | libuuid1 | 2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
 | libvdeplug2t64 | 4.0.1-5.1+b1 | vdeplug4 | 4.0.1-5.1 |  |
-| libwbclient0 | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
+| libwbclient0 | 2:4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
 | libwrap0 | 7.6.q-36 | tcp-wrappers | 7.6.q-36 |  |
 | libwtmpdb0 | 0.73.0-3+deb13u1 | wtmpdb | 0.73.0-3+deb13u1 |  |
 | libxml2 | 2.12.7+dfsg+really2.9.14-2.1+deb13u3 | libxml2 | 2.12.7+dfsg+really2.9.14-2.1+deb13u3 |  |
 | libxtables12 | 1.8.11-2 | iptables | 1.8.11-2 |  |
 | libxxhash0 | 0.8.3-2 | xxhash | 0.8.3-2 |  |
-| libzstd1 | 1.5.7+dfsg-1 | libzstd | 1.5.7+dfsg-1 |  |
+| libzstd1 | 1.5.7+dfsg-1+deb13u1 | libzstd | 1.5.7+dfsg-1+deb13u1 |  |
 | linux-base | 4.12.1 | linux-base | 4.12.1 |  |
-| linux-image-6.12.117+deb13-amd64 | 6.12.117-1 | linux-signed-amd64 | 6.12.117+1 |  |
-| linux-image-amd64 | 6.12.117-1 | linux-signed-amd64 | 6.12.117+1 | yes |
+| linux-image-6.12.124+deb13-amd64 | 6.12.124-1 | linux-signed-amd64 | 6.12.124+1 |  |
+| linux-image-amd64 | 6.12.124-1 | linux-signed-amd64 | 6.12.124+1 | yes |
 | live-boot | 1:20250815~deb13u1 | live-boot | 1:20250815~deb13u1 | yes |
 | live-boot-initramfs-tools | 1:20250815~deb13u1 | live-boot | 1:20250815~deb13u1 |  |
 | login | 1:4.16.0-2+really2.41.5-0+deb13u1 | util-linux | 2.41.5-0+deb13u1 |  |
-| login.defs | 1:4.17.4-2 | shadow | 1:4.17.4-2 |  |
+| login.defs | 1:4.17.5-0+deb13u1 | shadow | 1:4.17.5-0+deb13u1 |  |
 | logsave | 1.47.2-3+b12 | e2fsprogs | 1.47.2-3 |  |
 | mawk | 1.3.4.20250131-1 | mawk | 1.3.4.20250131-1 |  |
 | media-types | 13.0.0 | media-types | 13.0.0 |  |
@@ -441,10 +441,10 @@ the source package.
 | openssh-client | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 |  |
 | openssh-server | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 | yes |
 | openssh-sftp-server | 1:10.0p1-7+deb13u4 | openssh | 1:10.0p1-7+deb13u4 |  |
-| openssl | 3.5.9-1~deb13u1 | openssl | 3.5.9-1~deb13u1 |  |
-| openssl-provider-legacy | 3.5.9-1~deb13u1 | openssl | 3.5.9-1~deb13u1 |  |
+| openssl | 3.5.10-1~deb13u1 | openssl | 3.5.10-1~deb13u1 |  |
+| openssl-provider-legacy | 3.5.10-1~deb13u1 | openssl | 3.5.10-1~deb13u1 |  |
 | ovmf | 2025.02-8+deb13u1 | edk2 | 2025.02-8+deb13u1 | yes |
-| passwd | 1:4.17.4-2 | shadow | 1:4.17.4-2 |  |
+| passwd | 1:4.17.5-0+deb13u1 | shadow | 1:4.17.5-0+deb13u1 |  |
 | pci.ids | 0.0~2025.06.09-1 | pci.ids | 0.0~2025.06.09-1 |  |
 | pciutils | 1:3.13.0-2 | pciutils | 1:3.13.0-2 | yes |
 | perl-base | 5.40.1-6+deb13u1 | perl | 5.40.1-6+deb13u1 |  |
@@ -461,12 +461,12 @@ the source package.
 | rclone | 1.60.1+dfsg-4 | rclone | 1.60.1+dfsg-4 |  |
 | readline-common | 8.2-6 | readline | 8.2-6 |  |
 | rpcbind | 1.2.7-1 | rpcbind | 1.2.7-1 |  |
-| runc | 1.1.15+ds1-2+b4 | runc | 1.1.15+ds1-2 |  |
+| runc | 1.1.15+ds1-2+deb13u1 | runc | 1.1.15+ds1-2+deb13u1 |  |
 | runit-helper | 2.16.4 | dh-runit | 2.16.4 |  |
-| samba | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 | yes |
-| samba-common | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
-| samba-common-bin | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
-| samba-libs | 2:4.22.11+dfsg-0+deb13u1 | samba | 2:4.22.11+dfsg-0+deb13u1 |  |
+| samba | 2:4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 | yes |
+| samba-common | 2:4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
+| samba-common-bin | 2:4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
+| samba-libs | 2:4.22.11+dfsg-0+deb13u3 | samba | 2:4.22.11+dfsg-0+deb13u3 |  |
 | seabios | 1.16.3-2 | seabios | 1.16.3-2 | yes |
 | sed | 4.9-2+deb13u1 | sed | 4.9-2+deb13u1 |  |
 | sensible-utils | 0.0.25 | sensible-utils | 0.0.25 |  |
@@ -498,7 +498,7 @@ the source package.
 | zlib1g | 1:1.3.dfsg+really1.3.1-1+deb13u1 | zlib | 1:1.3.dfsg+really1.3.1-1+deb13u1 |  |
 | zsh | 5.9-8+b25 | zsh | 5.9-8 | yes |
 | zsh-common | 5.9-8 | zsh | 5.9-8 |  |
-| zstd | 1.5.7+dfsg-1 | libzstd | 1.5.7+dfsg-1 | yes |
+| zstd | 1.5.7+dfsg-1+deb13u1 | libzstd | 1.5.7+dfsg-1+deb13u1 | yes |
 <!-- debian packages: end -->
 
 ## Optional packages that are not Debian's

@@ -33,6 +33,14 @@ runtime="$repo/runtime"
 version=${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$runtime/crates/paritas-cli/Cargo.toml" | head -1)}
 suite=trixie
 mirror=${MIRROR:-http://deb.debian.org/debian}
+# Debian's fixes between its regular updates come from an archive of their own,
+# and mmdebstrap asks the one that it is given, only.
+security=${SECURITY_MIRROR:-http://security.debian.org/debian-security}
+archives=(
+  "deb $mirror $suite main non-free-firmware"
+  "deb $mirror $suite-updates main non-free-firmware"
+  "deb $security $suite-security main non-free-firmware"
+)
 out="$repo/out"
 work="$out/work"
 root="$work/root"
@@ -80,7 +88,12 @@ mmdebstrap --variant=minbase --components=main,non-free-firmware \
   --customize-hook="copy-in '$runtime/contrib/udev/61-paritas.rules' /etc/udev/rules.d" \
   --customize-hook="chroot \"\$1\" /usr/local/lib/paritas/configure-image '$version'" \
   --customize-hook="bash '$here/build-packages.sh' \"\$1\" '$stick/paritas/packages' '$work/packages.tsv' '$work/built-using.txt'" \
-  "$suite" "$root" "$mirror"
+  "$suite" "$root" "${archives[@]}"
+
+# A build that missed one of them would look like any other.
+for of in "$suite" "$suite-updates" "$suite-security"; do
+  grep -q "^deb .* $of " "$root/etc/apt/sources.list" || { echo "the packages are not from $of" >&2; exit 1; }
+done
 
 echo "== package list"
 # Every Debian package in the image, with its version and source package,

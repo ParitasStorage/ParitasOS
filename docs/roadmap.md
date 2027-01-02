@@ -188,6 +188,14 @@ The full-system test cuts the power three times while the mover runs now: 697 ch
 Known and not in it: a server that is killed, or crashes, just while it moves files itself hangs until the machine is reset
 (runtime: *The server's own files*). No file was lost by that in nineteen tries. It is mended on the development branch, and comes once that was tried for longer.
 
+## 0.9.14: Debian's Security Updates
+
+Nothing of Paritas itself is changed. Debian keeps the fixes made between its regular updates in an archive of their own, and the image
+was built without it: every version up to 0.9.13 has the kernel, OpenSSL, Samba and others as they were at Debian's last regular
+update. This one has them as they are on the day it is built, and a build that cannot reach that archive fails.
+
+The full-system test passed on a build of it: 703 checks, and updates from twelve earlier versions.
+
 ## 1.0.0: The First Public Release
 
 Nothing new: what the beta shows to be wrong, put right.
