@@ -1,7 +1,7 @@
 # Roadmap
 
 What comes next, in order, for all three repositories. Last ranked 2026-12-23; brought up to date after
-the release of 0.9.13, 2026-12-30.
+the release of 0.9.14, 2027-01-02.
 Names in *italics* are entries of the lists that say what was seen and what is
 wanted: [the runtime's](https://github.com/ParitasStorage/Paritas/blob/main/docs/improvements.md)
 unless marked OS ([this repository's](improvements.md)) or installer
